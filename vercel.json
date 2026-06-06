@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/runtime-config.js",  "destination": "/api/runtime-config" },
+    { "source": "/api/jobs/:id",        "destination": "/api/jobs?id=:id" },
+    { "source": "/api/saved/:id",       "destination": "/api/saved?id=:id" },
+    { "source": "/api/health",          "destination": "/api/health" },
+    { "source": "/api/session",         "destination": "/api/session" },
+    { "source": "/api/jobs",            "destination": "/api/jobs" },
+    { "source": "/api/saved",           "destination": "/api/saved" },
+    { "source": "/api/applications",    "destination": "/api/applications" },
+    { "source": "/saved",               "destination": "/index.html" },
+    { "source": "/applications",        "destination": "/index.html" },
+    { "source": "/profile",             "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/(.*\\.js)",
+      "headers": [
+        { "key": "Content-Type", "value": "text/javascript; charset=utf-8" }
+      ]
+    }
+  ]
+}
