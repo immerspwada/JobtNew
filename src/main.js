@@ -1,0 +1,764 @@
+/**
+ * JobThai Go — Main Application Entry Point
+ * Single source of truth for all UI rendering and state management.
+ */
+
+import { authService, jobService, savedService, applicationService } from "./services/backend.js";
+import { track, trackError } from "./services/analytics.js";
+import { StorageManager } from "./managers/StorageManager.js";
+import { debounce } from "./utils/helpers.js";
+import { renderFilterSheet } from "./components/FilterSheet.js";
+import { renderCard } from "./components/JobCard.js";
+import { renderJobDetailSheet } from "./components/JobDetailSheet.js";
+import { initSwipeToClose } from "./components/BottomSheet.js";
+import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
+import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
+import { renderProfileScreen } from "./components/ProfileScreen.js";
+
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const STORAGE_PROFILE_KEY = "jobthai-profile";
+const CATEGORIES = ["ทั้งหมด", "เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน"];
+const LOCATIONS = [
+  "กรุงเทพฯ และปริมณฑล",
+  "เชียงใหม่",
+  "ภูเก็ต",
+  "ชลบุรี",
+  "ขอนแก่น",
+  "ทั้งหมด",
+];
+const WORK_MODES = ["ทั้งหมด", "Remote", "Hybrid", "On-site"];
+const SALARY_OPTIONS = ["ทั้งหมด", "25,000+", "30,000+", "50,000+"];
+
+const DEFAULT_PROFILE = {
+  name: "พิมพ์ชนก ศรีสุข",
+  email: "pimchanok.s@email.com",
+  phone: "089-245-6890",
+  resume: "Resume_Pimchanok_2026.pdf",
+  title: "Product Designer",
+  location: "กรุงเทพฯ",
+};
+
+// ─── State ───────────────────────────────────────────────────────────────────
+
+const storage = StorageManager.getInstance();
+
+const state = {
+  view: "home",
+  search: "",
+  category: "ทั้งหมด",
+  location: "กรุงเทพฯ และปริมณฑล",
+  filters: { mode: "ทั้งหมด", salary: "ทั้งหมด" },
+  jobs: [],
+  saved: [],
+  applications: [],
+  profile: storage.loadData(STORAGE_PROFILE_KEY) || { ...DEFAULT_PROFILE },
+  selectedJob: null,
+  applyStep: 1,
+  draft: { cover: "", start: "ภายใน 30 วัน", expected: "" },
+  loading: true,
+};
+
+// ─── DOM refs ─────────────────────────────────────────────────────────────────
+
+const content   = document.getElementById("content");
+const backdrop  = document.getElementById("sheet-backdrop");
+const jobSheet  = document.getElementById("job-sheet");
+const filterSheet = document.getElementById("filter-sheet");
+const applySheet  = document.getElementById("apply-sheet");
+const toastEl     = document.getElementById("toast");
+const locationBtn = document.querySelector(".location strong");
+
+// ─── Utilities ────────────────────────────────────────────────────────────────
+
+/** Escape HTML to prevent XSS */
+const esc = (v) =>
+  String(v).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+
+/** Show toast notification */
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+}
+
+/** Open a bottom sheet */
+function openLayer(layer) {
+  backdrop.classList.remove("hidden");
+  layer.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  // Focus trap: focus first focusable element
+  setTimeout(() => {
+    const first = layer.querySelector("button, input, select, textarea, [tabindex]");
+    if (first) first.focus();
+  }, 200);
+}
+
+/** Close all bottom sheets */
+function closeLayers() {
+  [backdrop, jobSheet, filterSheet, applySheet].forEach((l) => l.classList.add("hidden"));
+  document.body.style.overflow = "";
+}
+
+/** Get job from state by id */
+const getJob = (id) => state.jobs.find((j) => j.id === id);
+
+// ─── SVG Icons ────────────────────────────────────────────────────────────────
+
+const iconSave = () =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`;
+
+const iconSearch = () =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.5-4.5M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"/></svg>`;
+
+// ─── Filtering ────────────────────────────────────────────────────────────────
+
+function filteredJobs() {
+  const term = state.search.trim().toLowerCase();
+  return state.jobs.filter((job) => {
+    const textMatch =
+      !term ||
+      `${job.title} ${job.company} ${job.location}`.toLowerCase().includes(term);
+    const catMatch =
+      state.category === "ทั้งหมด" || job.category === state.category;
+    const modeMatch =
+      state.filters.mode === "ทั้งหมด" || job.mode === state.filters.mode;
+    const locMatch =
+      state.location === "ทั้งหมด" || job.location?.includes(state.location.replace(" และปริมณฑล", ""));
+    const salaryMin = job.salary_min || 0;
+    const salaryMatch =
+      state.filters.salary === "ทั้งหมด" ||
+      (state.filters.salary === "25,000+" && salaryMin >= 25000) ||
+      (state.filters.salary === "30,000+" && salaryMin >= 30000) ||
+      (state.filters.salary === "50,000+" && salaryMin >= 50000);
+    return textMatch && catMatch && modeMatch && locMatch && salaryMatch;
+  });
+}
+
+// ─── Skeleton Loader ──────────────────────────────────────────────────────────
+
+function renderSkeleton() {
+  const skeletonCard = `
+    <div class="job-card skeleton-card">
+      <div class="job-head">
+        <div class="skeleton skeleton-logo"></div>
+        <div class="job-title">
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-subtitle"></div>
+        </div>
+      </div>
+      <div class="tags"><div class="skeleton skeleton-tag"></div><div class="skeleton skeleton-tag"></div></div>
+      <div class="skeleton skeleton-footer"></div>
+    </div>`;
+  content.innerHTML = `
+    <section class="hero">
+      <h1>ค้นหางานที่ใช่<br><span>เริ่มอนาคตใหม่วันนี้</span></h1>
+      <div class="search-row">
+        <label class="search-box">
+          <span class="search-icon">${iconSearch()}</span>
+          <input type="search" placeholder="กำลังโหลด…" disabled aria-label="กำลังโหลด">
+        </label>
+        <button class="filter-button" disabled aria-label="กรองงาน">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        </button>
+      </div>
+    </section>
+    <div class="section-heading"><h2>กำลังโหลดงาน…</h2></div>
+    <div class="job-list">${skeletonCard.repeat(3)}</div>`;
+}
+
+// ─── Empty State ──────────────────────────────────────────────────────────────
+
+function renderEmpty(title, subtitle, icon = "⌕") {
+  return `
+    <div class="empty">
+      <div class="circle">${icon}</div>
+      <h2>${esc(title)}</h2>
+      <p>${esc(subtitle)}</p>
+    </div>`;
+}
+
+// ─── Job Card ─────────────────────────────────────────────────────────────────
+// Wraps the imported renderCard, injecting live state (saved/applied).
+function cardHtml(job) {
+  const saved = state.saved.includes(job.id);
+  const applied = state.applications.some((a) => a.jobId === job.id);
+  return renderCard(job, saved, applied);
+}
+
+// ─── Screen: Home ─────────────────────────────────────────────────────────────
+
+function renderHome() {
+  const list = filteredJobs();
+  content.innerHTML = `
+    <section class="hero">
+      <h1>ค้นหางานที่ใช่<br><span>เริ่มอนาคตใหม่วันนี้</span></h1>
+      <div class="search-row">
+        <label class="search-box">
+          <span class="search-icon">${iconSearch()}</span>
+          <input id="search" type="search" value="${esc(state.search)}"
+            placeholder="ตำแหน่ง, บริษัท หรือพื้นที่" aria-label="ค้นหางาน">
+        </label>
+        <button id="filters" class="filter-button" aria-label="กรองงาน">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        </button>
+      </div>
+    </section>
+    <div class="chips" role="list" aria-label="หมวดหมู่งาน">
+      ${CATEGORIES.map((cat) =>
+        `<button class="chip ${state.category === cat ? "active" : ""}" data-category="${cat}"
+          role="listitem" aria-pressed="${state.category === cat}">${esc(cat)}</button>`
+      ).join("")}
+    </div>
+    <div class="section-heading">
+      <h2>งานแนะนำสำหรับคุณ</h2>
+      <span>${list.length} ตำแหน่ง</span>
+    </div>
+    <div class="job-list">
+      ${list.length
+        ? list.map(cardHtml).join("")
+        : renderEmpty("ไม่พบงานที่ตรงกับการค้นหา", "ลองปรับตัวกรองหรือคำค้นหา")}
+    </div>`;
+}
+
+// ─── Screen: Saved ────────────────────────────────────────────────────────────
+
+function renderSaved() {
+  const appliedIds = state.applications.map((a) => a.jobId);
+  content.innerHTML = renderSavedJobsScreen(
+    state.jobs.filter((job) => state.saved.includes(job.id)),
+    state.saved,
+    appliedIds
+  );
+}
+
+// ─── Screen: Applications ────────────────────────────────────────────────────
+
+function renderApplications() {
+  content.innerHTML = renderApplicationsScreen(state.applications, getJob);
+}
+
+// ─── Screen: Profile ──────────────────────────────────────────────────────────
+
+function renderProfile() {
+  const p = state.profile;
+  const fields = [p.name, p.email, p.phone, p.resume, p.title].filter(Boolean);
+  const completionPct = Math.round((fields.length / 5) * 100);
+  content.innerHTML = renderProfileScreen(p, completionPct);
+}
+
+// ─── Master Render ─────────────────────────────────────────────────────────────
+
+function render() {
+  // Update nav active state
+  document.querySelectorAll(".nav-item").forEach((btn) =>
+    btn.classList.toggle("active", btn.dataset.view === state.view)
+  );
+  // Update location button text
+  if (locationBtn) locationBtn.textContent = `${state.location}⌄`;
+
+  switch (state.view) {
+    case "home":         return renderHome();
+    case "saved":        return renderSaved();
+    case "applications": return renderApplications();
+    case "profile":      return renderProfile();
+  }
+}
+
+// ─── Detail Sheet ─────────────────────────────────────────────────────────────
+
+function showDetail(job) {
+  if (!job) return;
+  state.selectedJob = job;
+  const saved = state.saved.includes(job.id);
+  const applied = state.applications.some((a) => a.jobId === job.id);
+  jobSheet.innerHTML = renderJobDetailSheet(job, saved, applied);
+  openLayer(jobSheet);
+}
+
+// ─── Filter Sheet ─────────────────────────────────────────────────────────────
+
+function showFilters() {
+  filterSheet.innerHTML = renderFilterSheet(
+    state.filters,
+    { workModes: WORK_MODES, salaryOptions: SALARY_OPTIONS }
+  );
+  openLayer(filterSheet);
+}
+
+// ─── Location Sheet ───────────────────────────────────────────────────────────
+
+function showLocationPicker() {
+  const locSheet = document.createElement("section");
+  locSheet.className = "sheet compact";
+  locSheet.id = "location-sheet";
+  locSheet.setAttribute("role", "dialog");
+  locSheet.setAttribute("aria-modal", "true");
+  locSheet.setAttribute("aria-label", "เลือกพื้นที่ค้นหางาน");
+  locSheet.innerHTML = `
+    <div class="handle" role="presentation"></div>
+    <h2 class="sheet-title">เลือกพื้นที่</h2>
+    <div class="options" style="flex-direction:column;gap:0">
+      ${LOCATIONS.map((loc) =>
+        `<button class="location-option ${state.location === loc ? "location-option--active" : ""}"
+          data-loc="${loc}">
+          <span>${esc(loc)}</span>
+          ${state.location === loc ? `<span style="color:var(--green)">✓</span>` : ""}
+        </button>`
+      ).join("")}
+    </div>`;
+  document.body.appendChild(locSheet);
+  backdrop.classList.remove("hidden");
+  locSheet.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+
+  locSheet.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-loc]");
+    if (!btn) return;
+    state.location = btn.dataset.loc;
+    if (locationBtn) locationBtn.textContent = `${state.location}⌄`;
+    backdrop.classList.add("hidden");
+    document.body.style.overflow = "";
+    locSheet.remove();
+    render();
+    track("location_change", { location: state.location });
+  });
+}
+
+// ─── Profile Edit Sheet ────────────────────────────────────────────────────────
+
+function showProfileEdit() {
+  const p = state.profile;
+  const editSheet = document.createElement("section");
+  editSheet.className = "sheet";
+  editSheet.id = "profile-edit-sheet";
+  editSheet.setAttribute("role", "dialog");
+  editSheet.setAttribute("aria-modal", "true");
+  editSheet.setAttribute("aria-label", "แก้ไขโปรไฟล์");
+  editSheet.innerHTML = `
+    <div class="handle" role="presentation"></div>
+    <h2 class="sheet-title">แก้ไขประวัติส่วนตัว</h2>
+    <div class="field">
+      <label for="edit-name">ชื่อ-นามสกุล</label>
+      <input id="edit-name" type="text" value="${esc(p.name || "")}" placeholder="ชื่อ-นามสกุล">
+    </div>
+    <div class="field">
+      <label for="edit-title">ตำแหน่งงาน</label>
+      <input id="edit-title" type="text" value="${esc(p.title || "")}" placeholder="เช่น Product Designer">
+    </div>
+    <div class="field">
+      <label for="edit-email">อีเมล</label>
+      <input id="edit-email" type="email" value="${esc(p.email || "")}" placeholder="email@example.com">
+    </div>
+    <div class="field">
+      <label for="edit-phone">เบอร์โทรศัพท์</label>
+      <input id="edit-phone" type="tel" value="${esc(p.phone || "")}" placeholder="0XX-XXX-XXXX">
+    </div>
+    <div class="field">
+      <label for="edit-location">ที่อยู่</label>
+      <input id="edit-location" type="text" value="${esc(p.location || "")}" placeholder="กรุงเทพฯ">
+    </div>
+    <button class="primary" id="save-profile">บันทึกข้อมูล</button>`;
+  document.body.appendChild(editSheet);
+  backdrop.classList.remove("hidden");
+  editSheet.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  setTimeout(() => editSheet.querySelector("#edit-name")?.focus(), 200);
+
+  document.getElementById("save-profile")?.addEventListener("click", () => {
+    state.profile = {
+      ...state.profile,
+      name: document.getElementById("edit-name").value.trim(),
+      title: document.getElementById("edit-title").value.trim(),
+      email: document.getElementById("edit-email").value.trim(),
+      phone: document.getElementById("edit-phone").value.trim(),
+      location: document.getElementById("edit-location").value.trim(),
+    };
+    storage.saveData(STORAGE_PROFILE_KEY, state.profile);
+    backdrop.classList.add("hidden");
+    document.body.style.overflow = "";
+    editSheet.remove();
+    render();
+    showToast("บันทึกโปรไฟล์เรียบร้อย");
+    track("profile_save");
+  });
+}
+
+// ─── Apply Flow (3 Steps) ─────────────────────────────────────────────────────
+
+function startApply(job) {
+  if (!job) return;
+  state.selectedJob = job;
+  state.applyStep = 1;
+  state.draft = {
+    cover: "",
+    start: "ภายใน 30 วัน",
+    expected: job.salary_min ? `${job.salary_min.toLocaleString()}` : "",
+  };
+  jobSheet.classList.add("hidden");
+  renderApplyStep();
+  openLayer(applySheet);
+}
+
+function renderApplyStep() {
+  const job = state.selectedJob;
+  const p = state.profile;
+  const stepLabels = ["ข้อมูลผู้สมัคร", "รายละเอียด", "ยืนยัน"];
+
+  const stepper = `
+    <div class="stepper" role="progressbar" aria-valuenow="${state.applyStep}" aria-valuemin="1" aria-valuemax="3" aria-label="ขั้นตอนที่ ${state.applyStep} จาก 3">
+      ${[1, 2, 3].map((s) =>
+        `<i class="step ${state.applyStep >= s ? "current" : ""}" aria-hidden="true"></i>`
+      ).join("")}
+    </div>
+    <p class="step-label">ขั้นตอนที่ ${state.applyStep}: ${stepLabels[state.applyStep - 1]}</p>`;
+
+  let body = "";
+
+  if (state.applyStep === 1) {
+    // Step 1: Profile review
+    body = `
+      <div class="field">
+        <label for="app-name">ชื่อ-นามสกุล</label>
+        <input id="app-name" type="text" value="${esc(p.name)}" readonly aria-readonly="true">
+      </div>
+      <div class="field">
+        <label for="app-email">อีเมล</label>
+        <input id="app-email" type="email" value="${esc(p.email)}" readonly aria-readonly="true">
+      </div>
+      <div class="field">
+        <label for="app-phone">เบอร์โทรศัพท์</label>
+        <input id="app-phone" type="tel" value="${esc(p.phone)}" readonly aria-readonly="true">
+      </div>
+      <div class="field">
+        <label>เรซูเม่</label>
+        <div class="upload">✓ ${esc(p.resume || "ยังไม่มีเรซูเม่")} &nbsp;<span style="color:var(--muted)">เปลี่ยนไฟล์</span></div>
+      </div>
+      <p class="field-hint">ข้อมูลจากโปรไฟล์ของคุณ — <button class="link-btn" data-profile-edit="personal">แก้ไขโปรไฟล์</button></p>`;
+  } else if (state.applyStep === 2) {
+    // Step 2: Job details (salary + availability)
+    body = `
+      <div class="field">
+        <label for="expected">เงินเดือนที่คาดหวัง <span class="required-mark">*</span></label>
+        <input id="expected" type="text" value="${esc(state.draft.expected)}" placeholder="เช่น 55,000 บาท" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="start">พร้อมเริ่มงานเมื่อใด</label>
+        <select id="start">
+          <option ${state.draft.start === "ทันที" ? "selected" : ""}>ทันที</option>
+          <option ${state.draft.start === "ภายใน 30 วัน" ? "selected" : ""}>ภายใน 30 วัน</option>
+          <option ${state.draft.start === "มากกว่า 30 วัน" ? "selected" : ""}>มากกว่า 30 วัน</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cover">ข้อความแนะนำตัว <span class="optional-mark">(ไม่บังคับ)</span></label>
+        <textarea id="cover" placeholder="เล่าเหตุผลที่คุณเหมาะกับตำแหน่งนี้…" maxlength="1000">${esc(state.draft.cover)}</textarea>
+        <small class="char-count" id="char-count">${state.draft.cover.length}/1000</small>
+      </div>`;
+  } else {
+    // Step 3: Confirmation summary
+    body = `
+      <p>ตรวจสอบข้อมูลก่อนส่งให้ <strong>${esc(job.company)}</strong></p>
+      <div class="summary">
+        <p><strong>${esc(job.title)}</strong></p>
+        <p>👤 ${esc(p.name)}</p>
+        <p>📄 ${esc(p.resume || "-")}</p>
+        <p>💰 เงินเดือนที่คาดหวัง: ${esc(state.draft.expected || "-")}</p>
+        <p>📅 พร้อมเริ่มงาน: ${esc(state.draft.start)}</p>
+        ${state.draft.cover ? `<p>✉️ มีจดหมายแนะนำตัว</p>` : ""}
+      </div>`;
+  }
+
+  applySheet.innerHTML = `
+    <div class="handle" role="presentation"></div>
+    <h2 class="sheet-title">สมัครงาน</h2>
+    ${stepper}
+    ${body}
+    <div class="apply-nav">
+      ${state.applyStep > 1
+        ? `<button class="secondary" id="back-apply">← ย้อนกลับ</button>`
+        : `<div></div>`}
+      <button class="primary apply-next-btn" id="next-apply">
+        ${state.applyStep === 3 ? "✓ ยืนยันส่งใบสมัคร" : "ถัดไป →"}
+      </button>
+    </div>`;
+
+  // Wire up char counter for step 2
+  if (state.applyStep === 2) {
+    const coverEl = document.getElementById("cover");
+    const counterEl = document.getElementById("char-count");
+    coverEl?.addEventListener("input", () => {
+      if (counterEl) counterEl.textContent = `${coverEl.value.length}/1000`;
+    });
+  }
+}
+
+// ─── Swipe-to-Close ───────────────────────────────────────────────────────────
+// initSwipeToClose is imported from ./components/BottomSheet.js
+
+// ─── Event Delegation ─────────────────────────────────────────────────────────
+
+document.addEventListener("click", async (e) => {
+  try {
+    const target = e.target.closest(
+      "button, article[data-detail], a"
+    );
+    if (!target) return;
+
+    // Navigation
+    if (target.matches(".nav-item")) {
+      state.view = target.dataset.view;
+      syncUrl(state.view);
+      render();
+      return;
+    }
+
+    // Job card → open detail
+    if (target.matches("article[data-detail]")) {
+      showDetail(getJob(target.dataset.detail));
+      return;
+    }
+
+    // Save toggle
+    if (target.dataset.save) {
+      e.stopPropagation();
+      const result = await savedService.toggleSaved(target.dataset.save);
+      state.saved = result.saved;
+      showToast(result.changedToSaved ? "บันทึกงานเรียบร้อย" : "นำออกจากงานที่บันทึกแล้ว");
+      render();
+      if (!jobSheet.classList.contains("hidden")) showDetail(getJob(target.dataset.save));
+      track("save_toggle", { jobId: target.dataset.save, saved: result.changedToSaved });
+      return;
+    }
+
+    // Apply button
+    if (target.dataset.apply) {
+      e.stopPropagation();
+      startApply(getJob(target.dataset.apply));
+      return;
+    }
+
+    // Filter button
+    if (target.id === "filters") { showFilters(); return; }
+
+    // Category chip
+    if (target.dataset.category) {
+      state.category = target.dataset.category;
+      render();
+      track("search_filter", { category: state.category });
+      return;
+    }
+
+    // Filter options (mode / salary)
+    if (target.dataset.mode) {
+      state.filters.mode = target.dataset.mode;
+      showFilters();
+      return;
+    }
+    if (target.dataset.salary) {
+      state.filters.salary = target.dataset.salary;
+      showFilters();
+      return;
+    }
+
+    // Apply filters
+    if (target.id === "apply-filters") { closeLayers(); render(); return; }
+
+    // Clear filters
+    if (target.id === "clear-filters") {
+      state.filters = { mode: "ทั้งหมด", salary: "ทั้งหมด" };
+      showFilters();
+      return;
+    }
+
+    // Location picker
+    if (target.closest(".location")) { showLocationPicker(); return; }
+
+    // Profile edit
+    if (target.dataset.profileEdit || target.id === "edit-profile-btn") {
+      showProfileEdit();
+      return;
+    }
+
+    // Apply flow: back
+    if (target.id === "back-apply") {
+      state.applyStep--;
+      renderApplyStep();
+      return;
+    }
+
+    // Apply flow: next / submit
+    if (target.id === "next-apply") {
+      if (state.applyStep === 2) {
+        const expected = document.getElementById("expected")?.value.trim();
+        if (!expected) { showToast("กรุณากรอกเงินเดือนที่คาดหวัง"); return; }
+        state.draft.expected = expected;
+        state.draft.start = document.getElementById("start")?.value || state.draft.start;
+        state.draft.cover = document.getElementById("cover")?.value.slice(0, 1000) || "";
+      }
+      if (state.applyStep < 3) {
+        state.applyStep++;
+        renderApplyStep();
+      } else {
+        // Submit
+        const result = await applicationService.createApplication({
+          jobId: state.selectedJob.id,
+          expectedSalary: state.draft.expected,
+          startDateOption: state.draft.start,
+          coverLetter: state.draft.cover,
+        });
+        state.applications = await applicationService.listApplications();
+        closeLayers();
+        state.view = "applications";
+        render();
+        showToast(result.alreadyApplied ? "คุณเคยสมัครตำแหน่งนี้แล้ว" : "ส่งใบสมัครสำเร็จ 🎉");
+        track("apply_submit", { jobId: state.selectedJob.id, alreadyApplied: result.alreadyApplied });
+      }
+      return;
+    }
+
+  } catch (err) {
+    trackError(err, { scope: "click_handler" });
+    showToast("เกิดข้อผิดพลาด กรุณาลองอีกครั้ง");
+  }
+});
+
+// ─── Search Input (debounced) ─────────────────────────────────────────────────
+
+const handleSearchInput = debounce((value) => {
+  state.search = value;
+  renderHome();
+  // Restore focus + cursor position
+  const el = document.getElementById("search");
+  if (el) {
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }
+  track("search_input", { length: value.length });
+}, 150);
+
+content.addEventListener("input", (e) => {
+  if (e.target.id === "search") handleSearchInput(e.target.value);
+});
+
+// ─── Backdrop / Close ─────────────────────────────────────────────────────────
+
+backdrop.addEventListener("click", () => {
+  // Remove dynamically created sheets
+  document.getElementById("location-sheet")?.remove();
+  document.getElementById("profile-edit-sheet")?.remove();
+  closeLayers();
+});
+
+// Keyboard: Escape closes sheets
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    document.getElementById("location-sheet")?.remove();
+    document.getElementById("profile-edit-sheet")?.remove();
+    closeLayers();
+  }
+});
+
+// ─── Swipe init on fixed sheets ───────────────────────────────────────────────
+
+[jobSheet, filterSheet, applySheet].forEach((s) => initSwipeToClose(s, closeLayers));
+
+// ─── Global Error Handlers ────────────────────────────────────────────────────
+
+window.addEventListener("error", (e) => trackError(e.error || e.message, { scope: "window_error" }));
+window.addEventListener("unhandledrejection", (e) => trackError(e.reason, { scope: "promise" }));
+
+// ─── Bootstrap ────────────────────────────────────────────────────────────────
+
+async function bootstrap() {
+  // Initialise view from the URL path (e.g. user opens /saved directly)
+  state.view = viewFromUrl();
+  // Replace initial history entry so back-button state is consistent
+  syncUrl(state.view, true);
+
+  renderSkeleton();
+  await authService.getSession();
+  state.jobs = await jobService.listJobs();
+  state.saved = await savedService.listSaved();
+  state.applications = await applicationService.listApplications();
+  state.loading = false;
+  render();
+}
+
+bootstrap().catch((err) => {
+  trackError(err, { scope: "bootstrap" });
+  content.innerHTML = renderEmpty("ไม่สามารถเริ่มระบบได้", "กรุณาตรวจสอบการเชื่อมต่อและลองใหม่", "⚠️");
+});
+
+// ─── Service Worker ───────────────────────────────────────────────────────────
+
+if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
+}
+
+// ─── Public Navigation API ────────────────────────────────────────────────────
+
+/**
+ * Programmatically navigate to a named view.
+ * Other modules can import this instead of mutating `state` directly.
+ * @param {"home"|"saved"|"applications"|"profile"} view
+ */
+// ─── URL Routing ──────────────────────────────────────────────────────────────
+
+const VIEW_TO_PATH = {
+  home:         "/",
+  saved:        "/saved",
+  applications: "/applications",
+  profile:      "/profile",
+};
+
+const PATH_TO_VIEW = {
+  "/":             "home",
+  "/saved":        "saved",
+  "/applications": "applications",
+  "/profile":      "profile",
+};
+
+/** Return the view name for the current browser URL. */
+function viewFromUrl() {
+  return PATH_TO_VIEW[window.location.pathname] || "home";
+}
+
+/** Push or replace URL in browser history. */
+function syncUrl(view, replace = false) {
+  const path = VIEW_TO_PATH[view] || "/";
+  if (window.location.pathname !== path) {
+    if (replace) {
+      history.replaceState({ view }, "", path);
+    } else {
+      history.pushState({ view }, "", path);
+    }
+  }
+}
+
+// Handle browser back / forward buttons
+window.addEventListener("popstate", (e) => {
+  state.view = (e.state && e.state.view) || viewFromUrl();
+  render();
+});
+
+// ─── Public Navigation API ────────────────────────────────────────────────────
+
+/**
+ * Programmatically navigate to a named view.
+ * Updates the browser URL and re-renders the matching screen.
+ * @param {"home"|"saved"|"applications"|"profile"} view
+ */
+export function navigateTo(view) {
+  const VALID_VIEWS = ["home", "saved", "applications", "profile"];
+  if (!VALID_VIEWS.includes(view)) {
+    console.warn(`navigateTo: unknown view "${view}"`);
+    return;
+  }
+  state.view = view;
+  syncUrl(view);
+  render();
+}

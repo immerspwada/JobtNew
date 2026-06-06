@@ -1,0 +1,313 @@
+import { createServer } from "node:http";
+import { readFile, stat, mkdir } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+import { jobsSeed } from "./src/data/jobs.js";
+
+const root = fileURLToPath(new URL(".", import.meta.url));
+const dataDirectory = join(root, "data");
+await mkdir(dataDirectory, { recursive: true });
+
+const db = new DatabaseSync(join(dataDirectory, "jobthai.db"));
+db.exec(`
+  PRAGMA foreign_keys = ON;
+  PRAGMA journal_mode = WAL;
+
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    phone TEXT,
+    resume_name TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    company TEXT NOT NULL,
+    logo TEXT NOT NULL,
+    salary TEXT NOT NULL,
+    salary_min INTEGER NOT NULL,
+    salary_max INTEGER NOT NULL,
+    location TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    category TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    description TEXT NOT NULL,
+    requirements TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS saved_jobs (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, job_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS applications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    expected_salary TEXT NOT NULL,
+    start_date_option TEXT NOT NULL,
+    cover_letter TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'กำลังพิจารณา',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, job_id)
+  );
+`);
+
+const localUser = {
+  id: "local-user",
+  email: "pimchanok.s@email.com",
+  fullName: "พิมพ์ชนก ศรีสุข",
+  phone: "089-245-6890",
+  resumeName: "Resume_Pimchanok_2026.pdf"
+};
+
+db.prepare(`
+  INSERT INTO users (id, email, full_name, phone, resume_name)
+  VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET
+    email = excluded.email,
+    full_name = excluded.full_name,
+    phone = excluded.phone,
+    resume_name = excluded.resume_name
+`).run(localUser.id, localUser.email, localUser.fullName, localUser.phone, localUser.resumeName);
+
+const insertJob = db.prepare(`
+  INSERT INTO jobs (
+    id, title, company, logo, salary, salary_min, salary_max, location,
+    mode, category, tags, description, requirements
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET
+    title = excluded.title,
+    company = excluded.company,
+    logo = excluded.logo,
+    salary = excluded.salary,
+    salary_min = excluded.salary_min,
+    salary_max = excluded.salary_max,
+    location = excluded.location,
+    mode = excluded.mode,
+    category = excluded.category,
+    tags = excluded.tags,
+    description = excluded.description,
+    requirements = excluded.requirements
+`);
+
+for (const job of jobsSeed) {
+  insertJob.run(
+    job.id, job.title, job.company, job.logo, job.salary, job.salary_min,
+    job.salary_max, job.location, job.mode, job.category,
+    JSON.stringify(job.tags), job.description, JSON.stringify(job.requirements)
+  );
+}
+
+const mimeTypes = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json; charset=utf-8"
+};
+
+function sendJson(response, status, payload) {
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  });
+  response.end(JSON.stringify(payload));
+}
+
+function serveRuntimeConfig(response) {
+  const config = {
+    env: process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY ? "supabase" : "local",
+    supabaseUrl: process.env.SUPABASE_URL || "",
+    supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || ""
+  };
+  response.writeHead(200, {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(`window.__JOBTHAI_CONFIG__ = ${JSON.stringify(config)};`);
+}
+
+async function readJson(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 100_000) throw new Error("Request body is too large");
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+}
+
+function mapJob(row) {
+  return {
+    ...row,
+    tags: JSON.parse(row.tags),
+    requirements: JSON.parse(row.requirements)
+  };
+}
+
+function mapApplication(row) {
+  return {
+    id: row.id,
+    jobId: row.job_id,
+    expectedSalary: row.expected_salary,
+    startDateOption: row.start_date_option,
+    coverLetter: row.cover_letter,
+    status: row.status,
+    date: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium" }).format(new Date(`${row.created_at}Z`))
+  };
+}
+
+async function handleApi(request, response, url) {
+  if (request.method === "GET" && url.pathname === "/api/health") {
+    return sendJson(response, 200, { ok: true, database: "sqlite" });
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/session") {
+    return sendJson(response, 200, { user: localUser, provider: "sqlite" });
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/jobs") {
+    const rows = db.prepare("SELECT * FROM jobs ORDER BY created_at, id").all();
+    return sendJson(response, 200, rows.map(mapJob));
+  }
+
+  const jobMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)$/);
+  if (request.method === "GET" && jobMatch) {
+    const row = db.prepare("SELECT * FROM jobs WHERE id = ?").get(decodeURIComponent(jobMatch[1]));
+    return row ? sendJson(response, 200, mapJob(row)) : sendJson(response, 404, { error: "ไม่พบงาน" });
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/saved") {
+    const rows = db.prepare("SELECT job_id FROM saved_jobs WHERE user_id = ? ORDER BY created_at DESC").all(localUser.id);
+    return sendJson(response, 200, rows.map((row) => row.job_id));
+  }
+
+  const savedMatch = url.pathname.match(/^\/api\/saved\/([^/]+)$/);
+  if (request.method === "PUT" && savedMatch) {
+    const jobId = decodeURIComponent(savedMatch[1]);
+    if (!db.prepare("SELECT 1 FROM jobs WHERE id = ?").get(jobId)) {
+      return sendJson(response, 404, { error: "ไม่พบงาน" });
+    }
+    const existing = db.prepare("SELECT 1 FROM saved_jobs WHERE user_id = ? AND job_id = ?").get(localUser.id, jobId);
+    if (existing) {
+      db.prepare("DELETE FROM saved_jobs WHERE user_id = ? AND job_id = ?").run(localUser.id, jobId);
+    } else {
+      db.prepare("INSERT INTO saved_jobs (user_id, job_id) VALUES (?, ?)").run(localUser.id, jobId);
+    }
+    const saved = db.prepare("SELECT job_id FROM saved_jobs WHERE user_id = ? ORDER BY created_at DESC").all(localUser.id);
+    return sendJson(response, 200, { saved: saved.map((row) => row.job_id), changedToSaved: !existing });
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/applications") {
+    const rows = db.prepare("SELECT * FROM applications WHERE user_id = ? ORDER BY id DESC").all(localUser.id);
+    return sendJson(response, 200, rows.map(mapApplication));
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/applications") {
+    const body = await readJson(request);
+    const jobId = String(body.jobId || "");
+    const expectedSalary = String(body.expectedSalary || "").trim();
+    const startDateOption = String(body.startDateOption || "").trim();
+    const coverLetter = String(body.coverLetter || "").slice(0, 1000);
+    if (!jobId || !expectedSalary || !startDateOption) {
+      return sendJson(response, 400, { error: "ข้อมูลใบสมัครไม่ครบถ้วน" });
+    }
+    if (!db.prepare("SELECT 1 FROM jobs WHERE id = ?").get(jobId)) {
+      return sendJson(response, 404, { error: "ไม่พบงาน" });
+    }
+    try {
+      const result = db.prepare(`
+        INSERT INTO applications (user_id, job_id, expected_salary, start_date_option, cover_letter)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(localUser.id, jobId, expectedSalary, startDateOption, coverLetter);
+      return sendJson(response, 201, { alreadyApplied: false, id: Number(result.lastInsertRowid) });
+    } catch (error) {
+      if (error.code === "ERR_SQLITE_CONSTRAINT_UNIQUE") {
+        return sendJson(response, 200, { alreadyApplied: true });
+      }
+      throw error;
+    }
+  }
+
+  return sendJson(response, 404, { error: "ไม่พบ API" });
+}
+
+// SPA view routes — these have no file on disk; serve index.html for client-side routing
+const SPA_ROUTES = new Set(["/saved", "/applications", "/profile"]);
+
+async function serveStatic(response, pathname) {
+  // SPA route: serve index.html so the client-side router takes over
+  if (SPA_ROUTES.has(pathname)) {
+    const indexPath = join(root, "index.html");
+    const content = await readFile(indexPath);
+    response.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff"
+    });
+    return response.end(content);
+  }
+
+  const requestedPath = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\/+/, "");
+  const safePath = normalize(requestedPath);
+  if (safePath.startsWith("..") || safePath === "data" || safePath.startsWith(`data/`)) {
+    return sendJson(response, 403, { error: "Forbidden" });
+  }
+
+  const filePath = join(root, safePath);
+  try {
+    const fileStat = await stat(filePath);
+    if (!fileStat.isFile()) throw new Error("Not a file");
+    const content = await readFile(filePath);
+    response.writeHead(200, {
+      "Content-Type": mimeTypes[extname(filePath)] || "application/octet-stream",
+      "X-Content-Type-Options": "nosniff"
+    });
+    response.end(content);
+  } catch {
+    // Unknown path — serve index.html as SPA catch-all
+    const indexPath = join(root, "index.html");
+    try {
+      const content = await readFile(indexPath);
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Content-Type-Options": "nosniff"
+      });
+      response.end(content);
+    } catch {
+      sendJson(response, 404, { error: "ไม่พบไฟล์" });
+    }
+  }
+}
+
+const port = Number(process.env.PORT || 4173);
+const server = createServer(async (request, response) => {
+  const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
+  try {
+    if (url.pathname === "/runtime-config.js") {
+      serveRuntimeConfig(response);
+    } else if (url.pathname.startsWith("/api/")) {
+      await handleApi(request, response, url);
+    } else {
+      await serveStatic(response, url.pathname);
+    }
+  } catch (error) {
+    console.error(error);
+    sendJson(response, 500, { error: "เกิดข้อผิดพลาดในเซิร์ฟเวอร์" });
+  }
+});
+
+server.listen(port, () => {
+  console.log(`JobThai Go running at http://localhost:${port}`);
+  console.log(`SQLite database: ${join(dataDirectory, "jobthai.db")}`);
+});

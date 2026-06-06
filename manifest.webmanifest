@@ -1,0 +1,18 @@
+{
+  "name": "JobThai Go - สมัครงานง่ายบนมือถือ",
+  "short_name": "JobThai Go",
+  "lang": "th",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f8f5",
+  "theme_color": "#10634b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
