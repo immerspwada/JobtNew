@@ -28,30 +28,52 @@
     {
       "src": "icon.svg",
       "use": "@vercel/static"
+    },
+    {
+      "src": "src/main.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "src/config.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "src/components/*.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "src/managers/*.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "src/services/*.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "src/utils/*.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "src/lib/*.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "src/data/jobs.js",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
-    { "src": "/runtime-config.js",       "dest": "/api/runtime-config" },
-    { "src": "/api/jobs/([^/]+)",         "dest": "/api/jobs?id=$1" },
-    { "src": "/api/saved/([^/]+)",        "dest": "/api/saved?id=$1" },
-    { "src": "/api/health",               "dest": "/api/health" },
-    { "src": "/api/session",              "dest": "/api/session" },
-    { "src": "/api/jobs",                 "dest": "/api/jobs" },
-    { "src": "/api/saved",                "dest": "/api/saved" },
-    { "src": "/api/applications",         "dest": "/api/applications" },
-    {
-      "src": "/api/(.*)",
-      "headers": { "Cache-Control": "no-store" },
-      "dest": "/api/$1"
-    },
-    { "src": "/saved",                    "dest": "/index.html" },
-    { "src": "/applications",             "dest": "/index.html" },
-    { "src": "/profile",                  "dest": "/index.html" },
-    {
-      "src": "/(.*\\.(js|css|svg|webmanifest|png|ico))",
-      "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
-      "dest": "/$1"
-    },
-    { "src": "/(.*)",                     "dest": "/index.html" }
+    { "src": "/runtime-config.js", "dest": "/api/runtime-config" },
+    { "src": "/api/jobs/([^/]+)", "dest": "/api/jobs?id=$1" },
+    { "src": "/api/saved/([^/]+)", "dest": "/api/saved?id=$1" },
+    { "src": "/api/health", "dest": "/api/health" },
+    { "src": "/api/session", "dest": "/api/session" },
+    { "src": "/api/jobs", "dest": "/api/jobs" },
+    { "src": "/api/saved", "dest": "/api/saved" },
+    { "src": "/api/applications", "dest": "/api/applications" },
+    { "src": "/saved", "dest": "/index.html" },
+    { "src": "/applications", "dest": "/index.html" },
+    { "src": "/profile", "dest": "/index.html" },
+    { "src": "/(.*)", "dest": "/$1" }
   ]
 }
