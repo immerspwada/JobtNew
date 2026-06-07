@@ -58,6 +58,8 @@
 
     <!-- Preload runtime-config so it starts fetching in parallel with HTML parse -->
     <link rel="preload" href="runtime-config.js" as="script" />
+    <!-- Preload Supabase CDN so it downloads in parallel -->
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" as="script" crossorigin />
 
     <!-- Inline runtime config — populated by /runtime-config.js, fallback for offline/SW -->
     <script>
@@ -114,10 +116,10 @@
     <section id="apply-sheet" class="sheet apply-sheet hidden" role="dialog" aria-modal="true" aria-label="ส่งใบสมัคร"></section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <!-- Supabase JS loaded async — app handles unavailability gracefully -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-    <!-- runtime-config overrides inline fallback — async so it doesn't block render -->
-    <script src="./runtime-config.js" async onload="window.__RC_READY__=true" onerror="window.__RC_READY__=true"></script>
+    <!-- Supabase JS — loaded before main.js to ensure createClient is available -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <!-- runtime-config sets window.__JOBTHAI_CONFIG__ with real Supabase credentials -->
+    <script src="./runtime-config.js"></script>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

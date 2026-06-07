@@ -699,32 +699,6 @@ async function bootstrap() {
   syncUrl(state.view, true);
 
   renderSkeleton();
-
-  // Both runtime-config.js and supabase.js load async/defer — wait for them
-  // before proceeding so Supabase auth initialises with correct credentials.
-  await Promise.all([
-    // Wait for runtime-config.js (sets window.__JOBTHAI_CONFIG__)
-    new Promise((resolve) => {
-      if (window.__RC_READY__ || window.__JOBTHAI_CONFIG__?.env !== "local") {
-        resolve(); return;
-      }
-      // Poll — resolves when onload fires or within 2s max
-      const t = setTimeout(resolve, 2000);
-      Object.defineProperty(window, "__RC_READY__", {
-        set(v) { if (v) { clearTimeout(t); resolve(); } },
-        configurable: true,
-      });
-    }),
-    // Wait for supabase.js CDN script (loaded with defer)
-    new Promise((resolve) => {
-      if (window.supabase?.createClient) { resolve(); return; }
-      const t = setTimeout(resolve, 3000);
-      const id = setInterval(() => {
-        if (window.supabase?.createClient) { clearInterval(id); clearTimeout(t); resolve(); }
-      }, 20);
-    }),
-  ]);
-
   await authService.getSession();
   state.jobs = await jobService.listJobs();
   state.saved = await savedService.listSaved();
