@@ -1,7 +1,7 @@
 const { getSupabase, LOCAL_USER, sendJson } = require("./_db.js");
 
-// In-memory fallback for local/preview (resets on cold start)
-let _localSaved = ["frontend"];
+// In-memory fallback (resets on cold start — used only when Supabase not configured)
+let _localSaved = [];
 
 module.exports = async function handler(req, res) {
   const supabase = getSupabase();
@@ -24,30 +24,34 @@ module.exports = async function handler(req, res) {
   // ── PUT /api/saved/[id] — toggle ────────────────────────────────────────────
   if (req.method === "PUT" && jobId) {
     if (supabase) {
-      const { data: existing } = await supabase
+      const { data: existing, error: findErr } = await supabase
         .from("saved_jobs")
         .select("job_id")
         .eq("user_id", LOCAL_USER.id)
         .eq("job_id", jobId)
         .maybeSingle();
+      if (findErr) return sendJson(res, 500, { error: findErr.message });
 
       if (existing) {
-        await supabase
+        const { error } = await supabase
           .from("saved_jobs")
           .delete()
           .eq("user_id", LOCAL_USER.id)
           .eq("job_id", jobId);
+        if (error) return sendJson(res, 500, { error: error.message });
       } else {
-        await supabase
+        const { error } = await supabase
           .from("saved_jobs")
           .insert({ user_id: LOCAL_USER.id, job_id: jobId });
+        if (error) return sendJson(res, 500, { error: error.message });
       }
 
-      const { data } = await supabase
+      const { data, error: listErr } = await supabase
         .from("saved_jobs")
         .select("job_id")
         .eq("user_id", LOCAL_USER.id)
         .order("created_at", { ascending: false });
+      if (listErr) return sendJson(res, 500, { error: listErr.message });
 
       return sendJson(res, 200, {
         saved: (data || []).map((r) => r.job_id),

@@ -31,12 +31,12 @@ const WORK_MODES = ["ทั้งหมด", "Remote", "Hybrid", "On-site"];
 const SALARY_OPTIONS = ["ทั้งหมด", "25,000+", "30,000+", "50,000+"];
 
 const DEFAULT_PROFILE = {
-  name: "พิมพ์ชนก ศรีสุข",
-  email: "pimchanok.s@email.com",
-  phone: "089-245-6890",
-  resume: "Resume_Pimchanok_2026.pdf",
-  title: "Product Designer",
-  location: "กรุงเทพฯ",
+  name: "",
+  email: "",
+  phone: "",
+  resume: "",
+  title: "",
+  location: "",
 };
 
 // ─── State ───────────────────────────────────────────────────────────────────

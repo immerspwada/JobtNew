@@ -11,9 +11,8 @@ export function parseArray(value, fallback) {
 
 export function loadLocalState() {
   const storage = StorageManager.getInstance();
-  
   return {
-    saved: storage.loadValidatedData("jobthai-saved", "array", ["frontend"]),
+    saved: storage.loadValidatedData("jobthai-saved", "array", []),
     applications: storage.loadValidatedData("jobthai-applications", "array", [])
   };
 }

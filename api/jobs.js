@@ -41,11 +41,15 @@ module.exports = async function handler(req, res) {
 };
 
 function parseJob(row) {
-  return {
-    ...row,
-    tags: Array.isArray(row.tags) ? row.tags : JSON.parse(row.tags || "[]"),
-    requirements: Array.isArray(row.requirements)
-      ? row.requirements
-      : JSON.parse(row.requirements || "[]"),
-  };
+  try {
+    return {
+      ...row,
+      tags: Array.isArray(row.tags) ? row.tags : JSON.parse(row.tags || "[]"),
+      requirements: Array.isArray(row.requirements)
+        ? row.requirements
+        : JSON.parse(row.requirements || "[]"),
+    };
+  } catch {
+    return { ...row, tags: [], requirements: [] };
+  }
 }

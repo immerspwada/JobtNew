@@ -1,10 +1,18 @@
 const { getSupabase } = require("./_db.js");
 
-module.exports = function handler(req, res) {
+module.exports = async function handler(req, res) {
   const supabase = getSupabase();
-  res.status(200).json({
-    ok: true,
-    database: supabase ? "supabase" : "local",
-    env: process.env.VERCEL_ENV || "local",
-  });
+
+  if (!supabase) {
+    return res.status(200).json({ ok: true, database: "local", env: process.env.VERCEL_ENV || "local" });
+  }
+
+  // Verify real DB connectivity with a lightweight query
+  try {
+    const { error } = await supabase.from("jobs").select("id").limit(1);
+    if (error) throw error;
+    res.status(200).json({ ok: true, database: "supabase", env: process.env.VERCEL_ENV || "production" });
+  } catch (err) {
+    res.status(200).json({ ok: false, database: "supabase_error", error: err.message, env: process.env.VERCEL_ENV || "production" });
+  }
 };

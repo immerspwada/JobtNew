@@ -7,8 +7,8 @@
  *  - Other API: Network-only (always fresh)
  */
 
-const STATIC_CACHE = "jobthai-static-v7";
-const DATA_CACHE   = "jobthai-data-v7";
+const STATIC_CACHE = "jobthai-static-v8";
+const DATA_CACHE   = "jobthai-data-v8";
 
 // Static assets that never change between sessions (content-addressed)
 const PRECACHE_ASSETS = [
@@ -19,7 +19,15 @@ const PRECACHE_ASSETS = [
   "./src/services/supabase.js",
   "./src/services/analytics.js",
   "./src/managers/StorageManager.js",
+  "./src/managers/ApplicationManager.js",
+  "./src/managers/NotificationManager.js",
+  "./src/managers/ProfileManager.js",
+  "./src/managers/SavedJobsManager.js",
+  "./src/managers/SearchManager.js",
   "./src/utils/helpers.js",
+  "./src/utils/dom.js",
+  "./src/utils/error-handler.js",
+  "./src/utils/validation.js",
   "./src/lib/safe-storage.js",
   "./src/components/JobCard.js",
   "./src/components/JobDetailSheet.js",
