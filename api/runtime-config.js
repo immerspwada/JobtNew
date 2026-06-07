@@ -22,7 +22,8 @@ module.exports = function handler(req, res) {
   };
 
   res.setHeader("Content-Type", "text/javascript; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600");
+  res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.status(200).send(`window.__JOBTHAI_CONFIG__ = ${JSON.stringify(config)};`);
 };
