@@ -368,7 +368,7 @@ button {
   align-items: center;
   flex-direction: column;
   gap: 5px;
-  font-size: 11px;
+  font-size: 12px;
   padding-top: 4px;
 }
 
@@ -1027,7 +1027,7 @@ select {
   .content { padding: 0 12px 20px; }
   .hero { padding: 8px 12px 20px; }
   .job-card { padding: 12px; }
-  .nav-item { min-width: 56px; font-size: 10px; }
+  .nav-item { min-width: 56px; font-size: 11px; }
   .company-logo { width: 40px; height: 40px; }
 }
 

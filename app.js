@@ -65,8 +65,8 @@ const state = {
   search: "",
   category: "ทั้งหมด",
   filters: { mode: "ทั้งหมด", salary: "ทั้งหมด" },
-  saved: JSON.parse(localStorage.getItem("jobthai-saved") || '["frontend"]'),
-  applications: JSON.parse(localStorage.getItem("jobthai-applications") || "[]"),
+  saved: getLocalStorageItem("jobthai-saved", '["frontend"]'),
+  applications: getLocalStorageItem("jobthai-applications", "[]"),
   selectedJob: null,
   applyStep: 1,
   draft: { cover: "", start: "ภายใน 30 วัน", expected: "" }
@@ -81,17 +81,43 @@ const toast = document.getElementById("toast");
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
+    "&": "&",
+    "<": "<",
+    ">": ">",
+    '"': """,
     "'": "&#39;"
   })[character]);
 }
 
+function getLocalStorageItem(key, defaultValue) {
+  // Check if running in a browser environment with localStorage support
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      // Attempt to retrieve and parse the item
+      return JSON.parse(localStorage.getItem(key) || defaultValue);
+    } catch (e) {
+      // Log error if parsing fails and return default
+      console.error(`Error parsing localStorage item "${key}":`, e);
+      return JSON.parse(defaultValue);
+    }
+  }
+  // If not in a browser environment or localStorage is not available, return the default value
+  return JSON.parse(defaultValue);
+}
+
+function setLocalStorageItem(key, value) {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) {
+      console.error(`Error setting localStorage item "${key}":`, e);
+    }
+  }
+}
+
 function persist() {
-  localStorage.setItem("jobthai-saved", JSON.stringify(state.saved));
-  localStorage.setItem("jobthai-applications", JSON.stringify(state.applications));
+  setLocalStorageItem("jobthai-saved", state.saved);
+  setLocalStorageItem("jobthai-applications", state.applications);
 }
 
 function iconSearch() {
