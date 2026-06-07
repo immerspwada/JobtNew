@@ -7,8 +7,8 @@
  *  - Other API: Network-only (always fresh)
  */
 
-const STATIC_CACHE = "jobthai-static-v6";
-const DATA_CACHE   = "jobthai-data-v6";
+const STATIC_CACHE = "jobthai-static-v7";
+const DATA_CACHE   = "jobthai-data-v7";
 
 // Static assets that never change between sessions (content-addressed)
 const PRECACHE_ASSETS = [
@@ -78,22 +78,10 @@ self.addEventListener("fetch", (event) => {
     return; // let browser handle normally
   }
 
-  // 3. HTML navigation — network-first, fallback to cached index
+  // 3. HTML navigation — pass through to network directly (Vercel CDN serves it)
+  // Do NOT cache navigation responses — they contain injected config that changes
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(STATIC_CACHE).then((c) => c.put(request, clone));
-          return res;
-        })
-        .catch(() =>
-          caches.match(request).then((cached) =>
-            cached || caches.match("./index.html") || caches.match("/")
-          )
-        )
-    );
-    return;
+    return; // let browser handle, SW won't interfere
   }
 
   // 4. Static assets — cache-first (they have immutable cache headers)

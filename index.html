@@ -58,8 +58,8 @@
 
     <!-- Preload runtime-config so it starts fetching in parallel with HTML parse -->
     <link rel="preload" href="runtime-config.js" as="script" />
-    <!-- Preload Supabase CDN so it downloads in parallel -->
-    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" as="script" crossorigin />
+    <!-- Preload Supabase CDN — no crossorigin so credentials match the script tag below -->
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" as="script" />
 
     <!-- Inline runtime config — populated by /runtime-config.js, fallback for offline/SW -->
     <script>
