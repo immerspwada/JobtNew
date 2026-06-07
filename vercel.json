@@ -1,76 +1,31 @@
 {
   "version": 2,
   "builds": [
-    {
-      "src": "api/**/*.js",
-      "use": "@vercel/node"
-    },
-    {
-      "src": "index.html",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "app.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "styles.css",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "sw.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "manifest.webmanifest",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "icon.svg",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/main.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/config.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/components/*.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/managers/*.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/services/*.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/utils/*.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/lib/*.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "src/data/jobs.js",
-      "use": "@vercel/static"
-    }
+    { "src": "api/**/*.js", "use": "@vercel/node" },
+    { "src": "index.html", "use": "@vercel/static" },
+    { "src": "app.js", "use": "@vercel/static" },
+    { "src": "styles.css", "use": "@vercel/static" },
+    { "src": "sw.js", "use": "@vercel/static" },
+    { "src": "manifest.webmanifest", "use": "@vercel/static" },
+    { "src": "icon.svg", "use": "@vercel/static" },
+    { "src": "src/main.js", "use": "@vercel/static" },
+    { "src": "src/config.js", "use": "@vercel/static" },
+    { "src": "src/components/*.js", "use": "@vercel/static" },
+    { "src": "src/managers/*.js", "use": "@vercel/static" },
+    { "src": "src/services/*.js", "use": "@vercel/static" },
+    { "src": "src/utils/*.js", "use": "@vercel/static" },
+    { "src": "src/lib/*.js", "use": "@vercel/static" },
+    { "src": "src/data/jobs.js", "use": "@vercel/static" }
   ],
   "routes": [
-    { "src": "/runtime-config.js", "dest": "/api/runtime-config" },
-    { "src": "/api/jobs/([^/]+)", "dest": "/api/jobs?id=$1" },
-    { "src": "/api/saved/([^/]+)", "dest": "/api/saved?id=$1" },
-    { "src": "/api/health", "dest": "/api/health" },
-    { "src": "/api/session", "dest": "/api/session" },
-    { "src": "/api/jobs", "dest": "/api/jobs" },
-    { "src": "/api/saved", "dest": "/api/saved" },
-    { "src": "/api/applications", "dest": "/api/applications" },
+    { "src": "/runtime-config\\.js", "dest": "/api/runtime-config.js" },
+    { "src": "/api/jobs/([^/]+)", "dest": "/api/jobs.js?id=$1" },
+    { "src": "/api/saved/([^/]+)", "dest": "/api/saved.js?id=$1" },
+    { "src": "/api/health", "dest": "/api/health.js" },
+    { "src": "/api/session", "dest": "/api/session.js" },
+    { "src": "/api/jobs", "dest": "/api/jobs.js" },
+    { "src": "/api/saved", "dest": "/api/saved.js" },
+    { "src": "/api/applications", "dest": "/api/applications.js" },
     { "src": "/saved", "dest": "/index.html" },
     { "src": "/applications", "dest": "/index.html" },
     { "src": "/profile", "dest": "/index.html" },
