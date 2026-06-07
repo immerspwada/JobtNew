@@ -7,8 +7,8 @@
  *  - Other API: Network-only (always fresh)
  */
 
-const STATIC_CACHE = "jobthai-static-v8";
-const DATA_CACHE   = "jobthai-data-v8";
+const STATIC_CACHE = "jobthai-static-v9";
+const DATA_CACHE   = "jobthai-data-v9";
 
 // Static assets that never change between sessions (content-addressed)
 const PRECACHE_ASSETS = [
