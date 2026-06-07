@@ -2,7 +2,7 @@
  * Serves runtime config as a JS file injected into the page.
  * Exposes Supabase credentials (publishable key only) to the browser.
  */
-export default function handler(req, res) {
+module.exports = function handler(req, res) {
   const config = {
     env: process.env.SUPABASE_URL ? "supabase" : "local",
     supabaseUrl: process.env.SUPABASE_URL || "",
@@ -15,4 +15,4 @@ export default function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.status(200).send(`window.__JOBTHAI_CONFIG__ = ${JSON.stringify(config)};`);
-}
+};

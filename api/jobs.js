@@ -1,9 +1,7 @@
-import { getSupabase, jobsSeed, sendJson } from "./_db.js";
+const { getSupabase, jobsSeed, sendJson } = require("./_db.js");
 
-export default async function handler(req, res) {
-  // GET /api/jobs/[id]
+module.exports = async function handler(req, res) {
   const id = req.query.id;
-
   const supabase = getSupabase();
 
   if (supabase) {
@@ -31,7 +29,7 @@ export default async function handler(req, res) {
     return job ? sendJson(res, 200, job) : sendJson(res, 404, { error: "ไม่พบงาน" });
   }
   return sendJson(res, 200, jobsSeed);
-}
+};
 
 function parseJob(row) {
   return {

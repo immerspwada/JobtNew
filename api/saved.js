@@ -1,9 +1,9 @@
-import { getSupabase, LOCAL_USER, sendJson } from "./_db.js";
+const { getSupabase, LOCAL_USER, sendJson } = require("./_db.js");
 
 // In-memory fallback for local/preview (resets on cold start)
 let _localSaved = ["frontend"];
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const supabase = getSupabase();
   const jobId = req.query.id; // present for PUT /api/saved/[id]
 
@@ -50,7 +50,7 @@ export default async function handler(req, res) {
         .order("created_at", { ascending: false });
 
       return sendJson(res, 200, {
-        saved: data.map((r) => r.job_id),
+        saved: (data || []).map((r) => r.job_id),
         changedToSaved: !existing,
       });
     }
@@ -64,4 +64,4 @@ export default async function handler(req, res) {
   }
 
   return sendJson(res, 405, { error: "Method not allowed" });
-}
+};

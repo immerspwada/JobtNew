@@ -1,9 +1,9 @@
-import { getSupabase, LOCAL_USER, sendJson, thaiDate } from "./_db.js";
+const { getSupabase, LOCAL_USER, sendJson, thaiDate } = require("./_db.js");
 
 // In-memory fallback for local/preview
 let _localApps = [];
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const supabase = getSupabase();
 
   // ── GET /api/applications ───────────────────────────────────────────────────
@@ -60,7 +60,7 @@ export default async function handler(req, res) {
   }
 
   return sendJson(res, 405, { error: "Method not allowed" });
-}
+};
 
 function mapApp(row) {
   return {

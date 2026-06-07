@@ -2,10 +2,10 @@
  * Shared Supabase client for Vercel API routes.
  * Falls back to local seed data if Supabase env vars are missing.
  */
-import { createClient } from "@supabase/supabase-js";
-import { jobsSeed } from "../src/data/jobs.js";
+const { createClient } = require("@supabase/supabase-js");
+const { jobsSeed } = require("../src/data/jobs.cjs");
 
-export const LOCAL_USER = {
+const LOCAL_USER = {
   id: "local-user",
   email: "pimchanok.s@email.com",
   fullName: "พิมพ์ชนก ศรีสุข",
@@ -13,22 +13,22 @@ export const LOCAL_USER = {
   resumeName: "Resume_Pimchanok_2026.pdf",
 };
 
-export function getSupabase() {
+function getSupabase() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return null;
   return createClient(url, key);
 }
 
-export { jobsSeed };
-
-export function sendJson(res, status, payload) {
+function sendJson(res, status, payload) {
   res.status(status).json(payload);
 }
 
 /** Format Thai date from ISO string */
-export function thaiDate(isoString) {
+function thaiDate(isoString) {
   return new Intl.DateTimeFormat("th-TH", { dateStyle: "medium" }).format(
     new Date(isoString)
   );
 }
+
+module.exports = { LOCAL_USER, getSupabase, jobsSeed, sendJson, thaiDate };

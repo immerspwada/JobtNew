@@ -1,5 +1,5 @@
-import { LOCAL_USER } from "./_db.js";
+const { LOCAL_USER } = require("./_db.js");
 
-export default function handler(req, res) {
+module.exports = function handler(req, res) {
   res.status(200).json({ user: LOCAL_USER, provider: "local" });
-}
+};
