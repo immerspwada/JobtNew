@@ -64,9 +64,14 @@ function mapSupabaseApplication(item) {
 export const authService = {
   async getSession() {
     if (isSupabaseEnabled()) {
-      // Ensure anonymous session exists; creates one silently if not
-      const user = await requireSupabaseUser();
-      return { user, provider: "supabase" };
+      try {
+        const user = await requireSupabaseUser();
+        return { user, provider: "supabase" };
+      } catch (err) {
+        // Anonymous sign-in may be disabled — fall through to local mode
+        console.warn("[auth] Supabase auth unavailable, using local mode:", err.message);
+        return { user: { id: "local-user", email: "demo@jobthaigo.local" }, provider: "local" };
+      }
     }
     return withLocalFallback(
       () => api("/session"),
@@ -120,14 +125,17 @@ export const jobService = {
 export const savedService = {
   async listSaved() {
     if (isSupabaseEnabled()) {
-      const user = await requireSupabaseUser();
-      const { data, error } = await getSupabaseClient()
-        .from("saved_jobs")
-        .select("job_id")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-      throwIfError(error);
-      return (data ?? []).map((r) => r.job_id);
+      let user;
+      try { user = await requireSupabaseUser(); } catch { /* no auth */ }
+      if (user) {
+        const { data, error } = await getSupabaseClient()
+          .from("saved_jobs")
+          .select("job_id")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+        throwIfError(error);
+        return (data ?? []).map((r) => r.job_id);
+      }
     }
     return withLocalFallback(
       () => api("/saved"),
@@ -137,36 +145,38 @@ export const savedService = {
 
   async toggleSaved(jobId) {
     if (isSupabaseEnabled()) {
-      const supabase = getSupabaseClient();
-      const user = await requireSupabaseUser();
-
-      // Check existing
-      const { data: existing, error: findError } = await supabase
-        .from("saved_jobs")
-        .select("job_id")
-        .eq("user_id", user.id)
-        .eq("job_id", jobId)
-        .maybeSingle();
-      throwIfError(findError);
-
-      if (existing) {
-        const { error } = await supabase
+      let user;
+      try { user = await requireSupabaseUser(); } catch { /* no auth */ }
+      if (user) {
+        const supabase = getSupabaseClient();
+        const { data: existing, error: findError } = await supabase
           .from("saved_jobs")
-          .delete()
+          .select("job_id")
           .eq("user_id", user.id)
-          .eq("job_id", jobId);
-        throwIfError(error);
-      } else {
-        const { error } = await supabase
-          .from("saved_jobs")
-          .insert({ user_id: user.id, job_id: jobId });
-        throwIfError(error);
-      }
+          .eq("job_id", jobId)
+          .maybeSingle();
+        throwIfError(findError);
 
-      const saved = await this.listSaved();
-      return { saved, changedToSaved: !existing };
+        if (existing) {
+          const { error } = await supabase
+            .from("saved_jobs")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("job_id", jobId);
+          throwIfError(error);
+        } else {
+          const { error } = await supabase
+            .from("saved_jobs")
+            .insert({ user_id: user.id, job_id: jobId });
+          throwIfError(error);
+        }
+
+        const saved = await this.listSaved();
+        return { saved, changedToSaved: !existing };
+      }
     }
 
+    // Fallback: localStorage
     return withLocalFallback(
       () => api(`/saved/${encodeURIComponent(jobId)}`, { method: "PUT" }),
       () => {
@@ -186,14 +196,17 @@ export const savedService = {
 export const applicationService = {
   async listApplications() {
     if (isSupabaseEnabled()) {
-      const user = await requireSupabaseUser();
-      const { data, error } = await getSupabaseClient()
-        .from("applications")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-      throwIfError(error);
-      return (data ?? []).map(mapSupabaseApplication);
+      let user;
+      try { user = await requireSupabaseUser(); } catch { /* no auth */ }
+      if (user) {
+        const { data, error } = await getSupabaseClient()
+          .from("applications")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+        throwIfError(error);
+        return (data ?? []).map(mapSupabaseApplication);
+      }
     }
     return withLocalFallback(
       () => api("/applications"),
@@ -203,18 +216,20 @@ export const applicationService = {
 
   async createApplication(payload) {
     if (isSupabaseEnabled()) {
-      const user = await requireSupabaseUser();
-      const { error } = await getSupabaseClient().from("applications").insert({
-        user_id: user.id,
-        job_id: payload.jobId,
-        expected_salary: payload.expectedSalary,
-        start_date_option: payload.startDateOption,
-        cover_letter: payload.coverLetter ?? "",
-      });
-      // UNIQUE violation = already applied
-      if (error?.code === "23505") return { alreadyApplied: true };
-      throwIfError(error);
-      return { alreadyApplied: false };
+      let user;
+      try { user = await requireSupabaseUser(); } catch { /* no auth */ }
+      if (user) {
+        const { error } = await getSupabaseClient().from("applications").insert({
+          user_id: user.id,
+          job_id: payload.jobId,
+          expected_salary: payload.expectedSalary,
+          start_date_option: payload.startDateOption,
+          cover_letter: payload.coverLetter ?? "",
+        });
+        if (error?.code === "23505") return { alreadyApplied: true };
+        throwIfError(error);
+        return { alreadyApplied: false };
+      }
     }
 
     return withLocalFallback(

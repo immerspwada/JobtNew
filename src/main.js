@@ -693,23 +693,47 @@ window.addEventListener("unhandledrejection", (e) => trackError(e.reason, { scop
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 
 async function bootstrap() {
-  // Initialise view from the URL path (e.g. user opens /saved directly)
   state.view = viewFromUrl();
-  // Replace initial history entry so back-button state is consistent
   syncUrl(state.view, true);
-
   renderSkeleton();
-  await authService.getSession();
-  state.jobs = await jobService.listJobs();
-  state.saved = await savedService.listSaved();
-  state.applications = await applicationService.listApplications();
+
+  // Load jobs first — public data, no auth required
+  try {
+    state.jobs = await jobService.listJobs();
+  } catch (err) {
+    trackError(err, { scope: "bootstrap_jobs" });
+    state.jobs = [];
+  }
+
+  // Auth + user data — graceful fallback if auth is unavailable
+  try {
+    await authService.getSession();
+    const [saved, applications] = await Promise.all([
+      savedService.listSaved().catch(() => []),
+      applicationService.listApplications().catch(() => []),
+    ]);
+    state.saved = saved;
+    state.applications = applications;
+  } catch (err) {
+    trackError(err, { scope: "bootstrap_auth" });
+    // Continue without auth — user can still browse jobs
+    state.saved = [];
+    state.applications = [];
+  }
+
   state.loading = false;
   render();
 }
 
 bootstrap().catch((err) => {
   trackError(err, { scope: "bootstrap" });
-  content.innerHTML = renderEmpty("ไม่สามารถเริ่มระบบได้", "กรุณาตรวจสอบการเชื่อมต่อและลองใหม่", "⚠️");
+  // Last-resort: try rendering with whatever data we have
+  state.loading = false;
+  if (state.jobs.length > 0) {
+    render();
+  } else {
+    content.innerHTML = renderEmpty("ไม่สามารถโหลดข้อมูลได้", "กรุณาตรวจสอบการเชื่อมต่อและลองใหม่", "⚠️");
+  }
 });
 
 // ─── Service Worker ───────────────────────────────────────────────────────────
