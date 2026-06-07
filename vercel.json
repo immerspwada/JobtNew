@@ -1,4 +1,6 @@
 {
+  "framework": null,
+  "outputDirectory": ".",
   "rewrites": [
     { "source": "/runtime-config.js", "destination": "/api/runtime-config" },
     { "source": "/api/jobs/:id", "destination": "/api/jobs?id=:id" },
