@@ -419,25 +419,33 @@ function renderApplyStep() {
   let body = "";
 
   if (state.applyStep === 1) {
-    // Step 1: Profile review
+    // Step 1: Profile review — editable so first-time users can fill in details
+    const hasProfile = p.name && p.email;
     body = `
       <div class="field">
-        <label for="app-name">ชื่อ-นามสกุล</label>
-        <input id="app-name" type="text" value="${esc(p.name)}" readonly aria-readonly="true">
+        <label for="app-name">ชื่อ-นามสกุล <span class="required-mark">*</span></label>
+        <input id="app-name" type="text" value="${esc(p.name || "")}"
+          placeholder="ชื่อ-นามสกุลของคุณ"
+          ${hasProfile ? 'class="prefilled"' : ""}>
       </div>
       <div class="field">
-        <label for="app-email">อีเมล</label>
-        <input id="app-email" type="email" value="${esc(p.email)}" readonly aria-readonly="true">
+        <label for="app-email">อีเมล <span class="required-mark">*</span></label>
+        <input id="app-email" type="email" value="${esc(p.email || "")}"
+          placeholder="email@example.com"
+          inputmode="email"
+          ${hasProfile ? 'class="prefilled"' : ""}>
       </div>
       <div class="field">
         <label for="app-phone">เบอร์โทรศัพท์</label>
-        <input id="app-phone" type="tel" value="${esc(p.phone)}" readonly aria-readonly="true">
+        <input id="app-phone" type="tel" value="${esc(p.phone || "")}"
+          placeholder="0XX-XXX-XXXX" inputmode="tel">
       </div>
       <div class="field">
         <label>เรซูเม่</label>
-        <div class="upload">✓ ${esc(p.resume || "ยังไม่มีเรซูเม่")} &nbsp;<span style="color:var(--muted)">เปลี่ยนไฟล์</span></div>
+        <div class="upload">${p.resume ? `✓ ${esc(p.resume)}` : "ยังไม่มีเรซูเม่"} &nbsp;<span style="color:var(--muted);font-size:12px">เปลี่ยนไฟล์</span></div>
       </div>
-      <p class="field-hint">ข้อมูลจากโปรไฟล์ของคุณ — <button class="link-btn" data-profile-edit="personal">แก้ไขโปรไฟล์</button></p>`;
+      ${hasProfile ? `<p class="field-hint">ข้อมูลจากโปรไฟล์ — <button class="link-btn" data-profile-edit="personal">แก้ไข</button></p>` : ""}
+    `;
   } else if (state.applyStep === 2) {
     // Step 2: Job details (salary + availability)
     body = `
@@ -592,6 +600,17 @@ document.addEventListener("click", async (e) => {
 
     // Apply flow: next / submit
     if (target.id === "next-apply") {
+      if (state.applyStep === 1) {
+        // Collect + validate profile fields
+        const name = document.getElementById("app-name")?.value.trim();
+        const email = document.getElementById("app-email")?.value.trim();
+        const phone = document.getElementById("app-phone")?.value.trim();
+        if (!name) { showToast("กรุณากรอกชื่อ-นามสกุล"); return; }
+        if (!email || !email.includes("@")) { showToast("กรุณากรอกอีเมลให้ถูกต้อง"); return; }
+        // Update profile state so Step 3 summary shows correct info
+        state.profile = { ...state.profile, name, email, phone: phone || state.profile.phone };
+        storage.saveData(STORAGE_PROFILE_KEY, state.profile);
+      }
       if (state.applyStep === 2) {
         const expected = document.getElementById("expected")?.value.trim();
         if (!expected) { showToast("กรุณากรอกเงินเดือนที่คาดหวัง"); return; }

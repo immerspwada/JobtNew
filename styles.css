@@ -885,6 +885,13 @@ button {
   font-weight: 600;
 }
 
+/* ─── Pre-filled input (data from saved profile) ─────────────────────────── */
+.field input.prefilled {
+  background: #f3faf6;
+  border-color: #b8dfc9;
+  color: var(--ink);
+}
+
 /* ─── Menu card: improve tap target ─────────────────────────────────────── */
 .menu-card div {
   min-height: 50px;

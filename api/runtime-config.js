@@ -1,12 +1,22 @@
 /**
  * Serves runtime config as a JS file injected into the page.
  * Exposes Supabase credentials (publishable key only) to the browser.
+ *
+ * Vercel env vars to set:
+ *   SUPABASE_URL             = https://kxgnademrwrrdvgawqzu.supabase.co
+ *   SUPABASE_PUBLISHABLE_KEY = sb_publishable_v9bdlbm2O_GYR5DmyRJKfQ_FxEexbl7
  */
 module.exports = function handler(req, res) {
+  const supabaseUrl = process.env.SUPABASE_URL || "";
+  const supabasePublishableKey =
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY || // legacy fallback
+    "";
+
   const config = {
-    env: process.env.SUPABASE_URL ? "supabase" : "local",
-    supabaseUrl: process.env.SUPABASE_URL || "",
-    supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || "",
+    env: supabaseUrl && supabasePublishableKey ? "supabase" : "local",
+    supabaseUrl,
+    supabasePublishableKey,
     analyticsEnabled: Boolean(process.env.ANALYTICS_ENABLED),
     errorTrackingEnabled: Boolean(process.env.ERROR_TRACKING_ENABLED),
   };
