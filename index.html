@@ -56,9 +56,11 @@
     <link rel="preconnect" href="https://kxgnademrwrrdvgawqzu.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
 
-    <!-- Inline runtime config — eliminates separate /runtime-config.js request -->
+    <!-- Preload runtime-config so it starts fetching in parallel with HTML parse -->
+    <link rel="preload" href="runtime-config.js" as="script" />
+
+    <!-- Inline runtime config — populated by /runtime-config.js, fallback for offline/SW -->
     <script>
-      // Populated by Vercel edge at deploy time; fallback for local dev
       window.__JOBTHAI_CONFIG__ = window.__JOBTHAI_CONFIG__ || {
         env: "local",
         supabaseUrl: "",
@@ -114,6 +116,8 @@
 
     <!-- Supabase JS loaded async — app handles unavailability gracefully -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
+    <!-- runtime-config overrides inline fallback — async so it doesn't block render -->
+    <script src="./runtime-config.js" async onload="window.__RC_READY__=true" onerror="window.__RC_READY__=true"></script>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

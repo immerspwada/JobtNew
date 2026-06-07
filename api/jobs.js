@@ -4,6 +4,15 @@ module.exports = async function handler(req, res) {
   const id = req.query.id;
   const supabase = getSupabase();
 
+  // Edge cache: serve stale while revalidating in background
+  // First visitor: ~1.5s (cold), subsequent: ~50ms (CDN edge)
+  res.setHeader(
+    "Cache-Control",
+    "public, s-maxage=300, stale-while-revalidate=86400"
+  );
+  res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");
+  res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");
+
   if (supabase) {
     if (id) {
       const { data, error } = await supabase
