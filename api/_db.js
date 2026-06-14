@@ -42,4 +42,32 @@ function thaiDate(isoString) {
   );
 }
 
-module.exports = { LOCAL_USER, getSupabase, jobsSeed, sendJson, thaiDate };
+/**
+ * Query app_config table for a single key with a 3-second timeout.
+ * Returns the value string or null on failure/missing.
+ */
+async function getConfigValue(key) {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
+
+  try {
+    const { data, error } = await supabase
+      .from("app_config")
+      .select("value")
+      .eq("key", key)
+      .single()
+      .abortSignal(controller.signal);
+
+    if (error || !data) return null;
+    return data.value || null;
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+module.exports = { LOCAL_USER, getSupabase, getConfigValue, jobsSeed, sendJson, thaiDate };
