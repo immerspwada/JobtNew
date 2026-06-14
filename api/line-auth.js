@@ -36,7 +36,7 @@ module.exports = async function handler(req, res) {
   const { idToken, accessToken } = req.body || {};
 
   if (!idToken) {
-    return res.status(400).json({ error: "idToken จำเป็นต้องมี" });
+    return res.status(400).json({ error: "invalid_input", message: "idToken จำเป็นต้องมี" });
   }
 
   // ── 1. ตรวจสอบ LINE idToken กับ LINE API ──────────────────────────────────
@@ -55,13 +55,17 @@ module.exports = async function handler(req, res) {
     lineProfile = await verifyLineIdToken(idToken, channelId);
   } catch (err) {
     console.error("[line-auth] LINE token verification failed:", err.message);
-    return res.status(401).json({ error: "LINE token ไม่ถูกต้องหรือหมดอายุ" });
+    // Distinguish network errors (LINE API unreachable) from token validation errors
+    if (err.name === "TypeError" || err.code === "ECONNREFUSED" || err.code === "ENOTFOUND" || err.message.includes("fetch") || err.type === "system") {
+      return res.status(503).json({ error: "line_service_unavailable", message: "ไม่สามารถเชื่อมต่อ LINE ได้" });
+    }
+    return res.status(401).json({ error: "token_invalid", message: "LINE token ไม่ถูกต้องหรือหมดอายุ" });
   }
 
   const { sub: lineUserId, name, picture } = lineProfile;
 
   if (!lineUserId) {
-    return res.status(400).json({ error: "ไม่พบ LINE user ID ใน token" });
+    return res.status(400).json({ error: "invalid_input", message: "ไม่พบ LINE user ID ใน token" });
   }
 
   // ── 2. หา email ผู้ใช้ (ต้องขอ scope profile + email ใน LIFF) ────────────
@@ -74,7 +78,7 @@ module.exports = async function handler(req, res) {
 
   if (!supabaseUrl || !serviceRoleKey) {
     console.error("[line-auth] Supabase service role key ไม่ได้ตั้งค่า");
-    return res.status(503).json({ error: "Server configuration error" });
+    return res.status(503).json({ error: "service_unavailable", message: "ระบบไม่สามารถให้บริการได้ชั่วคราว" });
   }
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -175,7 +179,7 @@ module.exports = async function handler(req, res) {
     });
   } catch (err) {
     console.error("[line-auth] Supabase error:", err.message);
-    return res.status(500).json({ error: "เกิดข้อผิดพลาดภายในระบบ" });
+    return res.status(503).json({ error: "service_unavailable", message: "ระบบไม่สามารถให้บริการได้ชั่วคราว" });
   }
 };
 
@@ -195,11 +199,19 @@ async function verifyLineIdToken(idToken, channelId) {
     client_id: channelId,
   });
 
-  const response = await fetch("https://api.line.me/oauth2/v2.1/verify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: params.toString(),
-  });
+  let response;
+  try {
+    response = await fetch("https://api.line.me/oauth2/v2.1/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: params.toString(),
+    });
+  } catch (fetchErr) {
+    // Network-level error (DNS, connection refused, timeout, etc.)
+    const networkError = new Error(`LINE API unreachable: ${fetchErr.message}`);
+    networkError.type = "system";
+    throw networkError;
+  }
 
   const data = await response.json();
 
