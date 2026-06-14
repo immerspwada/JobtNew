@@ -317,7 +317,20 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(port, () => {
-  console.log(`JobThai Go running at http://localhost:${port}`);
+const host = process.env.HOST || "0.0.0.0";
+server.listen(port, host, () => {
+  console.log(`JobThai Go running at http://${host}:${port}`);
   console.log(`SQLite database: ${join(dataDirectory, "jobthai.db")}`);
+  if (host === "0.0.0.0") {
+    import("node:os").then(({ networkInterfaces }) => {
+      const nets = networkInterfaces();
+      for (const [name, addrs] of Object.entries(nets)) {
+        for (const addr of addrs) {
+          if (addr.family === "IPv4" && !addr.internal) {
+            console.log(`  Network: http://${addr.address}:${port}`);
+          }
+        }
+      }
+    });
+  }
 });
