@@ -58,6 +58,12 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (user_id, job_id)
   );
+
+  CREATE TABLE IF NOT EXISTS app_config (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 const localUser = {
@@ -251,6 +257,66 @@ async function handleApi(request, response, url) {
       }
       throw error;
     }
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/admin-config") {
+    const rows = db.prepare("SELECT key, value FROM app_config").all();
+    return sendJson(response, 200, { configs: rows });
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/admin-config") {
+    const params = new URLSearchParams(url.search);
+    const action = params.get("action");
+
+    if (action === "import-env") {
+      const imported = [];
+      const skipped = [];
+      const envKeys = [
+        { dbKey: "liff_id", envVar: "LIFF_ID" },
+        { dbKey: "line_channel_id", envVar: "LINE_CHANNEL_ID" },
+        { dbKey: "line_channel_secret", envVar: "LINE_CHANNEL_SECRET" }
+      ];
+
+      for (const { dbKey, envVar } of envKeys) {
+        const envValue = process.env[envVar];
+        if (!envValue) continue;
+
+        const existing = db.prepare("SELECT 1 FROM app_config WHERE key = ?").get(dbKey);
+        if (existing) {
+          skipped.push({ key: dbKey, reason: "มีค่าอยู่แล้ว" });
+        } else {
+          db.prepare(`
+            INSERT INTO app_config (key, value, updated_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(key) DO NOTHING
+          `).run(dbKey, envValue);
+          imported.push(dbKey);
+        }
+      }
+
+      return sendJson(response, 200, { imported, skipped });
+    }
+
+    const body = await readJson(request);
+    const key = String(body.key || "").trim();
+    const value = String(body.value || "").trim();
+
+    if (!key || !value) {
+      return sendJson(response, 400, { message: "กรุณาระบุ key และ value" });
+    }
+
+    const validKeys = ["liff_id", "line_channel_id", "line_channel_secret"];
+    if (!validKeys.includes(key)) {
+      return sendJson(response, 400, { message: `key ต้องเป็นหนึ่งใน: ${validKeys.join(", ")}` });
+    }
+
+    db.prepare(`
+      INSERT INTO app_config (key, value, updated_at)
+      VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+    `).run(key, value);
+
+    return sendJson(response, 200, { key, value });
   }
 
   return sendJson(response, 404, { error: "ไม่พบ API" });

@@ -96,14 +96,17 @@
   <script>
     // --- Config & Auth ---
     const cfg = window.__JOBTHAI_CONFIG__ || {};
+    const isLocalMode = cfg.env === "local";
     let supabaseClient = null;
-    if (cfg.supabaseUrl && cfg.supabasePublishableKey) {
+
+    if (!isLocalMode && cfg.supabaseUrl && cfg.supabasePublishableKey) {
       supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
         auth: { persistSession: true, autoRefreshToken: true, storageKey: 'jobthai-auth' }
       });
     }
 
     async function getToken() {
+      if (isLocalMode) return null; // local mode doesn't need auth
       if (!supabaseClient) return null;
       try {
         const { data } = await supabaseClient.auth.getSession();
