@@ -15,6 +15,7 @@
  */
 
 const { createClient } = require("@supabase/supabase-js");
+const { getConfigValue } = require("./_db");
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -39,9 +40,19 @@ module.exports = async function handler(req, res) {
   }
 
   // ── 1. ตรวจสอบ LINE idToken กับ LINE API ──────────────────────────────────
+  // Resolve LINE channel credentials: DB first, env fallback
+  const channelId =
+    (await getConfigValue("line_channel_id")) ||
+    process.env.LINE_CHANNEL_ID ||
+    "";
+  const channelSecret =
+    (await getConfigValue("line_channel_secret")) ||
+    process.env.LINE_CHANNEL_SECRET ||
+    "";
+
   let lineProfile;
   try {
-    lineProfile = await verifyLineIdToken(idToken);
+    lineProfile = await verifyLineIdToken(idToken, channelId);
   } catch (err) {
     console.error("[line-auth] LINE token verification failed:", err.message);
     return res.status(401).json({ error: "LINE token ไม่ถูกต้องหรือหมดอายุ" });
@@ -171,10 +182,10 @@ module.exports = async function handler(req, res) {
 /**
  * ตรวจสอบ LINE idToken กับ LINE API
  * @param {string} idToken
+ * @param {string} channelId — resolved LINE channel ID (from DB or env)
  * @returns {Promise<Object>} decoded LINE profile
  */
-async function verifyLineIdToken(idToken) {
-  const channelId = process.env.LINE_CHANNEL_ID || "";
+async function verifyLineIdToken(idToken, channelId) {
   if (!channelId) {
     throw new Error("LINE_CHANNEL_ID ไม่ได้ตั้งค่า");
   }
