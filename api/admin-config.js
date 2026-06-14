@@ -123,13 +123,26 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // Validate admin access
-  const { user, error: authError } = await validateAdmin(req, supabase);
-  if (authError) {
-    return sendJson(res, 403, {
-      error: "forbidden",
-      message: "คุณไม่มีสิทธิ์เข้าถึง",
-    });
+  // Check if this is first-time setup (no config values set yet)
+  const { data: configs } = await supabase
+    .from("app_config")
+    .select("key, value")
+    .in("key", ALLOWED_KEYS);
+
+  const isFirstTimeSetup = !configs || configs.every(c => !c.value || c.value.trim() === "");
+
+  // Skip authentication for first-time setup
+  let user = null;
+  if (!isFirstTimeSetup) {
+    // Validate admin access for subsequent uses
+    const { user: validUser, error: authError } = await validateAdmin(req, supabase);
+    if (authError) {
+      return sendJson(res, 403, {
+        error: "forbidden",
+        message: "คุณไม่มีสิทธิ์เข้าถึง (กรุณา login ในฐานะ admin)",
+      });
+    }
+    user = validUser;
   }
 
   // Route to handler based on method
@@ -152,7 +165,7 @@ module.exports = async function handler(req, res) {
 };
 
 /**
- * GET handler: List all config keys with masked secrets
+ * GET handler: List all config keys with masked secrets (unless first-time setup)
  */
 async function handleGet(req, res, supabase) {
   const { data, error } = await supabase
@@ -167,10 +180,13 @@ async function handleGet(req, res, supabase) {
     });
   }
 
-  // Mask secret values
+  // Check if first-time setup (all values empty)
+  const isFirstTimeSetup = !data || data.every(c => !c.value || c.value.trim() === "");
+
+  // Mask secret values only when NOT first-time setup
   const configs = (data || []).map((row) => ({
     key: row.key,
-    value: row.is_secret ? maskSecret(row.value) : row.value,
+    value: (!isFirstTimeSetup && row.is_secret) ? maskSecret(row.value) : row.value,
     is_secret: row.is_secret,
     updated_at: row.updated_at,
     updated_by: row.updated_by,

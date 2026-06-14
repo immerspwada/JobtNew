@@ -105,26 +105,23 @@
 
   <!-- Supabase JS for auth token -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="runtime-config.js"></script>
+  <script src="/api/runtime-config"></script>
   <script>
     // --- Config & Auth ---
     const cfg = window.__JOBTHAI_CONFIG__ || {};
     const isLocalMode = cfg.env === "local";
     let supabaseClient = null;
 
+    // For production: use Supabase client
     if (!isLocalMode && cfg.supabaseUrl && cfg.supabasePublishableKey) {
       supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
-        auth: { persistSession: true, autoRefreshToken: true, storageKey: 'jobthai-auth' }
+        auth: { persistSession: false, autoRefreshToken: false } // Admin page doesn't need persistent auth
       });
     }
 
     async function getToken() {
-      if (isLocalMode) return null; // local mode doesn't need auth
-      if (!supabaseClient) return null;
-      try {
-        const { data } = await supabaseClient.auth.getSession();
-        return data?.session?.access_token || null;
-      } catch { return null; }
+      // Admin page doesn't require auth for first-time setup
+      return null;
     }
 
     function headers(token) {
