@@ -236,10 +236,14 @@ function maskSecretValue(value) {
  * @returns {Promise<string|null>}
  */
 async function getAuthToken() {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-  const { data: { session } } = await supabase.auth.getSession();
-  return session?.access_token || null;
+  try {
+    const supabase = getSupabaseClient();
+    if (!supabase) return null;
+    const { data: { session } } = await supabase.auth.getSession();
+    return session?.access_token || null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -303,6 +307,16 @@ async function saveConfig(key, value) {
  * @param {HTMLElement} container
  */
 async function loadAndRenderConfig(container) {
+  // In local mode (no Supabase / no admin-config API), show forms with empty values
+  const token = await getAuthToken();
+  if (!token) {
+    // No auth — render empty forms for local dev
+    renderLiffForm(container, null);
+    renderChannelForm(container, null, null);
+    renderImportForm(container);
+    return;
+  }
+
   try {
     const { configs } = await fetchConfig();
 
@@ -322,6 +336,7 @@ async function loadAndRenderConfig(container) {
     const errorHtml = `<p class="admin-error">❌ โหลดข้อมูลไม่สำเร็จ: ${err.message}</p>`;
     if (liffSection) liffSection.innerHTML = errorHtml;
     if (channelSection) channelSection.innerHTML = errorHtml;
+    renderImportForm(container);
   }
 }
 
@@ -821,24 +836,7 @@ export async function initAdminPanel(container) {
     return;
   }
 
-  // Show loading state
-  accessState = "loading";
-  accessError = null;
-  renderLoading(container);
-
-  // TODO: Re-enable access control after initial setup is complete
-  // For now, allow direct access so the operator can configure LINE credentials
-  // via the admin panel before any LINE login is possible.
-  //
-  // Future: uncomment this block to enforce admin-only access:
-  // const isAuthorized = await verifyAdminAccess();
-  // if (!isAuthorized) {
-  //   accessState = "denied";
-  //   navigateToHome();
-  //   return;
-  // }
-
-  // User is authorized (or setup mode) — render admin panel
+  // Render admin panel immediately (no access control during initial setup)
   accessState = "authorized";
   renderAdminPanel(container);
 }
