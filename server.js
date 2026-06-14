@@ -127,7 +127,10 @@ function serveRuntimeConfig(response) {
   const config = {
     env: process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY ? "supabase" : "local",
     supabaseUrl: process.env.SUPABASE_URL || "",
-    supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || ""
+    supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || "",
+    liffId: process.env.LIFF_ID || "",
+    analyticsEnabled: false,
+    errorTrackingEnabled: false
   };
   response.writeHead(200, {
     "Content-Type": "text/javascript; charset=utf-8",
@@ -254,7 +257,7 @@ async function handleApi(request, response, url) {
 }
 
 // SPA view routes — these have no file on disk; serve index.html for client-side routing
-const SPA_ROUTES = new Set(["/saved", "/applications", "/profile"]);
+const SPA_ROUTES = new Set(["/saved", "/applications", "/profile", "/admin"]);
 
 async function serveStatic(response, pathname) {
   // SPA route: serve index.html so the client-side router takes over
