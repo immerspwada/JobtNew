@@ -770,19 +770,19 @@ document.addEventListener("click", async (e) => {
     }
 
     // LINE Login
-    if (target.id === "line-login-btn") {
+    if (target.closest("#line-login-btn")) {
       await handleLineLogin();
       return;
     }
 
     // LINE Login Retry (Req 1.8, 9.2)
-    if (target.id === "login-retry-btn") {
+    if (target.closest("#login-retry-btn")) {
       await handleLineLogin();
       return;
     }
 
     // LINE Logout
-    if (target.id === "line-logout-btn") {
+    if (target.closest("#line-logout-btn")) {
       await handleLineLogout();
       return;
     }
