@@ -257,9 +257,23 @@ async function handleApi(request, response, url) {
 }
 
 // SPA view routes — these have no file on disk; serve index.html for client-side routing
-const SPA_ROUTES = new Set(["/saved", "/applications", "/profile", "/admin"]);
+const SPA_ROUTES = new Set(["/saved", "/applications", "/profile"]);
+
+// Standalone pages that have their own HTML file
+const STANDALONE_PAGES = { "/admin": "admin.html" };
 
 async function serveStatic(response, pathname) {
+  // Standalone page (e.g. /admin → admin.html)
+  if (STANDALONE_PAGES[pathname]) {
+    const filePath = join(root, STANDALONE_PAGES[pathname]);
+    const content = await readFile(filePath);
+    response.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff"
+    });
+    return response.end(content);
+  }
+
   // SPA route: serve index.html so the client-side router takes over
   if (SPA_ROUTES.has(pathname)) {
     const indexPath = join(root, "index.html");

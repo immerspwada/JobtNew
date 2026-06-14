@@ -929,13 +929,6 @@ async function loadLineState() {
 async function bootstrap() {
   state.view = viewFromUrl();
   syncUrl(state.view, true);
-
-  // Admin view renders itself immediately — skip skeleton for it
-  if (state.view === "admin") {
-    initAdminPanel(content);
-    return; // Admin panel is self-contained, no need to load jobs/auth
-  }
-
   renderSkeleton();
 
   // Initialize session early for session restore (Req 2.1)
