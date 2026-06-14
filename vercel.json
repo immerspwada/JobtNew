@@ -41,6 +41,7 @@
     { "source": "/api/saved/:id",      "destination": "/api/saved?id=:id" },
     { "source": "/saved",              "destination": "/index.html" },
     { "source": "/applications",       "destination": "/index.html" },
-    { "source": "/profile",            "destination": "/index.html" }
+    { "source": "/profile",            "destination": "/index.html" },
+    { "source": "/admin",              "destination": "/index.html" }
   ]
 }
