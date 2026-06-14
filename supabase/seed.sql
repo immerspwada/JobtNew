@@ -146,3 +146,13 @@ on conflict (id) do update set
   tags = excluded.tags,
   description = excluded.description,
   requirements = excluded.requirements;
+
+
+-- Seed initial app_config values (login system configuration keys)
+-- Values are empty placeholders; populate via Admin Panel "Import from Environment"
+insert into public.app_config (key, value, is_secret)
+values
+  ('liff_id', '', false),
+  ('line_channel_id', '', false),
+  ('line_channel_secret', '', true)
+on conflict (key) do nothing;
