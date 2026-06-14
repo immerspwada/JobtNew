@@ -285,6 +285,32 @@ function renderHome() {
 // ─── Screen: Saved ────────────────────────────────────────────────────────────
 
 function renderSaved() {
+  // Check authentication
+  const sessionState = getSession();
+  const isAuthenticated = sessionState.authenticated || state.line.linked;
+
+  if (!isAuthenticated) {
+    // Show login prompt for saved jobs
+    content.innerHTML = `
+      <h1 class="page-title">งานที่บันทึก</h1>
+      <section class="menu-card line-login-card">
+        <div class="line-login-prompt">
+          <div class="line-login-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="#06C755"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
+          </div>
+          <div>
+            <strong>เข้าสู่ระบบเพื่อดูงานที่บันทึก</strong>
+            <p>บันทึกงานและเข้าถึงได้จากทุกที่ด้วยบัญชี LINE</p>
+          </div>
+        </div>
+        <button class="line-login-btn" id="line-login-btn" aria-label="เข้าสู่ระบบด้วย LINE">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="white" aria-hidden="true"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
+          เข้าสู่ระบบด้วย LINE
+        </button>
+      </section>`;
+    return;
+  }
+
   const appliedIds = state.applications.map((a) => a.jobId);
   content.innerHTML = renderSavedJobsScreen(
     state.jobs.filter((job) => state.saved.includes(job.id)),
@@ -296,12 +322,42 @@ function renderSaved() {
 // ─── Screen: Applications ────────────────────────────────────────────────────
 
 function renderApplications() {
+  // Check authentication
+  const sessionState = getSession();
+  const isAuthenticated = sessionState.authenticated || state.line.linked;
+
+  if (!isAuthenticated) {
+    // Show login prompt for applications
+    content.innerHTML = `
+      <h1 class="page-title">ใบสมัครของฉัน</h1>
+      <section class="menu-card line-login-card">
+        <div class="line-login-prompt">
+          <div class="line-login-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="#06C755"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
+          </div>
+          <div>
+            <strong>เข้าสู่ระบบเพื่อดูใบสมัครของคุณ</strong>
+            <p>ติดตามสถานะใบสมัครของคุณได้จากทุกที่</p>
+          </div>
+        </div>
+        <button class="line-login-btn" id="line-login-btn" aria-label="เข้าสู่ระบบด้วย LINE">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="white" aria-hidden="true"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
+          เข้าสู่ระบบด้วย LINE
+        </button>
+      </section>`;
+    return;
+  }
+
   content.innerHTML = renderApplicationsScreen(state.applications, getJob);
 }
 
 // ─── Screen: Profile ──────────────────────────────────────────────────────────
 
 function renderProfile() {
+  // Check authentication status
+  const sessionState = getSession();
+  const isAuthenticated = sessionState.authenticated || state.line.linked;
+
   const p = state.profile;
   const fields = [p.name, p.email, p.phone, p.resume, p.title].filter(Boolean);
   const completionPct = Math.round((fields.length / 5) * 100);
@@ -313,14 +369,14 @@ function renderProfile() {
 
   // Render base profile screen
   content.innerHTML = renderProfileScreen(p, completionPct, {
-    linked: state.line.linked,
+    linked: isAuthenticated, // Show as linked if session exists OR LINE linked
     loading: state.line.loading,
-    displayName: state.line.displayName,
+    displayName: state.line.displayName || p.name,
     pictureUrl: state.line.pictureUrl,
   });
 
   // If config missing: hide login button and show setup message (Req 1.11, 9.5)
-  if (isConfigMissing && !state.line.linked) {
+  if (isConfigMissing && !isAuthenticated) {
     const loginBtn = document.getElementById("line-login-btn");
     if (loginBtn) loginBtn.style.display = "none";
 
@@ -336,7 +392,7 @@ function renderProfile() {
     }
   }
   // If other error: show error banner with retry button (Req 1.8, 9.2)
-  else if (hasError && !state.line.linked) {
+  else if (hasError && !isAuthenticated) {
     const loginCard = content.querySelector(".line-login-card");
     if (loginCard) {
       const retryCount = loginStateNow.retryCount || 0;
@@ -357,29 +413,19 @@ function renderProfile() {
     }
   }
 }
+        ${canRetry
+          ? `<button class="login-retry-btn" id="login-retry-btn">ลองอีกครั้ง</button>`
+          : retryDisabledMsg
+            ? `<button class="login-retry-btn" disabled>กรุณาลองใหม่ภายหลัง</button>`
+            : ""}`;
+      loginCard.appendChild(errorBanner);
+    }
+  }
+}
 
 // ─── Master Render ─────────────────────────────────────────────────────────────
 
 function render() {
-  // Authentication guard: Profile, Saved, Applications require login
-  const protectedViews = ["profile", "saved", "applications"];
-  if (protectedViews.includes(state.view)) {
-    // Check if we have a valid session from Session_Manager
-    const sessionState = getSession();
-    if (!sessionState.authenticated && !state.line.linked) {
-      // Not logged in → redirect to home
-      const viewNames = {
-        profile: "โปรไฟล์",
-        saved: "งานที่บันทึก",
-        applications: "ใบสมัคร"
-      };
-      const requestedView = state.view;
-      state.view = "home";
-      syncUrl("home", true);
-      showToast(`กรุณาเข้าสู่ระบบก่อนเข้าหน้า${viewNames[requestedView]}`);
-    }
-  }
-
   // Update nav active state
   document.querySelectorAll(".nav-item").forEach((btn) =>
     btn.classList.toggle("active", btn.dataset.view === state.view)
