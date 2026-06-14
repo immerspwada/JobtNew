@@ -36,6 +36,30 @@ const ENV_TO_CONFIG = {
 };
 
 /**
+ * Validate a config value based on its key.
+ * Returns null if valid, or a Thai error message string if invalid.
+ */
+function validateConfigValue(key, value) {
+  switch (key) {
+    case "liff_id":
+      if (value.length > 50) return "LIFF ID ต้องไม่เกิน 50 ตัวอักษร";
+      if (!/^\d{1,20}-[A-Za-z0-9]{1,20}$/.test(value))
+        return "LIFF ID ต้องเป็นรูปแบบ ตัวเลข-ตัวอักษร เช่น 2007654321-AbCdEfGh";
+      return null;
+    case "line_channel_id":
+      if (!/^\d{10}$/.test(value))
+        return "Channel ID ต้องเป็นตัวเลข 10 หลัก";
+      return null;
+    case "line_channel_secret":
+      if (!/^[0-9a-f]{32}$/.test(value))
+        return "Channel Secret ต้องเป็น hex 32 ตัวอักษร (a-f, 0-9)";
+      return null;
+    default:
+      return null;
+  }
+}
+
+/**
  * Mask a secret value: show only last 4 chars, rest as asterisks.
  * For strings < 4 chars, return all asterisks.
  */
@@ -78,6 +102,7 @@ async function validateAdmin(req, supabase) {
   return { user, error: null };
 }
 
+// Export validateConfigValue for unit testing
 module.exports = async function handler(req, res) {
   // CORS preflight
   if (req.method === "OPTIONS") {
@@ -176,6 +201,15 @@ async function handleUpsert(req, res, supabase, user) {
     });
   }
 
+  // Validate value format based on key
+  const validationError = validateConfigValue(key, String(value));
+  if (validationError) {
+    return sendJson(res, 400, {
+      error: "validation_error",
+      message: validationError,
+    });
+  }
+
   // Determine if this key is secret
   const is_secret = key === "line_channel_secret";
 
@@ -262,3 +296,7 @@ async function handleImportEnv(req, res, supabase, user) {
 
   return sendJson(res, 200, { imported, skipped });
 }
+
+// Export internals for testing
+module.exports.validateConfigValue = validateConfigValue;
+module.exports.maskSecret = maskSecret;
