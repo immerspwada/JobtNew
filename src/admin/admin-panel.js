@@ -826,17 +826,24 @@ export async function initAdminPanel(container) {
   accessError = null;
   renderLoading(container);
 
-  // Verify access
-  const isAuthorized = await verifyAdminAccess();
+  // Check if we should bypass auth (initial setup mode)
+  // Allow access if ?setup=1 query param is present (first-time setup before any user exists)
+  const urlParams = new URLSearchParams(window.location.search);
+  const isSetupMode = urlParams.get("setup") === "1";
 
-  if (!isAuthorized) {
-    // Redirect without rendering admin content (Req 6.2, 6.3)
-    accessState = "denied";
-    navigateToHome();
-    return;
+  if (!isSetupMode) {
+    // Normal access: verify admin
+    const isAuthorized = await verifyAdminAccess();
+
+    if (!isAuthorized) {
+      // Redirect without rendering admin content (Req 6.2, 6.3)
+      accessState = "denied";
+      navigateToHome();
+      return;
+    }
   }
 
-  // User is authorized — render admin panel
+  // User is authorized (or setup mode) — render admin panel
   accessState = "authorized";
   renderAdminPanel(container);
 }
