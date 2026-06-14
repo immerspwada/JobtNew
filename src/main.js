@@ -18,6 +18,7 @@ import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary
 import { isLiffEnabled } from "./config.js";
 import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured } from "./services/liff.js";
 import { setLineSession, getLineLinkedProfile } from "./services/supabase.js";
+import { initAdminPanel } from "./admin/admin-panel.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -315,6 +316,7 @@ function render() {
     case "saved":        return renderSaved();
     case "applications": return renderApplications();
     case "profile":      return renderProfile();
+    case "admin":        return initAdminPanel(content);
   }
 }
 
@@ -921,6 +923,7 @@ const VIEW_TO_PATH = {
   saved:        "/saved",
   applications: "/applications",
   profile:      "/profile",
+  admin:        "/admin",
 };
 
 const PATH_TO_VIEW = {
@@ -928,6 +931,7 @@ const PATH_TO_VIEW = {
   "/saved":        "saved",
   "/applications": "applications",
   "/profile":      "profile",
+  "/admin":        "admin",
 };
 
 /** Return the view name for the current browser URL. */
@@ -961,7 +965,7 @@ window.addEventListener("popstate", (e) => {
  * @param {"home"|"saved"|"applications"|"profile"} view
  */
 export function navigateTo(view) {
-  const VALID_VIEWS = ["home", "saved", "applications", "profile"];
+  const VALID_VIEWS = ["home", "saved", "applications", "profile", "admin"];
   if (!VALID_VIEWS.includes(view)) {
     console.warn(`navigateTo: unknown view "${view}"`);
     return;
