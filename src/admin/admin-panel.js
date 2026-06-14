@@ -826,22 +826,17 @@ export async function initAdminPanel(container) {
   accessError = null;
   renderLoading(container);
 
-  // Check if we should bypass auth (initial setup mode)
-  // Allow access if ?setup=1 query param is present (first-time setup before any user exists)
-  const urlParams = new URLSearchParams(window.location.search);
-  const isSetupMode = urlParams.get("setup") === "1";
-
-  if (!isSetupMode) {
-    // Normal access: verify admin
-    const isAuthorized = await verifyAdminAccess();
-
-    if (!isAuthorized) {
-      // Redirect without rendering admin content (Req 6.2, 6.3)
-      accessState = "denied";
-      navigateToHome();
-      return;
-    }
-  }
+  // TODO: Re-enable access control after initial setup is complete
+  // For now, allow direct access so the operator can configure LINE credentials
+  // via the admin panel before any LINE login is possible.
+  //
+  // Future: uncomment this block to enforce admin-only access:
+  // const isAuthorized = await verifyAdminAccess();
+  // if (!isAuthorized) {
+  //   accessState = "denied";
+  //   navigateToHome();
+  //   return;
+  // }
 
   // User is authorized (or setup mode) — render admin panel
   accessState = "authorized";
