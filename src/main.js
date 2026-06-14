@@ -17,6 +17,8 @@ import { renderProfileScreen } from "./components/ProfileScreen.js";
 import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary } from "./utils/validation.js";
 import { isLiffEnabled } from "./config.js";
 import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured } from "./services/liff.js";
+import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
+import { initSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile } from "./services/supabase.js";
 import { initAdminPanel } from "./admin/admin-panel.js";
 
@@ -124,6 +126,16 @@ function showToast(msg) {
   toastEl.classList.add("show");
   clearTimeout(showToast._timer);
   showToast._timer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+}
+
+/** Show warning toast (visible for 3+ seconds per Req 3.3) */
+function showWarningToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show", "toast-warning");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => {
+    toastEl.classList.remove("show", "toast-warning");
+  }, 4000); // 4 seconds to satisfy ≥3s requirement
 }
 
 /** Open a bottom sheet */
@@ -293,12 +305,57 @@ function renderProfile() {
   const p = state.profile;
   const fields = [p.name, p.email, p.phone, p.resume, p.title].filter(Boolean);
   const completionPct = Math.round((fields.length / 5) * 100);
+
+  // Check Login_Service state for error feedback (Req 9.1, 9.2, 9.3, 9.5)
+  const loginStateNow = getLoginState();
+  const hasError = loginStateNow.status === "error" && loginStateNow.error;
+  const isConfigMissing = hasError && loginStateNow.error.code === "config_missing";
+
+  // Render base profile screen
   content.innerHTML = renderProfileScreen(p, completionPct, {
     linked: state.line.linked,
     loading: state.line.loading,
     displayName: state.line.displayName,
     pictureUrl: state.line.pictureUrl,
   });
+
+  // If config missing: hide login button and show setup message (Req 1.11, 9.5)
+  if (isConfigMissing && !state.line.linked) {
+    const loginBtn = document.getElementById("line-login-btn");
+    if (loginBtn) loginBtn.style.display = "none";
+
+    const loginCard = content.querySelector(".line-login-card");
+    if (loginCard) {
+      const errorBanner = document.createElement("div");
+      errorBanner.className = "login-error-banner";
+      errorBanner.setAttribute("role", "alert");
+      errorBanner.innerHTML = `
+        <p class="login-error-message">⚠️ ระบบยังไม่ได้ตั้งค่า LINE Login</p>
+        <p class="login-error-hint">กรุณาติดต่อผู้ดูแลระบบ</p>`;
+      loginCard.appendChild(errorBanner);
+    }
+  }
+  // If other error: show error banner with retry button (Req 1.8, 9.2)
+  else if (hasError && !state.line.linked) {
+    const loginCard = content.querySelector(".line-login-card");
+    if (loginCard) {
+      const retryCount = loginStateNow.retryCount || 0;
+      const canRetry = loginStateNow.error.code === "network" && retryCount < 3;
+      const retryDisabledMsg = retryCount >= 3;
+
+      const errorBanner = document.createElement("div");
+      errorBanner.className = "login-error-banner";
+      errorBanner.setAttribute("role", "alert");
+      errorBanner.innerHTML = `
+        <p class="login-error-message">❌ ${esc(loginStateNow.error.message)}</p>
+        ${canRetry
+          ? `<button class="login-retry-btn" id="login-retry-btn">ลองอีกครั้ง</button>`
+          : retryDisabledMsg
+            ? `<button class="login-retry-btn" disabled>กรุณาลองใหม่ภายหลัง</button>`
+            : ""}`;
+      loginCard.appendChild(errorBanner);
+    }
+  }
 }
 
 // ─── Master Render ─────────────────────────────────────────────────────────────
@@ -653,6 +710,12 @@ document.addEventListener("click", async (e) => {
       return;
     }
 
+    // LINE Login Retry (Req 1.8, 9.2)
+    if (target.id === "login-retry-btn") {
+      await handleLineLogin();
+      return;
+    }
+
     // LINE Logout
     if (target.id === "line-logout-btn") {
       await handleLineLogout();
@@ -765,30 +828,31 @@ window.addEventListener("unhandledrejection", (e) => trackError(e.reason, { scop
 // ─── LINE Auth Handlers ───────────────────────────────────────────────────────
 
 async function handleLineLogin() {
-  if (!isLiffConfigured()) {
-    showToast("LINE Login ยังไม่ได้ตั้งค่า LIFF_ID");
-    return;
-  }
-
-  // แสดง loading state
+  // Use Login_Service which handles config check, LIFF init, token exchange, session
   state.line.loading = true;
   renderProfile();
 
   try {
-    const result = await lineLogin();
+    const result = await loginWithLine();
 
-    // lineLogin() จะ redirect ถ้ายังไม่ได้ login — ไม่มี result กลับมา
-    if (!result) return;
+    // loginWithLine() returns null if redirecting to LINE or if config/retry error
+    if (!result) {
+      // Check login state for error info
+      const loginStateNow = getLoginState();
+      if (loginStateNow.status === "error") {
+        state.line.loading = false;
+        renderProfile();
+        // Error UI is rendered via onLoginStateChange listener
+      }
+      return;
+    }
 
-    // ตั้งค่า Supabase session จาก LINE tokens
-    const supabaseUser = await setLineSession(result.access_token, result.refresh_token);
-
-    // อัพเดท LINE state
+    // อัพเดท LINE state from successful login
     state.line = {
       linked: true,
       loading: false,
-      displayName: result.user?.name || supabaseUser?.user_metadata?.full_name || "",
-      pictureUrl: result.user?.picture || supabaseUser?.user_metadata?.avatar_url || "",
+      displayName: result.user?.name || "",
+      pictureUrl: result.user?.picture || "",
     };
 
     // Sync profile name ถ้ายังไม่มี
@@ -818,13 +882,22 @@ async function handleLineLogin() {
 
 async function handleLineLogout() {
   try {
-    await lineLogout();
+    // Login_Service.logout() handles: LIFF revoke, Supabase signOut,
+    // storage cleanup, state reset, event dispatch, and redirect
+    await logout();
+    // Note: logout() redirects to "/" so code below may not execute,
+    // but we update state for cases where redirect is delayed
     state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
+    state.saved = [];
+    state.applications = [];
+    state.profile = { ...DEFAULT_PROFILE };
     renderProfile();
-    showToast("ออกจากระบบเรียบร้อยแล้ว");
     track("line_logout");
   } catch (err) {
     trackError(err, { scope: "line_logout" });
+    // Even if logout() throws, it still clears local state
+    state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
+    renderProfile();
     showToast("เกิดข้อผิดพลาด กรุณาลองอีกครั้ง");
   }
 }
@@ -857,6 +930,42 @@ async function bootstrap() {
   state.view = viewFromUrl();
   syncUrl(state.view, true);
   renderSkeleton();
+
+  // Initialize session early for session restore (Req 2.1)
+  try {
+    await initSession();
+  } catch (err) {
+    trackError(err, { scope: "bootstrap_session_init" });
+  }
+
+  // Subscribe to Login_Service state changes for reactive UI updates
+  onLoginStateChange((loginStateUpdate) => {
+    if (loginStateUpdate.status === "authenticated" && loginStateUpdate.user) {
+      state.line = {
+        linked: true,
+        loading: false,
+        displayName: loginStateUpdate.user.name || "",
+        pictureUrl: loginStateUpdate.user.picture || "",
+      };
+    } else if (loginStateUpdate.status === "error") {
+      state.line.loading = false;
+    } else if (loginStateUpdate.status === "initializing" || loginStateUpdate.status === "authenticating") {
+      state.line.loading = true;
+    } else if (loginStateUpdate.status === "idle") {
+      // After logout, reset to idle
+      state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
+    }
+    // Re-render profile view if currently viewing it
+    if (state.view === "profile") renderProfile();
+  });
+
+  // Listen for logout network failure warning toast (Req 3.3)
+  window.addEventListener("jobthai:notification", (e) => {
+    const detail = e.detail || (e instanceof CustomEvent && e.detail);
+    if (detail && detail.type === "warning" && detail.message) {
+      showWarningToast(detail.message);
+    }
+  });
 
   // Load jobs first — public data, no auth required
   try {
