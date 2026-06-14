@@ -20,7 +20,7 @@ import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
 import { initSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile } from "./services/supabase.js";
-import { initAdminPanel } from "./admin/admin-panel.js";
+// Admin panel moved to standalone admin.html — no longer part of SPA
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -373,7 +373,7 @@ function render() {
     case "saved":        return renderSaved();
     case "applications": return renderApplications();
     case "profile":      return renderProfile();
-    case "admin":        return initAdminPanel(content);
+    // "admin" view removed — use standalone /admin page (admin.html) instead
   }
 }
 

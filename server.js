@@ -325,7 +325,8 @@ async function handleApi(request, response, url) {
 // SPA view routes — these have no file on disk; serve index.html for client-side routing
 const SPA_ROUTES = new Set(["/saved", "/applications", "/profile"]);
 
-// Standalone pages that have their own HTML file
+// Standalone pages that have their own HTML file (separate from SPA)
+// /admin → admin.html: Configuration page for LINE credentials (no login required for initial setup)
 const STANDALONE_PAGES = { "/admin": "admin.html" };
 
 async function serveStatic(response, pathname) {
