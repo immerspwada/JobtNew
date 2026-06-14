@@ -44,93 +44,18 @@ global.localStorage   = makeMock();
 global.sessionStorage = makeMock();
 
 import { jobsSeed } from '../src/data/jobs.js';
-import { SearchManager }    from '../src/managers/SearchManager.js';
-import { SavedJobsManager } from '../src/managers/SavedJobsManager.js';
-import { ProfileManager }   from '../src/managers/ProfileManager.js';
 import { StorageManager }   from '../src/managers/StorageManager.js';
 import { renderCard }              from '../src/components/JobCard.js';
 import { renderJobDetailSheet }    from '../src/components/JobDetailSheet.js';
 import { renderSavedJobsScreen }   from '../src/components/SavedJobsScreen.js';
 import { renderApplicationsScreen} from '../src/components/ApplicationsScreen.js';
-import { renderProfileScreen }     from '../src/components/ProfileScreen.js';
 import { validateEmail, validatePhone, validateSalary, sanitizeInput, escapeHtml } from '../src/utils/validation.js';
-import { tryCatch } from '../src/utils/error-handler.js';
 
 function reset() {
   StorageManager.resetInstance();
-  SavedJobsManager.resetInstance();
-  ProfileManager.resetInstance();
   global.localStorage   = makeMock();
   global.sessionStorage = makeMock();
 }
-
-function newSearch() {
-  reset();
-  const sm = new SearchManager();
-  sm.filters.location = 'ทั้งหมด';
-  sm.searchTerm = '';
-  return sm;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 1 — Search Filtering Accuracy
-// For any search term, all returned results MUST contain the term in title or company
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 1: search results always contain term in title or company', () => {
-  const terms = ['frontend', 'GreenCart', 'designer', 'node', 'account'];
-  for (const term of terms) {
-    const sm = newSearch();
-    sm.setSearchTerm(term);
-    const results = sm.searchJobs(jobsSeed);
-    assert.ok(
-      results.every((j) =>
-        j.title.toLowerCase().includes(term.toLowerCase()) ||
-        j.company.toLowerCase().includes(term.toLowerCase()) ||
-        j.location.toLowerCase().includes(term.toLowerCase())
-      ),
-      `Term "${term}": result contains non-matching job`
-    );
-  }
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 2 — Category Filter Consistency
-// For any selected category, all results belong to that category
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 2: category filter results always belong to selected category', () => {
-  const categories = ['เทคโนโลยี', 'ออกแบบ', 'การตลาด', 'การเงิน'];
-  for (const cat of categories) {
-    const sm = newSearch();
-    sm.setCategoryFilter(cat);
-    const results = sm.searchJobs(jobsSeed);
-    assert.ok(results.length >= 1, `No jobs found for category "${cat}"`);
-    assert.ok(
-      results.every((j) => j.category === cat),
-      `Category "${cat}": result contains wrong category`
-    );
-  }
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 3 — Multi-Criteria Filter Conjunction (AND logic)
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 3: multi-criteria filters apply AND logic', () => {
-  const combos = [
-    { category: 'เทคโนโลยี', mode: 'Remote' },
-    { category: 'การตลาด',   mode: 'Hybrid' },
-    { category: 'การเงิน',   mode: 'On-site' },
-  ];
-  for (const combo of combos) {
-    const sm = newSearch();
-    sm.setCategoryFilter(combo.category);
-    sm.setModeFilter(combo.mode);
-    const results = sm.searchJobs(jobsSeed);
-    assert.ok(
-      results.every((j) => j.category === combo.category && j.mode === combo.mode),
-      `Combo ${JSON.stringify(combo)}: AND logic violated`
-    );
-  }
-});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Property 4 — Job Detail Display Completeness
@@ -160,37 +85,6 @@ test('Property 5: job card renders all tags for every job', () => {
     for (const tag of job.tags) {
       assert.ok(html.includes(tag), `Missing tag "${tag}" for ${job.id}`);
     }
-  }
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 6 — Save State Persistence
-// Saved jobs appear in list and survive reload
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 6: saved job persists after manager reload', () => {
-  for (const job of jobsSeed.slice(0, 3)) {
-    reset();
-    const m1 = SavedJobsManager.getInstance();
-    m1.save(job.id);
-    assert.ok(m1.isSaved(job.id));
-
-    SavedJobsManager.resetInstance();
-    const m2 = SavedJobsManager.getInstance();
-    assert.ok(m2.isSaved(job.id), `${job.id} not found after reload`);
-  }
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 7 — Save Toggle Behavior
-// Save then unsave → not in list
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 7: save→unsave results in job not being saved', () => {
-  for (const job of jobsSeed) {
-    reset();
-    const m = SavedJobsManager.getInstance();
-    m.save(job.id);
-    m.unsave(job.id);
-    assert.strictEqual(m.isSaved(job.id), false, `${job.id} still saved after unsave`);
   }
 });
 
@@ -255,72 +149,6 @@ test('Property 11: applications screen shows title, company, date, status for ea
     assert.ok(html.includes('5 มิ.ย. 2568'), `Missing date for status ${status}`);
     assert.ok(html.includes('class="status"'), `Missing status badge for ${status}`);
   }
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 12 — Profile Data Pre-filling
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 12: getApplicationPrefill returns all stored profile fields', () => {
-  reset();
-  const pm = ProfileManager.getInstance();
-  pm.updateProfile({ name: 'แดง', email: 'daeng@t.com', phone: '0812345678', resume: 'cv.pdf' });
-  const pf = pm.getApplicationPrefill();
-  assert.strictEqual(pf.name,   'แดง');
-  assert.strictEqual(pf.email,  'daeng@t.com');
-  assert.strictEqual(pf.phone,  '0812345678');
-  assert.strictEqual(pf.resume, 'cv.pdf');
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 13 — Profile Data Persistence
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 13: profile persists across manager instances', () => {
-  reset();
-  ProfileManager.getInstance().updateProfile({ name: 'ดาว', title: 'Dev', email: 'd@x.com', phone: '0999999999', resume: 'r.pdf' });
-  ProfileManager.resetInstance();
-  const p = ProfileManager.getInstance().getProfile();
-  assert.strictEqual(p.name,  'ดาว');
-  assert.strictEqual(p.title, 'Dev');
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 14 — Location-Based Filtering
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 14: location filter returns only jobs in that location', () => {
-  const sm = newSearch();
-  sm.setLocationFilter('กรุงเทพฯ');
-  const results = sm.searchJobs(jobsSeed);
-  assert.ok(results.length >= 1);
-  assert.ok(results.every((j) => j.location.includes('กรุงเทพฯ')));
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 15 — Notification Display (no DOM, tested via NotificationManager)
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 15: notifications record message content accurately', async () => {
-  const { NotificationManager } = await import('../src/managers/NotificationManager.js');
-  NotificationManager.resetInstance();
-  const nm = NotificationManager.getInstance();
-  const entry = nm.addNotification({ message: 'งานใหม่จาก GreenCart', type: 'info' });
-  assert.strictEqual(entry.message, 'งานใหม่จาก GreenCart');
-  assert.strictEqual(entry.type, 'info');
-  assert.strictEqual(nm.getNotifications()[0].message, 'งานใหม่จาก GreenCart');
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Property 16 — Event-Driven Toast Notifications
-// ─────────────────────────────────────────────────────────────────────────────
-test('Property 16: important events add notification entry', async () => {
-  const { NotificationManager } = await import('../src/managers/NotificationManager.js');
-  NotificationManager.resetInstance();
-  const nm = NotificationManager.getInstance();
-  nm.addNotification({ message: 'ส่งใบสมัครสำเร็จ', type: 'success' });
-  assert.ok(nm.getUnreadCount() >= 1);
-  const n = nm.getNotifications()[0];
-  assert.strictEqual(n.message, 'ส่งใบสมัครสำเร็จ');
-  assert.strictEqual(n.read, false);
-  nm.markAllRead();
-  assert.strictEqual(nm.getUnreadCount(), 0);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -414,18 +242,4 @@ test('Validator: escapeHtml encodes all dangerous characters', () => {
   assert.ok(!html.includes('"'));
   assert.ok(html.includes('&lt;'));
   assert.ok(html.includes('&quot;'));
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Bonus: tryCatch error handler (Task 12.1)
-// ─────────────────────────────────────────────────────────────────────────────
-test('ErrorHandler tryCatch: returns result on success, error on failure', async () => {
-  const ok = await tryCatch(() => Promise.resolve(42));
-  assert.strictEqual(ok.result, 42);
-  assert.strictEqual(ok.error, null);
-
-  const fail = await tryCatch(() => Promise.reject(new Error('boom')));
-  assert.strictEqual(fail.result, null);
-  assert.ok(fail.error instanceof Error);
-  assert.strictEqual(fail.error.message, 'boom');
 });

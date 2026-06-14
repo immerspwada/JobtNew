@@ -168,6 +168,16 @@ function mapApplication(row) {
   };
 }
 
+function isDuplicateApplicationError(error) {
+  return (
+    error?.code === "ERR_SQLITE_CONSTRAINT_UNIQUE" ||
+    error?.code === "ERR_SQLITE_ERROR" ||
+    error?.errcode === 2067 ||
+    error?.errstr === "constraint failed" ||
+    String(error?.message || "").includes("UNIQUE constraint failed: applications.user_id, applications.job_id")
+  );
+}
+
 async function handleApi(request, response, url) {
   if (request.method === "GET" && url.pathname === "/api/health") {
     return sendJson(response, 200, { ok: true, database: "sqlite" });
@@ -233,7 +243,7 @@ async function handleApi(request, response, url) {
       `).run(localUser.id, jobId, expectedSalary, startDateOption, coverLetter);
       return sendJson(response, 201, { alreadyApplied: false, id: Number(result.lastInsertRowid) });
     } catch (error) {
-      if (error.code === "ERR_SQLITE_CONSTRAINT_UNIQUE") {
+      if (isDuplicateApplicationError(error)) {
         return sendJson(response, 200, { alreadyApplied: true });
       }
       throw error;

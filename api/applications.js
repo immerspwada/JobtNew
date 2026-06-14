@@ -1,4 +1,4 @@
-const { getSupabase, LOCAL_USER, sendJson, thaiDate } = require("./_db.js");
+const { getSupabase, sendJson } = require("./_db.js");
 
 // In-memory fallback for local/preview
 let _localApps = [];
@@ -6,17 +6,14 @@ let _localApps = [];
 module.exports = async function handler(req, res) {
   const supabase = getSupabase();
 
+  if (supabase) {
+    return sendJson(res, 503, {
+      error: "API fallback ถูกปิดเมื่อเปิดใช้ Supabase แล้ว ให้เรียกผ่าน Supabase client จาก browser",
+    });
+  }
+
   // ── GET /api/applications ───────────────────────────────────────────────────
   if (req.method === "GET") {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from("applications")
-        .select("*")
-        .eq("user_id", LOCAL_USER.id)
-        .order("created_at", { ascending: false });
-      if (error) return sendJson(res, 500, { error: error.message });
-      return sendJson(res, 200, data.map(mapApp));
-    }
     return sendJson(res, 200, [..._localApps]);
   }
 
@@ -30,19 +27,6 @@ module.exports = async function handler(req, res) {
 
     if (!jobId || !expectedSalary || !startDateOption) {
       return sendJson(res, 400, { error: "ข้อมูลใบสมัครไม่ครบถ้วน" });
-    }
-
-    if (supabase) {
-      const { error } = await supabase.from("applications").insert({
-        user_id: LOCAL_USER.id,
-        job_id: jobId,
-        expected_salary: expectedSalary,
-        start_date_option: startDateOption,
-        cover_letter: coverLetter,
-      });
-      if (error?.code === "23505") return sendJson(res, 200, { alreadyApplied: true });
-      if (error) return sendJson(res, 500, { error: error.message });
-      return sendJson(res, 201, { alreadyApplied: false });
     }
 
     // Local fallback
@@ -61,15 +45,3 @@ module.exports = async function handler(req, res) {
 
   return sendJson(res, 405, { error: "Method not allowed" });
 };
-
-function mapApp(row) {
-  return {
-    id: row.id,
-    jobId: row.job_id,
-    expectedSalary: row.expected_salary,
-    startDateOption: row.start_date_option,
-    coverLetter: row.cover_letter,
-    status: row.status || "กำลังพิจารณา",
-    date: thaiDate(row.created_at),
-  };
-}

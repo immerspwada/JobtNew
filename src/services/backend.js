@@ -45,6 +45,10 @@ function throwIfError(error) {
   if (error) throw error;
 }
 
+function hasServerApiFallback() {
+  return !isSupabaseEnabled();
+}
+
 function mapSupabaseApplication(item) {
   return {
     id: item.id,
@@ -136,11 +140,15 @@ export const savedService = {
         throwIfError(error);
         return (data ?? []).map((r) => r.job_id);
       }
+      return [...localState.saved];
     }
-    return withLocalFallback(
-      () => api("/saved"),
-      () => [...localState.saved]
-    );
+    if (hasServerApiFallback()) {
+      return withLocalFallback(
+        () => api("/saved"),
+        () => [...localState.saved]
+      );
+    }
+    return [...localState.saved];
   },
 
   async toggleSaved(jobId) {
@@ -174,20 +182,34 @@ export const savedService = {
         const saved = await this.listSaved();
         return { saved, changedToSaved: !existing };
       }
+      const exists = localState.saved.includes(jobId);
+      localState.saved = exists
+        ? localState.saved.filter((id) => id !== jobId)
+        : [...localState.saved, jobId];
+      persistLocalState(localState.saved, localState.applications);
+      return { saved: [...localState.saved], changedToSaved: !exists };
     }
 
-    // Fallback: localStorage
-    return withLocalFallback(
-      () => api(`/saved/${encodeURIComponent(jobId)}`, { method: "PUT" }),
-      () => {
-        const exists = localState.saved.includes(jobId);
-        localState.saved = exists
-          ? localState.saved.filter((id) => id !== jobId)
-          : [...localState.saved, jobId];
-        persistLocalState(localState.saved, localState.applications);
-        return { saved: [...localState.saved], changedToSaved: !exists };
-      }
-    );
+    if (hasServerApiFallback()) {
+      return withLocalFallback(
+        () => api(`/saved/${encodeURIComponent(jobId)}`, { method: "PUT" }),
+        () => {
+          const exists = localState.saved.includes(jobId);
+          localState.saved = exists
+            ? localState.saved.filter((id) => id !== jobId)
+            : [...localState.saved, jobId];
+          persistLocalState(localState.saved, localState.applications);
+          return { saved: [...localState.saved], changedToSaved: !exists };
+        }
+      );
+    }
+
+    const exists = localState.saved.includes(jobId);
+    localState.saved = exists
+      ? localState.saved.filter((id) => id !== jobId)
+      : [...localState.saved, jobId];
+    persistLocalState(localState.saved, localState.applications);
+    return { saved: [...localState.saved], changedToSaved: !exists };
   },
 };
 
@@ -207,11 +229,15 @@ export const applicationService = {
         throwIfError(error);
         return (data ?? []).map(mapSupabaseApplication);
       }
+      return [...localState.applications];
     }
-    return withLocalFallback(
-      () => api("/applications"),
-      () => [...localState.applications]
-    );
+    if (hasServerApiFallback()) {
+      return withLocalFallback(
+        () => api("/applications"),
+        () => [...localState.applications]
+      );
+    }
+    return [...localState.applications];
   },
 
   async createApplication(payload) {
@@ -230,21 +256,42 @@ export const applicationService = {
         throwIfError(error);
         return { alreadyApplied: false };
       }
+      const already = localState.applications.some((a) => a.jobId === payload.jobId);
+      if (already) return { alreadyApplied: true };
+      localState.applications.unshift({
+        ...payload,
+        date: getToday(),
+        status: "กำลังพิจารณา",
+      });
+      persistLocalState(localState.saved, localState.applications);
+      return { alreadyApplied: false };
     }
 
-    return withLocalFallback(
-      () => api("/applications", { method: "POST", body: JSON.stringify(payload) }),
-      () => {
-        const already = localState.applications.some((a) => a.jobId === payload.jobId);
-        if (already) return { alreadyApplied: true };
-        localState.applications.unshift({
-          ...payload,
-          date: getToday(),
-          status: "กำลังพิจารณา",
-        });
-        persistLocalState(localState.saved, localState.applications);
-        return { alreadyApplied: false };
-      }
-    );
+    if (hasServerApiFallback()) {
+      return withLocalFallback(
+        () => api("/applications", { method: "POST", body: JSON.stringify(payload) }),
+        () => {
+          const already = localState.applications.some((a) => a.jobId === payload.jobId);
+          if (already) return { alreadyApplied: true };
+          localState.applications.unshift({
+            ...payload,
+            date: getToday(),
+            status: "กำลังพิจารณา",
+          });
+          persistLocalState(localState.saved, localState.applications);
+          return { alreadyApplied: false };
+        }
+      );
+    }
+
+    const already = localState.applications.some((a) => a.jobId === payload.jobId);
+    if (already) return { alreadyApplied: true };
+    localState.applications.unshift({
+      ...payload,
+      date: getToday(),
+      status: "กำลังพิจารณา",
+    });
+    persistLocalState(localState.saved, localState.applications);
+    return { alreadyApplied: false };
   },
 };

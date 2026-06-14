@@ -14,6 +14,7 @@ import { initSwipeToClose } from "./components/BottomSheet.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
 import { renderProfileScreen } from "./components/ProfileScreen.js";
+import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary } from "./utils/validation.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -72,10 +73,39 @@ const locationBtn = document.querySelector(".location strong");
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
 /** Escape HTML to prevent XSS */
-const esc = (v) =>
-  String(v).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
-  );
+const esc = escapeHtml;
+
+function cleanText(value) {
+  return sanitizeInput(String(value ?? "")).trim();
+}
+
+function readInputValue(id) {
+  return cleanText(document.getElementById(id)?.value);
+}
+
+function persistProfile(updates) {
+  state.profile = {
+    ...state.profile,
+    ...updates,
+  };
+  storage.saveData(STORAGE_PROFILE_KEY, state.profile);
+}
+
+function validateProfileInput({ name, email, phone }, { requireName = false, requireEmail = false } = {}) {
+  if (requireName && !name) {
+    return "กรุณากรอกชื่อ-นามสกุล";
+  }
+  if (requireEmail && !email) {
+    return "กรุณากรอกอีเมล";
+  }
+  if (email && !validateEmail(email)) {
+    return "กรุณากรอกอีเมลให้ถูกต้อง";
+  }
+  if (phone && !validatePhone(phone)) {
+    return "กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง";
+  }
+  return null;
+}
 
 /** Show toast notification */
 function showToast(msg) {
@@ -101,6 +131,11 @@ function openLayer(layer) {
 function closeLayers() {
   [backdrop, jobSheet, filterSheet, applySheet].forEach((l) => l.classList.add("hidden"));
   document.body.style.overflow = "";
+}
+
+function closeTransientSheets() {
+  document.getElementById("location-sheet")?.remove();
+  document.getElementById("profile-edit-sheet")?.remove();
 }
 
 /** Get job from state by id */
@@ -369,15 +404,19 @@ function showProfileEdit() {
   setTimeout(() => editSheet.querySelector("#edit-name")?.focus(), 200);
 
   document.getElementById("save-profile")?.addEventListener("click", () => {
-    state.profile = {
-      ...state.profile,
-      name: document.getElementById("edit-name").value.trim(),
-      title: document.getElementById("edit-title").value.trim(),
-      email: document.getElementById("edit-email").value.trim(),
-      phone: document.getElementById("edit-phone").value.trim(),
-      location: document.getElementById("edit-location").value.trim(),
+    const updates = {
+      name: readInputValue("edit-name"),
+      title: readInputValue("edit-title"),
+      email: readInputValue("edit-email"),
+      phone: readInputValue("edit-phone"),
+      location: readInputValue("edit-location"),
     };
-    storage.saveData(STORAGE_PROFILE_KEY, state.profile);
+    const validationError = validateProfileInput(updates);
+    if (validationError) {
+      showToast(validationError);
+      return;
+    }
+    persistProfile(updates);
     backdrop.classList.add("hidden");
     document.body.style.overflow = "";
     editSheet.remove();
@@ -602,21 +641,28 @@ document.addEventListener("click", async (e) => {
     if (target.id === "next-apply") {
       if (state.applyStep === 1) {
         // Collect + validate profile fields
-        const name = document.getElementById("app-name")?.value.trim();
-        const email = document.getElementById("app-email")?.value.trim();
-        const phone = document.getElementById("app-phone")?.value.trim();
-        if (!name) { showToast("กรุณากรอกชื่อ-นามสกุล"); return; }
-        if (!email || !email.includes("@")) { showToast("กรุณากรอกอีเมลให้ถูกต้อง"); return; }
+        const name = readInputValue("app-name");
+        const email = readInputValue("app-email");
+        const phone = readInputValue("app-phone");
+        const validationError = validateProfileInput(
+          { name, email, phone },
+          { requireName: true, requireEmail: true }
+        );
+        if (validationError) { showToast(validationError); return; }
         // Update profile state so Step 3 summary shows correct info
-        state.profile = { ...state.profile, name, email, phone: phone || state.profile.phone };
-        storage.saveData(STORAGE_PROFILE_KEY, state.profile);
+        persistProfile({
+          name,
+          email,
+          phone,
+        });
       }
       if (state.applyStep === 2) {
-        const expected = document.getElementById("expected")?.value.trim();
+        const expected = readInputValue("expected");
         if (!expected) { showToast("กรุณากรอกเงินเดือนที่คาดหวัง"); return; }
+        if (!validateSalary(expected)) { showToast("กรุณากรอกเงินเดือนที่ถูกต้อง"); return; }
         state.draft.expected = expected;
         state.draft.start = document.getElementById("start")?.value || state.draft.start;
-        state.draft.cover = document.getElementById("cover")?.value.slice(0, 1000) || "";
+        state.draft.cover = cleanText(document.getElementById("cover")?.value).slice(0, 1000);
       }
       if (state.applyStep < 3) {
         state.applyStep++;
@@ -666,17 +712,14 @@ content.addEventListener("input", (e) => {
 // ─── Backdrop / Close ─────────────────────────────────────────────────────────
 
 backdrop.addEventListener("click", () => {
-  // Remove dynamically created sheets
-  document.getElementById("location-sheet")?.remove();
-  document.getElementById("profile-edit-sheet")?.remove();
+  closeTransientSheets();
   closeLayers();
 });
 
 // Keyboard: Escape closes sheets
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    document.getElementById("location-sheet")?.remove();
-    document.getElementById("profile-edit-sheet")?.remove();
+    closeTransientSheets();
     closeLayers();
   }
 });

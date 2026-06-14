@@ -1,4 +1,5 @@
 import { StorageManager } from '../managers/StorageManager.js';
+import { logWarn } from '../utils/logger.js';
 
 export function parseArray(value, fallback) {
   try {
@@ -24,7 +25,7 @@ export function persistLocalState(saved, applications) {
   const appsSuccess = storage.saveData("jobthai-applications", applications);
   
   if (!savedSuccess || !appsSuccess) {
-    console.warn('Failed to persist some local state data');
+    logWarn('Failed to persist some local state data');
   }
   
   return savedSuccess && appsSuccess;

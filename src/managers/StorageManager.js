@@ -7,6 +7,8 @@
  * - Validation และ type safety
  * - Singleton pattern สำหรับ global access
  */
+import { logError, logInfo, logWarn } from '../utils/logger.js';
+
 export class StorageManager {
   static #instance = null;
   
@@ -47,16 +49,16 @@ export class StorageManager {
     
     if (this.#isLocalStorageAvailable) {
       this.#storage = typeof localStorage !== 'undefined' ? localStorage : null;
-      console.log('StorageManager: Using localStorage');
+      logInfo('StorageManager: Using localStorage');
     } else {
       this.#storage = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
-      console.warn('StorageManager: localStorage unavailable, falling back to sessionStorage');
+      logWarn('StorageManager: localStorage unavailable, falling back to sessionStorage');
     }
 
     // If neither storage is available, create a fallback
     if (!this.#storage) {
       this.#storage = this.#createFallbackStorage();
-      console.warn('StorageManager: No web storage available, using in-memory fallback');
+      logWarn('StorageManager: No web storage available, using in-memory fallback');
     }
   }
 
@@ -93,7 +95,7 @@ export class StorageManager {
       localStorage.removeItem(testKey);
       return true;
     } catch (error) {
-      console.warn('localStorage test failed:', error.message);
+      logWarn('localStorage test failed:', error.message);
       return false;
     }
   }
@@ -106,7 +108,7 @@ export class StorageManager {
    */
   saveData(key, data) {
     if (!key || typeof key !== 'string') {
-      console.error('StorageManager.saveData: Invalid key provided');
+      logError('StorageManager.saveData: Invalid key provided');
       return false;
     }
 
@@ -115,11 +117,11 @@ export class StorageManager {
       this.#storage.setItem(key, serializedData);
       return true;
     } catch (error) {
-      console.error(`StorageManager.saveData: Failed to save data for key "${key}":`, error.message);
+      logError(`StorageManager.saveData: Failed to save data for key "${key}":`, error.message);
       
       // If localStorage fails, try sessionStorage as fallback
       if (this.#isLocalStorageAvailable && this.#storage === localStorage) {
-        console.warn('StorageManager: Attempting fallback to sessionStorage');
+        logWarn('StorageManager: Attempting fallback to sessionStorage');
         try {
           if (typeof sessionStorage !== 'undefined') {
             sessionStorage.setItem(key, JSON.stringify(data));
@@ -128,7 +130,7 @@ export class StorageManager {
             return true;
           }
         } catch (fallbackError) {
-          console.error('StorageManager: Fallback to sessionStorage also failed:', fallbackError.message);
+          logError('StorageManager: Fallback to sessionStorage also failed:', fallbackError.message);
         }
       }
       
@@ -144,7 +146,7 @@ export class StorageManager {
    */
   loadData(key, defaultValue = null) {
     if (!key || typeof key !== 'string') {
-      console.error('StorageManager.loadData: Invalid key provided');
+      logError('StorageManager.loadData: Invalid key provided');
       return defaultValue;
     }
 
@@ -157,7 +159,7 @@ export class StorageManager {
 
       return JSON.parse(rawData);
     } catch (error) {
-      console.error(`StorageManager.loadData: Failed to load data for key "${key}":`, error.message);
+      logError(`StorageManager.loadData: Failed to load data for key "${key}":`, error.message);
       return defaultValue;
     }
   }
@@ -173,7 +175,7 @@ export class StorageManager {
     const data = this.loadData(key, defaultValue);
     
     if (!this.#validateDataType(data, expectedType)) {
-      console.warn(`StorageManager.loadValidatedData: Data type validation failed for key "${key}". Expected: ${expectedType}, Got: ${typeof data}`);
+      logWarn(`StorageManager.loadValidatedData: Data type validation failed for key "${key}". Expected: ${expectedType}, Got: ${typeof data}`);
       return defaultValue;
     }
 
@@ -210,7 +212,7 @@ export class StorageManager {
    */
   removeData(key) {
     if (!key || typeof key !== 'string') {
-      console.error('StorageManager.removeData: Invalid key provided');
+      logError('StorageManager.removeData: Invalid key provided');
       return false;
     }
 
@@ -218,7 +220,7 @@ export class StorageManager {
       this.#storage.removeItem(key);
       return true;
     } catch (error) {
-      console.error(`StorageManager.removeData: Failed to remove data for key "${key}":`, error.message);
+      logError(`StorageManager.removeData: Failed to remove data for key "${key}":`, error.message);
       return false;
     }
   }
@@ -232,7 +234,7 @@ export class StorageManager {
       this.#storage.clear();
       return true;
     } catch (error) {
-      console.error('StorageManager.clearAll: Failed to clear storage:', error.message);
+      logError('StorageManager.clearAll: Failed to clear storage:', error.message);
       return false;
     }
   }
@@ -250,7 +252,7 @@ export class StorageManager {
     try {
       return this.#storage.getItem(key) !== null;
     } catch (error) {
-      console.error(`StorageManager.hasKey: Failed to check key "${key}":`, error.message);
+      logError(`StorageManager.hasKey: Failed to check key "${key}":`, error.message);
       return false;
     }
   }
@@ -270,7 +272,7 @@ export class StorageManager {
       }
       return keys;
     } catch (error) {
-      console.error('StorageManager.getAllKeys: Failed to get keys:', error.message);
+      logError('StorageManager.getAllKeys: Failed to get keys:', error.message);
       return [];
     }
   }
@@ -306,7 +308,7 @@ export class StorageManager {
       
       return totalSize;
     } catch (error) {
-      console.error('StorageManager.getStorageUsage: Failed to calculate usage:', error.message);
+      logError('StorageManager.getStorageUsage: Failed to calculate usage:', error.message);
       return 0;
     }
   }
@@ -317,7 +319,7 @@ export class StorageManager {
    */
   migrateToSessionStorage() {
     if (!this.#isLocalStorageAvailable) {
-      console.warn('StorageManager.migrateToSessionStorage: localStorage not available');
+      logWarn('StorageManager.migrateToSessionStorage: localStorage not available');
       return false;
     }
 
@@ -346,13 +348,13 @@ export class StorageManager {
         this.#storage = sessionStorage;
         this.#isLocalStorageAvailable = false;
         
-        console.log(`StorageManager: Migrated ${keys.length} items to sessionStorage`);
+        logInfo(`StorageManager: Migrated ${keys.length} items to sessionStorage`);
         return true;
       }
       
       return false;
     } catch (error) {
-      console.error('StorageManager.migrateToSessionStorage: Migration failed:', error.message);
+      logError('StorageManager.migrateToSessionStorage: Migration failed:', error.message);
       return false;
     }
   }

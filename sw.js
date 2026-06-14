@@ -1,5 +1,5 @@
 /**
- * JobThai Go — Service Worker v10
+ * JobThai Go — Service Worker v11
  *
  * Strategy:
  *  - Navigation (HTML): bypass SW completely — let browser fetch fresh
@@ -8,8 +8,8 @@
  *  - Static assets (CSS/JS): cache-first after first fetch
  */
 
-const STATIC_CACHE = "jobthai-static-v10";
-const DATA_CACHE   = "jobthai-data-v10";
+const STATIC_CACHE = "jobthai-static-v11";
+const DATA_CACHE   = "jobthai-data-v11";
 
 const PRECACHE_ASSETS = [
   "./styles.css",
@@ -19,14 +19,8 @@ const PRECACHE_ASSETS = [
   "./src/services/supabase.js",
   "./src/services/analytics.js",
   "./src/managers/StorageManager.js",
-  "./src/managers/ApplicationManager.js",
-  "./src/managers/NotificationManager.js",
-  "./src/managers/ProfileManager.js",
-  "./src/managers/SavedJobsManager.js",
-  "./src/managers/SearchManager.js",
   "./src/utils/helpers.js",
   "./src/utils/dom.js",
-  "./src/utils/error-handler.js",
   "./src/utils/validation.js",
   "./src/lib/safe-storage.js",
   "./src/components/JobCard.js",
