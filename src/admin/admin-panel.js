@@ -314,6 +314,7 @@ async function loadAndRenderConfig(container) {
 
     renderLiffForm(container, configMap.liff_id || null);
     renderChannelForm(container, configMap.line_channel_id || null, configMap.line_channel_secret || null);
+    renderImportForm(container);
   } catch (err) {
     // Show error in both sections
     const liffSection = container.querySelector("#admin-liff-section .admin-placeholder");
@@ -693,6 +694,111 @@ function wireChannelSecretForm(section, maskedValue) {
       saveBtn.disabled = false;
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// Import from Environment (Task 10.4)
+// ---------------------------------------------------------------------------
+
+/**
+ * Render the "Import from Environment" action button and handle result display.
+ * Calls POST /api/admin-config?action=import-env and shows which keys were
+ * imported vs skipped (with reason).
+ *
+ * @param {HTMLElement} container
+ */
+function renderImportForm(container) {
+  const section = container.querySelector("#admin-import-section");
+  if (!section) return;
+
+  const placeholder = section.querySelector(".admin-placeholder");
+  if (!placeholder) return;
+
+  placeholder.innerHTML = `
+    <div class="admin-form-group">
+      <p class="admin-import-info">
+        นำเข้าค่า config จาก environment variables (LIFF_ID, LINE_CHANNEL_ID, LINE_CHANNEL_SECRET)
+        เข้าสู่ฐานข้อมูล — ค่าที่มีอยู่แล้วจะไม่ถูกเขียนทับ
+      </p>
+      <button class="admin-save-btn admin-import-btn" id="import-env-btn">
+        📥 นำเข้าจาก Environment Variables
+      </button>
+      <div id="import-env-result" class="admin-import-result" role="status" aria-live="polite"></div>
+    </div>
+  `;
+
+  const importBtn = section.querySelector("#import-env-btn");
+  const resultDiv = section.querySelector("#import-env-result");
+
+  if (importBtn && resultDiv) {
+    importBtn.addEventListener("click", async () => {
+      importBtn.disabled = true;
+      resultDiv.innerHTML = `<p class="admin-status">กำลังนำเข้า...</p>`;
+
+      try {
+        const token = await getAuthToken();
+        if (!token) throw new Error("ไม่พบ session");
+
+        const res = await fetch("/api/admin-config?action=import-env", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        });
+
+        const body = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          throw new Error(body.message || `นำเข้าไม่สำเร็จ (HTTP ${res.status})`);
+        }
+
+        // Build result display
+        const imported = body.imported || [];
+        const skipped = body.skipped || [];
+
+        let html = "";
+
+        if (imported.length > 0) {
+          html += `<div class="admin-import-success">`;
+          html += `<p>✅ นำเข้าสำเร็จ (${imported.length} รายการ):</p>`;
+          html += `<ul class="admin-import-list">`;
+          for (const key of imported) {
+            html += `<li><code>${key}</code></li>`;
+          }
+          html += `</ul></div>`;
+        }
+
+        if (skipped.length > 0) {
+          html += `<div class="admin-import-skipped">`;
+          html += `<p>⚠️ ข้ามรายการที่มีค่าอยู่แล้ว (${skipped.length} รายการ):</p>`;
+          html += `<ul class="admin-import-list">`;
+          for (const item of skipped) {
+            const reasonText = item.reason === "existing_value"
+              ? "ข้ามเนื่องจากมีค่าอยู่แล้ว"
+              : item.reason || "ข้าม";
+            html += `<li><code>${item.key}</code>: ${reasonText}</li>`;
+          }
+          html += `</ul></div>`;
+        }
+
+        if (imported.length === 0 && skipped.length === 0) {
+          html = `<p class="admin-status">ℹ️ ไม่พบ environment variables ที่จะนำเข้า</p>`;
+        }
+
+        resultDiv.innerHTML = html;
+
+        // Reload config forms to reflect new values if anything was imported
+        if (imported.length > 0) {
+          loadAndRenderConfig(container);
+        }
+      } catch (err) {
+        resultDiv.innerHTML = `<p class="admin-error">❌ ${err.message}</p>`;
+      } finally {
+        importBtn.disabled = false;
+      }
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
