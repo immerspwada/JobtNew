@@ -61,3 +61,46 @@ export async function requireSupabaseUser() {
 
   return _signingIn;
 }
+
+/**
+ * ตั้งค่า Supabase session จาก LINE token exchange
+ * เรียกหลังจาก /api/line-auth ส่ง access_token + refresh_token กลับมา
+ *
+ * @param {string} accessToken
+ * @param {string} refreshToken
+ * @returns {Promise<import("@supabase/supabase-js").User>}
+ */
+export async function setLineSession(accessToken, refreshToken) {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Supabase ไม่ได้เปิดใช้งาน");
+
+  const { data, error } = await supabase.auth.setSession({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+  });
+
+  if (error) throw error;
+  if (!data?.user) throw new Error("ตั้งค่า session ไม่สำเร็จ");
+
+  return data.user;
+}
+
+/**
+ * ดึง LINE profile ที่ผูกกับ user ปัจจุบันจาก Supabase profiles table
+ * @returns {Promise<{line_id, line_display_name, line_picture_url, full_name}|null>}
+ */
+export async function getLineLinkedProfile() {
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return null;
+
+  const { data } = await supabase
+    .from("profiles")
+    .select("line_id, line_display_name, line_picture_url, full_name, email")
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  return data;
+}

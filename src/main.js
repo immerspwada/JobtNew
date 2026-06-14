@@ -15,6 +15,9 @@ import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
 import { renderProfileScreen } from "./components/ProfileScreen.js";
 import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary } from "./utils/validation.js";
+import { isLiffEnabled } from "./config.js";
+import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured } from "./services/liff.js";
+import { setLineSession, getLineLinkedProfile } from "./services/supabase.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -58,6 +61,13 @@ const state = {
   applyStep: 1,
   draft: { cover: "", start: "ภายใน 30 วัน", expected: "" },
   loading: true,
+  // LINE auth state
+  line: {
+    linked: false,
+    loading: false,
+    displayName: "",
+    pictureUrl: "",
+  },
 };
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
@@ -282,7 +292,12 @@ function renderProfile() {
   const p = state.profile;
   const fields = [p.name, p.email, p.phone, p.resume, p.title].filter(Boolean);
   const completionPct = Math.round((fields.length / 5) * 100);
-  content.innerHTML = renderProfileScreen(p, completionPct);
+  content.innerHTML = renderProfileScreen(p, completionPct, {
+    linked: state.line.linked,
+    loading: state.line.loading,
+    displayName: state.line.displayName,
+    pictureUrl: state.line.pictureUrl,
+  });
 }
 
 // ─── Master Render ─────────────────────────────────────────────────────────────
@@ -630,6 +645,18 @@ document.addEventListener("click", async (e) => {
       return;
     }
 
+    // LINE Login
+    if (target.id === "line-login-btn") {
+      await handleLineLogin();
+      return;
+    }
+
+    // LINE Logout
+    if (target.id === "line-logout-btn") {
+      await handleLineLogout();
+      return;
+    }
+
     // Apply flow: back
     if (target.id === "back-apply") {
       state.applyStep--;
@@ -733,6 +760,95 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("error", (e) => trackError(e.error || e.message, { scope: "window_error" }));
 window.addEventListener("unhandledrejection", (e) => trackError(e.reason, { scope: "promise" }));
 
+// ─── LINE Auth Handlers ───────────────────────────────────────────────────────
+
+async function handleLineLogin() {
+  if (!isLiffConfigured()) {
+    showToast("LINE Login ยังไม่ได้ตั้งค่า LIFF_ID");
+    return;
+  }
+
+  // แสดง loading state
+  state.line.loading = true;
+  renderProfile();
+
+  try {
+    const result = await lineLogin();
+
+    // lineLogin() จะ redirect ถ้ายังไม่ได้ login — ไม่มี result กลับมา
+    if (!result) return;
+
+    // ตั้งค่า Supabase session จาก LINE tokens
+    const supabaseUser = await setLineSession(result.access_token, result.refresh_token);
+
+    // อัพเดท LINE state
+    state.line = {
+      linked: true,
+      loading: false,
+      displayName: result.user?.name || supabaseUser?.user_metadata?.full_name || "",
+      pictureUrl: result.user?.picture || supabaseUser?.user_metadata?.avatar_url || "",
+    };
+
+    // Sync profile name ถ้ายังไม่มี
+    if (!state.profile.name && state.line.displayName) {
+      persistProfile({ name: state.line.displayName });
+    }
+
+    // Reload saved + applications ด้วย user session ใหม่
+    const [saved, applications] = await Promise.all([
+      savedService.listSaved().catch(() => state.saved),
+      applicationService.listApplications().catch(() => state.applications),
+    ]);
+    state.saved = saved;
+    state.applications = applications;
+
+    renderProfile();
+    showToast(`ยินดีต้อนรับ ${state.line.displayName || "คุณ"} 🎉`);
+    track("line_login_success");
+
+  } catch (err) {
+    trackError(err, { scope: "line_login" });
+    state.line.loading = false;
+    renderProfile();
+    showToast("เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองอีกครั้ง");
+  }
+}
+
+async function handleLineLogout() {
+  try {
+    await lineLogout();
+    state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
+    renderProfile();
+    showToast("ออกจากระบบเรียบร้อยแล้ว");
+    track("line_logout");
+  } catch (err) {
+    trackError(err, { scope: "line_logout" });
+    showToast("เกิดข้อผิดพลาด กรุณาลองอีกครั้ง");
+  }
+}
+
+/**
+ * โหลด LINE state จาก Supabase profile เมื่อเปิดแอป
+ * ถ้า user เคย login with LINE ไว้แล้ว จะแสดงสถานะ linked ทันที
+ */
+async function loadLineState() {
+  if (!isLiffConfigured()) return;
+  try {
+    const linkedProfile = await getLineLinkedProfile();
+    if (linkedProfile?.line_id) {
+      state.line = {
+        linked: true,
+        loading: false,
+        displayName: linkedProfile.line_display_name || linkedProfile.full_name || "",
+        pictureUrl: linkedProfile.line_picture_url || "",
+      };
+    }
+  } catch (err) {
+    // ไม่ใช่ error ร้ายแรง — ผู้ใช้แค่ยังไม่ได้ login
+    console.warn("[main] loadLineState:", err.message);
+  }
+}
+
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 
 async function bootstrap() {
@@ -757,6 +873,12 @@ async function bootstrap() {
     ]);
     state.saved = saved;
     state.applications = applications;
+
+    // โหลด LINE state (non-blocking — ไม่กระทบ load time หลัก)
+    loadLineState().then(() => {
+      if (state.view === "profile") renderProfile();
+    }).catch(() => {});
+
   } catch (err) {
     trackError(err, { scope: "bootstrap_auth" });
     // Continue without auth — user can still browse jobs

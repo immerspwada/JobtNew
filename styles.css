@@ -1078,3 +1078,140 @@ select {
   @keyframes rise { from { transform: none; opacity: 1; } }
   @keyframes shimmer { from { background-position: 0 0; } to { background-position: 0 0; } }
 }
+
+/* ─── LINE Login / Linked Profile Card ──────────────────────────────────────── */
+
+.line-login-card,
+.line-linked-card {
+  border: 1.5px solid #e0f5e8;
+  background: #f5fdf7;
+}
+
+/* Prompt row: icon + text */
+.line-login-prompt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.line-login-prompt .line-login-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  background: #06C755;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.line-login-prompt strong {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.line-login-prompt p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* LINE Login button */
+.line-login-btn {
+  width: 100%;
+  height: 48px;
+  background: #06C755;
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 0.15s, transform 0.1s;
+  font-family: inherit;
+}
+
+.line-login-btn:hover:not(:disabled) { opacity: 0.9; }
+.line-login-btn:active:not(:disabled) { transform: scale(0.98); }
+.line-login-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+.line-login-btn.loading { background: #05a847; }
+
+/* Spinner inside button */
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Linked state: avatar + name */
+.line-linked-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.line-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.line-avatar-placeholder {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #06C755;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.line-linked-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.line-linked-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.line-linked-badge {
+  font-size: 12px;
+  color: #06C755;
+  font-weight: 500;
+}
+
+/* Danger/logout button */
+.menu-btn-danger {
+  width: 100%;
+  height: 44px;
+  background: transparent;
+  color: #d9534f;
+  border: 1.5px solid #f5c6c5;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+.menu-btn-danger:hover { background: #fff0f0; }

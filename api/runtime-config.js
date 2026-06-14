@@ -5,6 +5,8 @@
  * Vercel env vars to set:
  *   SUPABASE_URL             = https://kxgnademrwrrdvgawqzu.supabase.co
  *   SUPABASE_PUBLISHABLE_KEY = sb_publishable_v9bdlbm2O_GYR5DmyRJKfQ_FxEexbl7
+ *   LIFF_ID                  = <LINE LIFF App ID> เช่น 2007654321-AbCdEfGh
+ *   LINE_CHANNEL_ID          = <LINE Login Channel ID> (server-side only — ไม่ expose ที่นี่)
  */
 module.exports = function handler(req, res) {
   const supabaseUrl = process.env.SUPABASE_URL || "";
@@ -17,6 +19,7 @@ module.exports = function handler(req, res) {
     env: supabaseUrl && supabasePublishableKey ? "supabase" : "local",
     supabaseUrl,
     supabasePublishableKey,
+    liffId: process.env.LIFF_ID || "",
     analyticsEnabled: Boolean(process.env.ANALYTICS_ENABLED),
     errorTrackingEnabled: Boolean(process.env.ERROR_TRACKING_ENABLED),
   };

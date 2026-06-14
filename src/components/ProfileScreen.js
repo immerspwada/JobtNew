@@ -1,40 +1,88 @@
 /**
  * ProfileScreen Component
  * Renders the profile screen HTML string.
- * Requirements: 9.2
  */
 
 const esc = (v) =>
-  String(v).replace(
+  String(v ?? "").replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
   );
 
 /**
- * @param {Object} profile       - user profile object
- * @param {number} completionPct - profile completion 0–100
+ * @param {Object} profile         - user profile object
+ * @param {number} completionPct   - profile completion 0–100
+ * @param {Object} lineState       - { linked: bool, displayName, pictureUrl, loading }
  * @returns {string} HTML string
  */
-export function renderProfileScreen(profile, completionPct) {
+export function renderProfileScreen(profile, completionPct, lineState = {}) {
   const p = profile;
+  const { linked = false, displayName = "", pictureUrl = "", loading = false } = lineState;
+
   const hint = completionPct < 100
     ? ' · เพิ่มข้อมูลเพื่อให้โดดเด่นขึ้น'
     : ' · โปรไฟล์สมบูรณ์แล้ว';
 
+  // ── LINE Login Section ────────────────────────────────────────────────────
+  const lineSection = linked
+    ? `
+      <section class="menu-card line-linked-card">
+        <div class="line-linked-header">
+          ${pictureUrl
+            ? `<img src="${esc(pictureUrl)}" alt="LINE profile" class="line-avatar"
+                 width="40" height="40" loading="lazy">`
+            : `<span class="line-avatar-placeholder" aria-hidden="true">LINE</span>`}
+          <div class="line-linked-info">
+            <span class="line-linked-name">${esc(displayName || p.name || "ผู้ใช้ LINE")}</span>
+            <span class="line-linked-badge">✓ เชื่อมต่อกับ LINE แล้ว</span>
+          </div>
+        </div>
+        <button class="menu-btn-danger" id="line-logout-btn" aria-label="ยกเลิกการเชื่อมต่อ LINE">
+          ออกจากระบบ
+        </button>
+      </section>`
+    : `
+      <section class="menu-card line-login-card">
+        <div class="line-login-prompt">
+          <div class="line-login-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="#06C755"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
+          </div>
+          <div>
+            <strong>เข้าสู่ระบบด้วย LINE</strong>
+            <p>บันทึกงานและใบสมัครของคุณไว้ในบัญชี LINE</p>
+          </div>
+        </div>
+        <button class="line-login-btn ${loading ? "loading" : ""}"
+          id="line-login-btn"
+          ${loading ? "disabled" : ""}
+          aria-label="เข้าสู่ระบบด้วย LINE"
+          aria-busy="${loading}">
+          ${loading
+            ? `<span class="spinner" aria-hidden="true"></span> กำลังเชื่อมต่อ…`
+            : `<svg viewBox="0 0 24 24" width="20" height="20" fill="white" aria-hidden="true"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
+              เข้าสู่ระบบด้วย LINE`}
+        </button>
+      </section>`;
+
   return `
     <h1 class="page-title">โปรไฟล์</h1>
+
+    ${lineSection}
+
     <section class="profile-card">
-      <h2>${esc(p.name || 'ชื่อของคุณ')}</h2>
+      <h2>${esc(p.name || displayName || 'ชื่อของคุณ')}</h2>
       <small>${esc(p.title || 'ตำแหน่งงาน')} · ${esc(p.location || 'กรุงเทพฯ')}</small>
       <div class="completion"
            role="progressbar"
            aria-valuenow="${completionPct}"
            aria-valuemin="0"
-           aria-valuemax="100">
+           aria-valuemax="100"
+           aria-label="โปรไฟล์สมบูรณ์ ${completionPct}%">
         <i style="width:${completionPct}%"></i>
       </div>
       <small>โปรไฟล์สมบูรณ์ ${completionPct}%${hint}</small>
     </section>
+
     <section class="menu-card">
       <div>
         <span>ประวัติส่วนตัว</span>
