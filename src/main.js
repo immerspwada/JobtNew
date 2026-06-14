@@ -18,7 +18,7 @@ import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary
 import { isLiffEnabled } from "./config.js";
 import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured } from "./services/liff.js";
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
-import { initSession } from "./services/session-manager.js";
+import { initSession, getSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile } from "./services/supabase.js";
 // Admin panel moved to standalone admin.html — no longer part of SPA
 
@@ -361,6 +361,25 @@ function renderProfile() {
 // ─── Master Render ─────────────────────────────────────────────────────────────
 
 function render() {
+  // Authentication guard: Profile, Saved, Applications require login
+  const protectedViews = ["profile", "saved", "applications"];
+  if (protectedViews.includes(state.view)) {
+    // Check if we have a valid session from Session_Manager
+    const sessionState = getSession();
+    if (!sessionState.authenticated && !state.line.linked) {
+      // Not logged in → redirect to home
+      const viewNames = {
+        profile: "โปรไฟล์",
+        saved: "งานที่บันทึก",
+        applications: "ใบสมัคร"
+      };
+      const requestedView = state.view;
+      state.view = "home";
+      syncUrl("home", true);
+      showToast(`กรุณาเข้าสู่ระบบก่อนเข้าหน้า${viewNames[requestedView]}`);
+    }
+  }
+
   // Update nav active state
   document.querySelectorAll(".nav-item").forEach((btn) =>
     btn.classList.toggle("active", btn.dataset.view === state.view)
