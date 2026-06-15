@@ -992,31 +992,36 @@ async function loadLineState() {
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 
 /**
- * รอให้ window.__JOBTHAI_CONFIG__ ถูกเซ็ตโดย /api/runtime-config.js
- * ES Module ถูก parse ก่อน regular script execute ได้ ดังนั้นต้อง poll
- * จนกว่า config จะมี supabaseUrl หรือ env ที่ไม่ใช่ default
+ * รอให้ window.__JOBTHAI_CONFIG__ ถูกเซ็ตจาก /api/runtime-config.js จริงๆ
+ * วิธีที่แน่นอนที่สุดคือ fetch ตรงๆ แล้วเซ็ต window เอง
+ * ป้องกัน race condition ระหว่าง ES module กับ regular script
  */
-function waitForConfig(timeoutMs = 5000) {
-  return new Promise((resolve) => {
-    const start = Date.now();
-    function check() {
-      const cfg = window.__JOBTHAI_CONFIG__;
-      // Config is ready when env is explicitly set (not the inline fallback default "local"
-      // from an empty config) OR when supabaseUrl is populated
-      if (cfg && (cfg.supabaseUrl || cfg.env === "local") && cfg.env !== undefined) {
-        console.log("[bootstrap] Config ready:', {env:", cfg.env, ", hasSupabase:", !!cfg.supabaseUrl, "}");
-        resolve();
-        return;
-      }
-      if (Date.now() - start > timeoutMs) {
-        console.warn("[bootstrap] Config timeout — proceeding with fallback");
-        resolve();
-        return;
-      }
-      setTimeout(check, 50);
+async function waitForConfig(timeoutMs = 5000) {
+  // ถ้า supabaseUrl มีค่าแล้ว (regular script โหลดก่อน module) — ใช้ได้เลย
+  if (window.__JOBTHAI_CONFIG__?.supabaseUrl) {
+    console.log("[bootstrap] Config already set via script tag");
+    return;
+  }
+
+  // fetch runtime-config เองเพื่อให้แน่ใจว่าได้ค่าจริง
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch("/api/runtime-config.js", { signal: controller.signal, cache: "no-store" });
+    clearTimeout(timer);
+    if (res.ok) {
+      const js = await res.text();
+      // execute inline เพื่อเซ็ต window.__JOBTHAI_CONFIG__
+      // eslint-disable-next-line no-new-func
+      new Function(js)();
+      console.log("[bootstrap] Config loaded via fetch:", {
+        env: window.__JOBTHAI_CONFIG__?.env,
+        hasSupabase: !!window.__JOBTHAI_CONFIG__?.supabaseUrl,
+      });
     }
-    check();
-  });
+  } catch (err) {
+    console.warn("[bootstrap] Failed to fetch runtime-config, using fallback:", err.message);
+  }
 }
 
 async function bootstrap() {

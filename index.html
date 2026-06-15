@@ -56,21 +56,12 @@
     <link rel="preconnect" href="https://kxgnademrwrrdvgawqzu.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
 
-    <!-- Preload runtime-config so it starts fetching in parallel with HTML parse -->
-    <link rel="preload" href="/api/runtime-config.js" as="script" />
     <!-- Preload Supabase CDN — no crossorigin so credentials match the script tag below -->
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" as="script" />
 
-    <!-- Inline runtime config — populated by /runtime-config.js, fallback for offline/SW -->
+    <!-- Inline placeholder — main.js will fetch /api/runtime-config.js and overwrite this -->
     <script>
-      window.__JOBTHAI_CONFIG__ = window.__JOBTHAI_CONFIG__ || {
-        env: "local",
-        supabaseUrl: "",
-        supabasePublishableKey: "",
-        liffId: "",
-        analyticsEnabled: false,
-        errorTrackingEnabled: false
-      };
+      window.__JOBTHAI_CONFIG__ = window.__JOBTHAI_CONFIG__ || {};
     </script>
   </head>
   <body>
@@ -121,8 +112,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <!-- LINE LIFF SDK — loaded conditionally; liff.js checks window.liff before use -->
     <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-    <!-- runtime-config sets window.__JOBTHAI_CONFIG__ with real credentials -->
-    <script src="/api/runtime-config.js"></script>
+    <!-- main.js fetches /api/runtime-config.js itself in waitForConfig() -->
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
