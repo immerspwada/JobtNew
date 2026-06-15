@@ -239,6 +239,38 @@ function renderEmpty(title, subtitle, icon = "⌕") {
     </div>`;
 }
 
+// ─── Load Error State ─────────────────────────────────────────────────────────
+
+function renderLoadError(err) {
+  const reason = err?.message || "ไม่ทราบสาเหตุ";
+  const isNetwork = reason.includes("fetch") || reason.includes("network") || reason.includes("Failed");
+  const hint = isNetwork
+    ? "ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่"
+    : "กรุณาลองรีเฟรชหน้าเว็บ";
+
+  console.error("[renderLoadError] reason:", reason);
+
+  content.innerHTML = `
+    <div class="empty">
+      <div class="circle">⚠️</div>
+      <h2>ไม่สามารถโหลดข้อมูลได้</h2>
+      <p>${esc(hint)}</p>
+      <button class="primary" id="retry-load-btn" style="margin-top:16px;min-width:140px">
+        ลองใหม่
+      </button>
+    </div>`;
+
+  document.getElementById("retry-load-btn")?.addEventListener("click", () => {
+    // clear singleton supabase client so it's rebuilt with fresh config
+    window.__supabaseClientReset?.();
+    bootstrap().catch((e) => {
+      trackError(e, { scope: "bootstrap_retry" });
+      console.error("[bootstrap retry] still failing:", e);
+      renderLoadError(e);
+    });
+  });
+}
+
 // ─── Job Card ─────────────────────────────────────────────────────────────────
 // Wraps the imported renderCard, injecting live state (saved/applied).
 function cardHtml(job) {
@@ -278,7 +310,9 @@ function renderHome() {
     <div class="job-list">
       ${list.length
         ? list.map(cardHtml).join("")
-        : renderEmpty("ไม่พบงานที่ตรงกับการค้นหา", "ลองปรับตัวกรองหรือคำค้นหา")}
+        : state.jobs.length === 0
+          ? renderEmpty("ยังไม่มีตำแหน่งงาน", "ติดตามเพื่อรับงานใหม่เร็วๆ นี้", "📋")
+          : renderEmpty("ไม่พบงานที่ตรงกับการค้นหา", "ลองปรับตัวกรองหรือคำค้นหา")}
     </div>`;
 }
 
@@ -1024,6 +1058,22 @@ async function waitForConfig(timeoutMs = 5000) {
   }
 }
 
+/**
+ * รอให้ Supabase SDK โหลดเสร็จจาก CDN
+ */
+async function waitForSupabaseSDK(timeoutMs = 8000) {
+  if (window.supabase?.createClient) return true;
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const check = () => {
+      if (window.supabase?.createClient) { resolve(true); return; }
+      if (Date.now() - start > timeoutMs) { resolve(false); return; }
+      setTimeout(check, 100);
+    };
+    check();
+  });
+}
+
 async function bootstrap() {
   state.view = viewFromUrl();
   syncUrl(state.view, true);
@@ -1032,6 +1082,12 @@ async function bootstrap() {
   // รอ runtime-config.js โหลดเสร็จก่อน เพราะ ES module parse เร็วกว่า regular script execute
   await waitForConfig();
   console.log("[bootstrap] isSupabaseEnabled =", isSupabaseEnabled(), "| url =", config.supabaseUrl ? "set" : "empty");
+
+  // รอ Supabase SDK จาก CDN ก่อน สำคัญมาก — ถ้า SDK ไม่พร้อม getSupabaseClient() จะ throw
+  const sdkReady = await waitForSupabaseSDK();
+  if (!sdkReady) {
+    console.warn("[bootstrap] Supabase SDK not available — falling back to API/seed");
+  }
 
   // Initialize session early for session restore (Req 2.1)
   try {
@@ -1105,12 +1161,13 @@ async function bootstrap() {
 
 bootstrap().catch((err) => {
   trackError(err, { scope: "bootstrap" });
+  console.error("[bootstrap] Fatal error:", err);
   // Last-resort: try rendering with whatever data we have
   state.loading = false;
   if (state.jobs.length > 0) {
     render();
   } else {
-    content.innerHTML = renderEmpty("ไม่สามารถโหลดข้อมูลได้", "กรุณาตรวจสอบการเชื่อมต่อและลองใหม่", "⚠️");
+    renderLoadError(err);
   }
 });
 

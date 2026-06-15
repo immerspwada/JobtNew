@@ -97,13 +97,25 @@ export const jobService = {
   async listJobs() {
     if (isSupabaseEnabled()) {
       // Jobs are publicly readable — no auth needed
-      const { data, error } = await getSupabaseClient()
+      console.log("[jobService] fetching from Supabase...");
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        console.warn("[jobService] Supabase client is null — falling back to API");
+        return withLocalFallback(() => api("/jobs"), () => jobsSeed);
+      }
+      const { data, error } = await supabase
         .from("jobs")
         .select("*")
         .order("created_at");
-      throwIfError(error);
+      if (error) {
+        console.error("[jobService] Supabase query error:", error.message, error.code, error.details);
+        // Don't throw — fall back gracefully to seed data
+        return jobsSeed;
+      }
+      console.log("[jobService] Supabase returned", data?.length ?? 0, "jobs");
       return data ?? [];
     }
+    console.log("[jobService] Supabase not enabled — using API/seed fallback");
     return withLocalFallback(() => api("/jobs"), () => jobsSeed);
   },
 

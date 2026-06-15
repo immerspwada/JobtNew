@@ -6,6 +6,11 @@ let client = null;
 // all fire signInAnonymously before the first one resolves.
 let _signingIn = null;
 
+// Expose a reset hook so bootstrap retry can force a fresh client
+if (typeof window !== "undefined") {
+  window.__supabaseClientReset = () => { client = null; _signingIn = null; };
+}
+
 /**
  * Returns the initialised Supabase client, or null when Supabase is not configured.
  * Safe to call before auth is complete — the client itself doesn't require a session.
