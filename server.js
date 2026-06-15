@@ -388,7 +388,7 @@ const port = Number(process.env.PORT || 4173);
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   try {
-    if (url.pathname === "/runtime-config.js") {
+    if (url.pathname === "/runtime-config.js" || url.pathname === "/api/runtime-config.js") {
       serveRuntimeConfig(response);
     } else if (url.pathname.startsWith("/api/")) {
       await handleApi(request, response, url);
