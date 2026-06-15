@@ -11,6 +11,15 @@ export const config = {
   errorTrackingEnabled: Boolean(runtimeConfig.errorTrackingEnabled),
 };
 
+// Debug logging
+console.log('[config.js] Runtime config loaded:', {
+  env: config.env,
+  hasSupabaseUrl: !!config.supabaseUrl,
+  hasPublishableKey: !!config.supabasePublishableKey,
+  isSupabaseEnabled: Boolean(config.supabaseUrl && config.supabasePublishableKey),
+  hasLiffId: !!config.liffId,
+});
+
 export function isSupabaseEnabled() {
   return Boolean(config.supabaseUrl && config.supabasePublishableKey);
 }

@@ -32,6 +32,14 @@ module.exports = async function handler(req, res) {
     errorTrackingEnabled: Boolean(process.env.ERROR_TRACKING_ENABLED),
   };
 
+  // Debug logging (remove in production)
+  console.log('[runtime-config] Config generated:', {
+    env: config.env,
+    hasSupabaseUrl: !!config.supabaseUrl,
+    hasPublishableKey: !!config.supabasePublishableKey,
+    hasLiffId: !!config.liffId,
+  });
+
   res.setHeader("Content-Type", "text/javascript; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
   res.setHeader("CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
