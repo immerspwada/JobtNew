@@ -15,19 +15,20 @@ export function getSupabaseClient() {
   if (!window.supabase?.createClient) {
     throw new Error("Supabase JS library ไม่พร้อมใช้งาน");
   }
-  if (!client) {
-    client = window.supabase.createClient(
-      config.supabaseUrl,
-      config.supabasePublishableKey,
-      {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: false, // we don't use magic links
-          storageKey: "jobthai-auth",
-        },
-      }
-    );
+  // Always re-check credentials — config uses getters, so values may
+  // have changed since last call (runtime-config.js loaded after module parse)
+  const url = config.supabaseUrl;
+  const key = config.supabasePublishableKey;
+  if (!client || client.__url !== url) {
+    client = window.supabase.createClient(url, key, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+        storageKey: "jobthai-auth",
+      },
+    });
+    client.__url = url;
   }
   return client;
 }

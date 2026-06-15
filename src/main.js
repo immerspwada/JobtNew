@@ -15,7 +15,7 @@ import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
 import { renderProfileScreen } from "./components/ProfileScreen.js";
 import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary } from "./utils/validation.js";
-import { isLiffEnabled } from "./config.js";
+import { isLiffEnabled, isSupabaseEnabled, config } from "./config.js";
 import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured } from "./services/liff.js";
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
 import { initSession, getSession } from "./services/session-manager.js";
@@ -991,10 +991,42 @@ async function loadLineState() {
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 
+/**
+ * รอให้ window.__JOBTHAI_CONFIG__ ถูกเซ็ตโดย /api/runtime-config.js
+ * ES Module ถูก parse ก่อน regular script execute ได้ ดังนั้นต้อง poll
+ * จนกว่า config จะมี supabaseUrl หรือ env ที่ไม่ใช่ default
+ */
+function waitForConfig(timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    function check() {
+      const cfg = window.__JOBTHAI_CONFIG__;
+      // Config is ready when env is explicitly set (not the inline fallback default "local"
+      // from an empty config) OR when supabaseUrl is populated
+      if (cfg && (cfg.supabaseUrl || cfg.env === "local") && cfg.env !== undefined) {
+        console.log("[bootstrap] Config ready:', {env:", cfg.env, ", hasSupabase:", !!cfg.supabaseUrl, "}");
+        resolve();
+        return;
+      }
+      if (Date.now() - start > timeoutMs) {
+        console.warn("[bootstrap] Config timeout — proceeding with fallback");
+        resolve();
+        return;
+      }
+      setTimeout(check, 50);
+    }
+    check();
+  });
+}
+
 async function bootstrap() {
   state.view = viewFromUrl();
   syncUrl(state.view, true);
   renderSkeleton();
+
+  // รอ runtime-config.js โหลดเสร็จก่อน เพราะ ES module parse เร็วกว่า regular script execute
+  await waitForConfig();
+  console.log("[bootstrap] isSupabaseEnabled =", isSupabaseEnabled(), "| url =", config.supabaseUrl ? "set" : "empty");
 
   // Initialize session early for session restore (Req 2.1)
   try {

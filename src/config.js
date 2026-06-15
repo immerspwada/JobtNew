@@ -1,24 +1,29 @@
-window.__JOBTHAI_CONFIG__ = window.__JOBTHAI_CONFIG__ || {};
+/**
+ * config.js — Runtime configuration reader
+ *
+ * window.__JOBTHAI_CONFIG__ is injected by /api/runtime-config.js
+ * which runs BEFORE this ES module executes (regular script vs module).
+ *
+ * We read lazily via getters so each call sees the latest window value,
+ * avoiding the race where module-level code captures an empty config
+ * before runtime-config.js has executed.
+ */
 
-const runtimeConfig = window.__JOBTHAI_CONFIG__;
+function getRuntimeConfig() {
+  return window.__JOBTHAI_CONFIG__ || {};
+}
 
 export const config = {
-  env: runtimeConfig.env || "local",
-  supabaseUrl: runtimeConfig.supabaseUrl || "",
-  supabasePublishableKey: runtimeConfig.supabasePublishableKey || runtimeConfig.supabaseAnonKey || "",
-  liffId: runtimeConfig.liffId || "",
-  analyticsEnabled: Boolean(runtimeConfig.analyticsEnabled),
-  errorTrackingEnabled: Boolean(runtimeConfig.errorTrackingEnabled),
+  get env()                  { return getRuntimeConfig().env || "local"; },
+  get supabaseUrl()          { return getRuntimeConfig().supabaseUrl || ""; },
+  get supabasePublishableKey() {
+    const c = getRuntimeConfig();
+    return c.supabasePublishableKey || c.supabaseAnonKey || "";
+  },
+  get liffId()               { return getRuntimeConfig().liffId || ""; },
+  get analyticsEnabled()     { return Boolean(getRuntimeConfig().analyticsEnabled); },
+  get errorTrackingEnabled() { return Boolean(getRuntimeConfig().errorTrackingEnabled); },
 };
-
-// Debug logging
-console.log('[config.js] Runtime config loaded:', {
-  env: config.env,
-  hasSupabaseUrl: !!config.supabaseUrl,
-  hasPublishableKey: !!config.supabasePublishableKey,
-  isSupabaseEnabled: Boolean(config.supabaseUrl && config.supabasePublishableKey),
-  hasLiffId: !!config.liffId,
-});
 
 export function isSupabaseEnabled() {
   return Boolean(config.supabaseUrl && config.supabasePublishableKey);
