@@ -57,7 +57,7 @@
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
 
     <!-- Preload runtime-config so it starts fetching in parallel with HTML parse -->
-    <link rel="preload" href="runtime-config.js" as="script" />
+    <link rel="preload" href="/api/runtime-config.js" as="script" />
     <!-- Preload Supabase CDN — no crossorigin so credentials match the script tag below -->
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" as="script" />
 
@@ -122,7 +122,7 @@
     <!-- LINE LIFF SDK — loaded conditionally; liff.js checks window.liff before use -->
     <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <!-- runtime-config sets window.__JOBTHAI_CONFIG__ with real credentials -->
-    <script src="./runtime-config.js"></script>
+    <script src="/api/runtime-config.js"></script>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
