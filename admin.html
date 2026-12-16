@@ -145,7 +145,7 @@
     // ── Auth: reuse the session the main app stores in localStorage ──
     let cfg;
     try {
-      cfg = await (await fetch("/api/runtime-config")).text();
+      cfg = await (await fetch("/runtime-config.js")).text();
       new Function(cfg)();
     } catch { /* handled below */ }
     const conf = window.__JOBTHAI_CONFIG__ || {};
@@ -156,6 +156,7 @@
       auth: { storageKey: "jobthai-admin-auth", persistSession: true, autoRefreshToken: true },
     });
 
+    const isLocalHost = ["localhost", "127.0.0.1"].includes(location.hostname);
     const usernameToEmail = (u) => `${u.trim().toLowerCase()}@admin.jobthaigo.app`;
 
     function showLogin(message) {
@@ -166,7 +167,17 @@
         <label>รหัสผ่าน<input name="p" type="password" autocomplete="current-password" required></label>
         <div class="err" id="login-err">${esc(message || "")}</div>
         <button class="btn primary" type="submit">เข้าสู่ระบบ</button>
+        ${isLocalHost ? `<hr style="border:0;border-top:1px dashed var(--line);margin:18px 0">
+          <button class="btn" type="button" id="dev-login">🧪 เข้าสู่ระบบทดสอบ (Local)</button>
+          <p style="margin:8px 0 0;font-size:12px">แสดงเฉพาะ localhost — ไม่ต้องใช้รหัสผ่าน</p>` : ""}
       </form>`);
+      $("#dev-login")?.addEventListener("click", async () => {
+        const res = await fetch("/api/dev-login?role=admin");
+        const data = await res.json();
+        if (!res.ok) { $("#login-err").textContent = data.error || "dev login ล้มเหลว"; return; }
+        await supabase.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+        location.reload();
+      });
       $("#gate").style.cssText = "background:none;border:0;margin:0;padding:0";
       $("#login-form").addEventListener("submit", async (e) => {
         e.preventDefault();

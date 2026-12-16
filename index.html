@@ -147,6 +147,30 @@
     <!-- LINE LIFF SDK — loaded conditionally; liff.js checks window.liff before use -->
     <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <!-- main.js fetches /api/runtime-config.js itself in loadConfig() -->
+    <script>
+      /* Local dev only: quick test logins (hidden on any non-localhost host) */
+      if (["localhost", "127.0.0.1"].includes(location.hostname)) {
+        window.addEventListener("DOMContentLoaded", function () {
+          var box = document.createElement("div");
+          box.style.cssText = "position:fixed;left:8px;bottom:84px;z-index:9998;font:12px system-ui;background:#19251f;color:#fff;border-radius:12px;padding:8px 10px;display:flex;gap:6px;align-items:center;opacity:.92";
+          box.innerHTML = '<b>DEV</b>' +
+            '<button data-r="user" style="font:inherit;padding:4px 8px;border-radius:8px;border:0;cursor:pointer">ผู้สมัคร</button>' +
+            '<button data-r="out" style="font:inherit;padding:4px 8px;border-radius:8px;border:0;cursor:pointer">ออก</button>' +
+            '<a href="/admin" style="color:#9fe0c2">/admin</a>';
+          box.addEventListener("click", async function (e) {
+            var r = e.target.dataset && e.target.dataset.r;
+            if (!r) return;
+            if (r === "out") { localStorage.removeItem("jobthai-auth"); location.reload(); return; }
+            var res = await fetch("/api/dev-login?role=" + r);
+            var data = await res.json();
+            if (!res.ok) { alert(data.error || "dev login failed"); return; }
+            localStorage.setItem("jobthai-auth", JSON.stringify(data.session));
+            location.reload();
+          });
+          document.body.appendChild(box);
+        });
+      }
+    </script>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

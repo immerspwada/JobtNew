@@ -3,6 +3,7 @@ import { readFile, stat, mkdir } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { jobsSeed } from "./src/data/jobs.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -188,6 +189,70 @@ function isDuplicateApplicationError(error) {
   );
 }
 
+
+// ─── Local-only helpers: admin API bridge + dev login ───────────────────────
+const cjsRequire = createRequire(import.meta.url);
+
+function isLoopbackRequest(request) {
+  const addr = request.socket.remoteAddress || "";
+  const hostName = String(request.headers.host || "").split(":")[0];
+  return (
+    process.env.NODE_ENV !== "production" &&
+    ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(addr) &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(hostName)
+  );
+}
+
+const DEV_ACCOUNTS = {
+  admin: { email: "dev-admin@dev.jobthaigo.app", name: "Dev Admin (ทดสอบ)", isAdmin: true },
+  user: { email: "dev-user@dev.jobthaigo.app", name: "ผู้สมัครทดสอบ", isAdmin: false },
+};
+
+async function devLogin(role) {
+  const account = DEV_ACCOUNTS[role];
+  if (!account) throw new Error("role ต้องเป็น admin หรือ user");
+  const { createClient } = cjsRequire("@supabase/supabase-js");
+  const url = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const publicKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !serviceKey || !publicKey) throw new Error("ต้องตั้ง SUPABASE_URL / SERVICE_ROLE_KEY / PUBLISHABLE_KEY ใน .env");
+
+  const opts = { auth: { autoRefreshToken: false, persistSession: false } };
+  const admin = createClient(url, serviceKey, opts);
+
+  let { data: profile } = await admin.from("profiles").select("id").eq("email", account.email).maybeSingle();
+  if (!profile) {
+    const { data, error } = await admin.auth.admin.createUser({
+      email: account.email,
+      email_confirm: true,
+      user_metadata: { full_name: account.name, dev_account: true },
+    });
+    if (error) throw error;
+    profile = { id: data.user.id };
+  }
+  await admin.from("profiles").update({ is_admin: account.isAdmin, full_name: account.name }).eq("id", profile.id);
+
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email: account.email });
+  if (linkError) throw linkError;
+  const { data: verified, error: verifyError } = await createClient(url, publicKey, opts).auth.verifyOtp({
+    type: "magiclink",
+    token_hash: link.properties.hashed_token,
+  });
+  if (verifyError) throw verifyError;
+  return verified.session;
+}
+
+async function runVercelHandler(handlerPath, request, response) {
+  const handler = cjsRequire(handlerPath);
+  request.body = request.method === "POST" ? await readJson(request) : {};
+  response.status = (code) => { response.statusCode = code; return response; };
+  response.json = (data) => {
+    response.setHeader("Content-Type", "application/json; charset=utf-8");
+    response.end(JSON.stringify(data));
+  };
+  return handler(request, response);
+}
+
 async function handleApi(request, response, url) {
   if (request.method === "GET" && url.pathname === "/api/health") {
     return sendJson(response, 200, { ok: true, database: "sqlite" });
@@ -320,6 +385,20 @@ async function handleApi(request, response, url) {
     return sendJson(response, 200, { key, value });
   }
 
+  if (url.pathname === "/api/admin") {
+    return runVercelHandler("./api/admin.js", request, response);
+  }
+
+  if (url.pathname === "/api/dev-login") {
+    if (!isLoopbackRequest(request)) return sendJson(response, 404, { error: "ไม่พบ API" });
+    try {
+      const session = await devLogin(url.searchParams.get("role") || "user");
+      return sendJson(response, 200, { session });
+    } catch (error) {
+      return sendJson(response, 500, { error: error.message });
+    }
+  }
+
   return sendJson(response, 404, { error: "ไม่พบ API" });
 }
 
@@ -328,7 +407,7 @@ const SPA_ROUTES = new Set(["/saved", "/applications", "/profile"]);
 
 // Standalone pages that have their own HTML file (separate from SPA)
 // /admin → admin.html: Configuration page for LINE credentials (no login required for initial setup)
-const STANDALONE_PAGES = { "/admin": "admin.html" };
+const STANDALONE_PAGES = { "/admin": "admin.html", "/admin-config": "admin-config.html" };
 
 async function serveStatic(response, pathname) {
   // Standalone page (e.g. /admin → admin.html)
@@ -405,6 +484,7 @@ const host = process.env.HOST || "0.0.0.0";
 server.listen(port, host, () => {
   console.log(`JobThai Go running at http://${host}:${port}`);
   console.log(`SQLite database: ${join(dataDirectory, "jobthai.db")}`);
+  console.log(`Local admin panel: http://localhost:${port}/admin  (ปุ่ม "เข้าสู่ระบบทดสอบ" แสดงเฉพาะ localhost)`);
   if (host === "0.0.0.0") {
     import("node:os").then(({ networkInterfaces }) => {
       const nets = networkInterfaces();
