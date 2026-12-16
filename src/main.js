@@ -935,6 +935,7 @@ async function handleLineLogin() {
       if (loginStateNow.status === "error") {
         state.line.loading = false;
         renderProfile();
+        showToast(`${loginStateNow.error?.message || "เข้าสู่ระบบด้วย LINE ไม่สำเร็จ"} [${loginStateNow.error?.raw || ""}]`);
         // Error UI is rendered via onLoginStateChange listener
       }
       return;
@@ -1091,6 +1092,12 @@ async function bootstrap() {
       try {
         await initLiff();
         if (isLoggedInLine()) {
+          const lp = await getLineProfile();
+          if (lp) {
+            state.line = { linked: true, loading: false, displayName: lp.displayName || "", pictureUrl: lp.pictureUrl || "" };
+            if (!state.profile.name && lp.displayName) persistProfile({ name: lp.displayName });
+            if (state.view === "profile") renderProfile();
+          }
           await handleLineLogin();
         }
       } catch (_) { /* non-fatal */ }

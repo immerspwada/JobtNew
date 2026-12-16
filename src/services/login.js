@@ -75,6 +75,11 @@ function setState(patch) {
  * @returns {{ code: 'network' | 'token_expired' | 'config_missing' | 'unknown'; message: string }}
  */
 function classifyError(err) {
+  const c = classifyErrorBase(err);
+  return { ...c, raw: err?.message || "" };
+}
+
+function classifyErrorBase(err) {
   // Config missing
   if (err?.code === "config_missing" || err?.message?.includes("LIFF_ID")) {
     return {
