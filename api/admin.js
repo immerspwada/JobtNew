@@ -13,6 +13,66 @@ const { getSupabase, sendJson } = require("./_db");
 
 const APPLICATION_STATUSES = ["submitted", "reviewed", "interview", "accepted", "rejected"];
 
+
+const STATUS_LABEL = {
+  submitted: "กำลังพิจารณา",
+  reviewed: "ผ่านการคัดเลือก",
+  interview: "นัดสัมภาษณ์",
+  accepted: "ได้รับการตอบรับ",
+  rejected: "ไม่ผ่านการคัดเลือก",
+};
+
+const STATUS_NOTE = {
+  reviewed: "ยินดีด้วย คุณผ่านการคัดเลือกเบื้องต้น",
+  interview: "นายจ้างต้องการนัดสัมภาษณ์ จะติดต่อกลับทางเบอร์โทรที่คุณให้ไว้",
+  accepted: "ยินดีด้วย คุณได้รับการตอบรับเข้าทำงาน",
+  rejected: "ขอบคุณที่สนใจสมัครงานกับเรา ครั้งนี้ยังไม่ผ่านการคัดเลือก",
+};
+
+async function lineToken(supabase) {
+  const { data } = await supabase
+    .from("app_config")
+    .select("value")
+    .eq("key", "line_messaging_token")
+    .maybeSingle();
+  return data?.value || process.env.LINE_MESSAGING_TOKEN || "";
+}
+
+/** Push a text message through the LINE Messaging API. Never throws. */
+async function pushLine(supabase, to, text) {
+  const token = await lineToken(supabase);
+  if (!token) return { sent: false, reason: "no_token" };
+  try {
+    const res = await fetch("https://api.line.me/v2/bot/message/push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ to, messages: [{ type: "text", text }] }),
+    });
+    if (res.ok) return { sent: true };
+    const body = await res.json().catch(() => ({}));
+    console.error("[admin] LINE push failed", res.status, body.message);
+    return { sent: false, reason: res.status === 429 ? "quota" : "rejected" };
+  } catch (err) {
+    console.error("[admin] LINE push error", err.message);
+    return { sent: false, reason: "network" };
+  }
+}
+
+async function lineQuota(supabase) {
+  const token = await lineToken(supabase);
+  if (!token) return null;
+  try {
+    const headers = { Authorization: `Bearer ${token}` };
+    const [q, c] = await Promise.all([
+      fetch("https://api.line.me/v2/bot/message/quota", { headers }).then((r) => r.json()),
+      fetch("https://api.line.me/v2/bot/message/quota/consumption", { headers }).then((r) => r.json()),
+    ]);
+    return { limit: q.type === "limited" ? q.value : null, used: c.totalUsage ?? null };
+  } catch {
+    return null;
+  }
+}
+
 async function requireAdmin(req, supabase) {
   const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
   if (!match) return { error: 401, code: "missing_token" };
@@ -99,6 +159,7 @@ module.exports = async function handler(req, res) {
           users,
           lineUsers,
           pending,
+          lineQuota: await lineQuota(supabase),
         });
       }
 
@@ -164,12 +225,40 @@ module.exports = async function handler(req, res) {
       case "applications.setStatus": {
         if (!APPLICATION_STATUSES.includes(body.status))
           return sendJson(res, 400, { error: "invalid_input", message: "สถานะไม่ถูกต้อง" });
+
+        const { data: app, error: findErr } = await supabase
+          .from("applications")
+          .select("id, status, user_id, job_id")
+          .eq("id", body.id)
+          .maybeSingle();
+        if (findErr) throw findErr;
+        if (!app) return sendJson(res, 404, { error: "not_found" });
+
+        const previous = STATUS_LABEL[app.status] ? app.status : "submitted";
         const { error } = await supabase
           .from("applications")
           .update({ status: body.status })
           .eq("id", body.id);
         if (error) throw error;
-        return sendJson(res, 200, { ok: true });
+
+        // Notify the applicant on LINE only when the status really changed to a notifiable one.
+        let notify = { sent: false, reason: "unchanged" };
+        if (body.status !== previous && STATUS_NOTE[body.status]) {
+          const [{ data: profile }, { data: job }] = await Promise.all([
+            supabase.from("profiles").select("line_id").eq("id", app.user_id).maybeSingle(),
+            supabase.from("jobs").select("title, company").eq("id", app.job_id).maybeSingle(),
+          ]);
+          if (!profile?.line_id) {
+            notify = { sent: false, reason: "no_line" };
+          } else {
+            notify = await pushLine(
+              supabase,
+              profile.line_id,
+              `🔔 อัปเดตใบสมัครงาน\nตำแหน่ง: ${job?.title || "-"}\nบริษัท: ${job?.company || "-"}\nสถานะ: ${STATUS_LABEL[body.status]}\n\n${STATUS_NOTE[body.status]}`
+            );
+          }
+        }
+        return sendJson(res, 200, { ok: true, notify });
       }
 
       case "users.list": {
