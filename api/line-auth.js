@@ -249,7 +249,7 @@ async function verifyLineAccessToken(accessToken, channelId) {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
   } catch (fetchErr) {
-    if (fetchErr.message.startsWith("access token")) throw fetchErr;
+    if (!(fetchErr instanceof TypeError)) throw fetchErr;
     const e = new Error(`LINE API unreachable: ${fetchErr.message}`);
     e.type = "system";
     throw e;
