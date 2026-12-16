@@ -599,8 +599,43 @@ function showProfileEdit() {
 
 // ─── Apply Flow (3 Steps) ─────────────────────────────────────────────────────
 
+const PENDING_APPLY_KEY = "jobthai-pending-apply";
+const PENDING_APPLY_TTL_MS = 30 * 60 * 1000;
+
+function refreshProfileIfVisible() {
+  if (state.view === "profile") renderProfile();
+}
+
+function renderApplyLoginGate(job) {
+  applySheet.innerHTML = `
+    <div class="handle" role="presentation"></div>
+    <h2 class="sheet-title">เข้าสู่ระบบก่อนสมัครงาน</h2>
+    <p class="field-hint">สมัครตำแหน่ง <strong>${escapeHtml(job.title)}</strong> ที่ ${escapeHtml(job.company)}<br>
+      กรุณาเข้าสู่ระบบด้วย LINE เพื่อให้นายจ้างทราบว่าใครสมัครและติดต่อกลับได้</p>
+    <div class="apply-nav">
+      <button class="secondary" id="apply-login-cancel">ยกเลิก</button>
+      <button class="primary" id="apply-login-btn">เข้าสู่ระบบด้วย LINE</button>
+    </div>`;
+  openLayer(applySheet);
+}
+
+function resumePendingApply() {
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem(PENDING_APPLY_KEY) || "null"); } catch { /* ignore */ }
+  localStorage.removeItem(PENDING_APPLY_KEY);
+  if (!pending || Date.now() - pending.at > PENDING_APPLY_TTL_MS) return;
+  const job = getJob(pending.jobId);
+  if (job && isRealUser(getSession())) startApply(job);
+}
+
 function startApply(job) {
   if (!job) return;
+  if (!isRealUser(getSession())) {
+    state.selectedJob = job;
+    jobSheet.classList.add("hidden");
+    renderApplyLoginGate(job);
+    return;
+  }
   state.selectedJob = job;
   state.applyStep = 1;
   state.draft = {
@@ -801,6 +836,16 @@ document.addEventListener("click", async (e) => {
       return;
     }
 
+    // Apply login gate
+    if (target.closest("#apply-login-cancel")) { closeLayers(); return; }
+    if (target.closest("#apply-login-btn")) {
+      if (state.selectedJob) {
+        localStorage.setItem(PENDING_APPLY_KEY, JSON.stringify({ jobId: state.selectedJob.id, at: Date.now() }));
+      }
+      await handleLineLogin();
+      return;
+    }
+
     // LINE Login
     if (target.closest("#line-login-btn")) {
       await handleLineLogin();
@@ -858,6 +903,7 @@ document.addEventListener("click", async (e) => {
         renderApplyStep();
       } else {
         // Submit
+        if (!isRealUser(getSession())) { renderApplyLoginGate(state.selectedJob); return; }
         const result = await applicationService.createApplication({
           jobId: state.selectedJob.id,
           expectedSalary: state.draft.expected,
@@ -927,7 +973,7 @@ window.addEventListener("unhandledrejection", (e) => trackError(e.reason, { scop
 async function handleLineLogin() {
   // Use Login_Service which handles config check, LIFF init, token exchange, session
   state.line.loading = true;
-  renderProfile();
+  refreshProfileIfVisible();
 
   try {
     const result = await loginWithLine();
@@ -938,7 +984,7 @@ async function handleLineLogin() {
       const loginStateNow = getLoginState();
       if (loginStateNow.status === "error") {
         state.line.loading = false;
-        renderProfile();
+        refreshProfileIfVisible();
         showToast(`${loginStateNow.error?.message || "เข้าสู่ระบบด้วย LINE ไม่สำเร็จ"} [${loginStateNow.error?.raw || ""}]`);
         // Error UI is rendered via onLoginStateChange listener
       }
@@ -966,14 +1012,15 @@ async function handleLineLogin() {
     state.saved = saved;
     state.applications = applications;
 
-    renderProfile();
+    refreshProfileIfVisible();
     showToast(`ยินดีต้อนรับ ${state.line.displayName || "คุณ"} 🎉`);
     track("line_login_success");
+    resumePendingApply();
 
   } catch (err) {
     trackError(err, { scope: "line_login" });
     state.line.loading = false;
-    renderProfile();
+    refreshProfileIfVisible();
     showToast("เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองอีกครั้ง");
   }
 }
