@@ -105,12 +105,15 @@ function persistProfile(updates) {
   storage.saveData(STORAGE_PROFILE_KEY, state.profile);
 }
 
-function validateProfileInput({ name, email, phone }, { requireName = false, requireEmail = false } = {}) {
+function validateProfileInput({ name, email, phone }, { requireName = false, requireEmail = false, requirePhone = false } = {}) {
   if (requireName && !name) {
     return "กรุณากรอกชื่อ-นามสกุล";
   }
   if (requireEmail && !email) {
     return "กรุณากรอกอีเมล";
+  }
+  if (requirePhone && !phone) {
+    return "กรุณากรอกเบอร์โทรศัพท์ เพื่อให้นายจ้างติดต่อกลับ";
   }
   if (email && !validateEmail(email)) {
     return "กรุณากรอกอีเมลให้ถูกต้อง";
@@ -681,7 +684,7 @@ function renderApplyStep() {
           ${hasProfile ? 'class="prefilled"' : ""}>
       </div>
       <div class="field">
-        <label for="app-phone">เบอร์โทรศัพท์</label>
+        <label for="app-phone">เบอร์โทรศัพท์ <span class="required-mark">*</span></label>
         <input id="app-phone" type="tel" value="${esc(p.phone || "")}"
           placeholder="0XX-XXX-XXXX" inputmode="tel">
       </div>
@@ -880,7 +883,7 @@ document.addEventListener("click", async (e) => {
         const phone = readInputValue("app-phone");
         const validationError = validateProfileInput(
           { name, email, phone },
-          { requireName: true, requireEmail: true }
+          { requireName: true, requireEmail: true, requirePhone: true }
         );
         if (validationError) { showToast(validationError); return; }
         // Update profile state so Step 3 summary shows correct info
@@ -909,6 +912,9 @@ document.addEventListener("click", async (e) => {
           expectedSalary: state.draft.expected,
           startDateOption: state.draft.start,
           coverLetter: state.draft.cover,
+          applicantName: state.profile.name,
+          applicantPhone: state.profile.phone,
+          applicantEmail: state.profile.email,
         });
         state.applications = await applicationService.listApplications();
         closeLayers();

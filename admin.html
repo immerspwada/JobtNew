@@ -310,7 +310,9 @@
       const { applications } = await api("applications.list");
       view.innerHTML = `<div class="bar"><h2>ใบสมัคร (${applications.length})</h2></div>` +
         (applications.length ? applications.map((a) => {
-          const who = a.applicant?.line_display_name || a.applicant?.full_name || "ผู้สมัคร";
+          const who = a.applicant_name || a.applicant?.full_name || a.applicant?.line_display_name || "ผู้สมัคร";
+          const phone = a.applicant_phone || a.applicant?.phone || "";
+          const mail = a.applicant_email || a.applicant?.email || "";
           const pic = a.applicant?.line_picture_url
             ? `<img class="avatar" src="${esc(a.applicant.line_picture_url)}" alt="" referrerpolicy="no-referrer">`
             : `<div class="avatar">${esc(who.slice(0, 1))}</div>`;
@@ -320,7 +322,10 @@
             <div class="info">
               <div class="title">${esc(who)} → ${esc(a.job?.title || a.job_id)}</div>
               <div class="meta">${esc(a.job?.company || "")} · เงินเดือนที่คาดหวัง ${esc(a.expected_salary)} · เริ่มงาน ${esc(a.start_date_option)}
-                ${a.applicant?.phone ? " · โทร " + esc(a.applicant.phone) : ""} · ${esc(new Date(a.created_at).toLocaleString("th-TH"))}</div>
+                · ${esc(new Date(a.created_at).toLocaleString("th-TH"))}</div>
+              <div class="meta">${phone ? `📞 <a href="tel:${esc(phone.replace(/[^0-9+]/g, ""))}">${esc(phone)}</a>` : ""}
+                ${mail && !mail.endsWith("@line.jobthaigo.app") ? ` · ✉️ ${esc(mail)}` : ""}
+                ${a.applicant?.line_display_name ? ` · LINE: ${esc(a.applicant.line_display_name)}` : ""}</div>
               ${a.cover_letter ? `<div class="meta">“${esc(a.cover_letter)}”</div>` : ""}
             </div>
             <div class="actions">

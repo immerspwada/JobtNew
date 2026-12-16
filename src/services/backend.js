@@ -278,6 +278,9 @@ export const applicationService = {
           expected_salary: payload.expectedSalary,
           start_date_option: payload.startDateOption,
           cover_letter: payload.coverLetter ?? "",
+          applicant_name: payload.applicantName ?? "",
+          applicant_phone: payload.applicantPhone ?? "",
+          applicant_email: payload.applicantEmail ?? "",
         });
         if (error?.code === "23505") return { alreadyApplied: true };
         throwIfError(error);
