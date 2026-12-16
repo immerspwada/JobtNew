@@ -319,12 +319,16 @@ function renderHome() {
     </div>`;
 }
 
+function isRealUser(sessionState) {
+  return Boolean(state.line.linked || (sessionState.authenticated && !sessionState.user?.is_anonymous));
+}
+
 // ─── Screen: Saved ────────────────────────────────────────────────────────────
 
 function renderSaved() {
   // Check authentication
   const sessionState = getSession();
-  const isAuthenticated = sessionState.authenticated || state.line.linked;
+  const isAuthenticated = isRealUser(sessionState);
 
   if (!isAuthenticated) {
     // Show login prompt for saved jobs
@@ -361,7 +365,7 @@ function renderSaved() {
 function renderApplications() {
   // Check authentication
   const sessionState = getSession();
-  const isAuthenticated = sessionState.authenticated || state.line.linked;
+  const isAuthenticated = isRealUser(sessionState);
 
   if (!isAuthenticated) {
     // Show login prompt for applications
@@ -393,7 +397,7 @@ function renderApplications() {
 function renderProfile() {
   // Check authentication status
   const sessionState = getSession();
-  const isAuthenticated = sessionState.authenticated || state.line.linked;
+  const isAuthenticated = isRealUser(sessionState);
 
   const p = state.profile;
   const fields = [p.name, p.email, p.phone, p.resume, p.title].filter(Boolean);
