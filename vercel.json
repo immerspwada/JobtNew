@@ -17,7 +17,7 @@
       ]
     },
     {
-      "source": "/(|index.html|profile|saved|applications)",
+      "source": "/(|index.html|profile|saved|applications|admin|admin.html|admin-config.html)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
     },
     {

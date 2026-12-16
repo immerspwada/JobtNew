@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<!--
+  Admin Configuration Page (Standalone)
+  
+  This page is separate from the main SPA and can be accessed directly at /admin
+  It allows setting up LINE LIFF credentials without requiring authentication.
+  
+  Local: http://localhost:4173/admin
+  Production: https://jobt-th-git-master-immerspwadas-projects.vercel.app/admin
+  
+  Data storage:
+  - Local mode: SQLite (data/jobthai.db table: app_config)
+  - Production: Supabase (app_config table)
+-->
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin | JobThai Go</title>
+  <style>
+    :root { --green: #10634b; --bg: #f7f8f6; --card: #fff; --ink: #17211d; --muted: #64756f; --line: #e7ebe7; --red: #d32f2f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Noto Sans Thai", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+    .container { max-width: 600px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    .subtitle { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+    .section { background: var(--card); border-radius: 16px; padding: 20px; margin-bottom: 16px; border: 1px solid var(--line); }
+    .section h2 { font-size: 16px; margin: 0 0 4px; }
+    .section p.desc { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .field input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; font-family: inherit; }
+    .field input:focus { outline: 2px solid var(--green); border-color: var(--green); }
+    .field .error { color: var(--red); font-size: 12px; margin-top: 4px; min-height: 16px; }
+    .field .current { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .btn { display: inline-block; padding: 10px 18px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-secondary { background: #e8ede9; color: var(--ink); }
+    .status { font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .status.ok { color: var(--green); }
+    .status.err { color: var(--red); }
+    .import-result { margin-top: 12px; font-size: 13px; }
+    .import-result code { background: #e8ede9; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+    .back-link { display: inline-block; margin-top: 16px; color: var(--green); text-decoration: none; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚙️ ตั้งค่าระบบ</h1>
+    <p class="subtitle">จัดการ LINE LIFF ID, Channel ID, Channel Secret</p>
+
+    <!-- LIFF ID -->
+    <div class="section">
+      <h2>🔗 LIFF ID</h2>
+      <p class="desc">กำหนด LIFF ID สำหรับ LINE Login</p>
+      <div class="field">
+        <div class="current" id="liff-current"></div>
+        <label for="liff-input">LIFF ID ใหม่:</label>
+        <input id="liff-input" type="text" maxlength="50" placeholder="เช่น 2007654321-AbCdEfGh">
+        <div class="error" id="liff-error"></div>
+      </div>
+      <button class="btn btn-primary" id="liff-save">💾 บันทึก</button>
+      <div class="status" id="liff-status"></div>
+    </div>
+
+    <!-- Channel ID -->
+    <div class="section">
+      <h2>📡 LINE Channel ID</h2>
+      <p class="desc">ตัวเลข 10 หลัก</p>
+      <div class="field">
+        <div class="current" id="chid-current"></div>
+        <label for="chid-input">Channel ID ใหม่:</label>
+        <input id="chid-input" type="text" maxlength="10" placeholder="ตัวเลข 10 หลัก">
+        <div class="error" id="chid-error"></div>
+      </div>
+      <button class="btn btn-primary" id="chid-save">💾 บันทึก</button>
+      <div class="status" id="chid-status"></div>
+    </div>
+
+    <!-- Channel Secret -->
+    <div class="section">
+      <h2>🔑 LINE Channel Secret</h2>
+      <p class="desc">hex 32 ตัวอักษร (a-f, 0-9)</p>
+      <div class="field">
+        <div class="current" id="secret-current"></div>
+        <label for="secret-input">Channel Secret ใหม่:</label>
+        <input id="secret-input" type="password" maxlength="32" placeholder="hex 32 ตัวอักษร">
+        <div class="error" id="secret-error"></div>
+      </div>
+      <button class="btn btn-primary" id="secret-save">💾 บันทึก</button>
+      <div class="status" id="secret-status"></div>
+    </div>
+
+    <!-- Import from Env -->
+    <div class="section">
+      <h2>📥 นำเข้าจาก Environment</h2>
+      <p class="desc">นำเข้าค่าจาก env vars (LIFF_ID, LINE_CHANNEL_ID, LINE_CHANNEL_SECRET) ค่าที่มีอยู่แล้วจะไม่ถูกเขียนทับ</p>
+      <button class="btn btn-secondary" id="import-btn">📥 นำเข้าจาก Environment Variables</button>
+      <div class="import-result" id="import-result"></div>
+    </div>
+
+    <a href="/" class="back-link">← กลับหน้าหลัก</a>
+  </div>
+
+  <!-- Supabase JS for auth token -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="/api/runtime-config"></script>
+  <script>
+    // --- Config & Auth ---
+    const cfg = window.__JOBTHAI_CONFIG__ || {};
+    const isLocalMode = cfg.env === "local";
+    let supabaseClient = null;
+
+    // For production: use Supabase client
+    if (!isLocalMode && cfg.supabaseUrl && cfg.supabasePublishableKey) {
+      supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
+        auth: { persistSession: false, autoRefreshToken: false } // Admin page doesn't need persistent auth
+      });
+    }
+
+    async function getToken() {
+      // Admin page doesn't require auth for first-time setup
+      return null;
+    }
+
+    function headers(token) {
+      const h = { 'Content-Type': 'application/json' };
+      if (token) h['Authorization'] = `Bearer ${token}`;
+      return h;
+    }
+
+    // --- Validation ---
+    const LIFF_RE = /^\d{1,20}-[A-Za-z0-9]{1,20}$/;
+    const CHID_RE = /^\d{10}$/;
+    const SECRET_RE = /^[0-9a-f]{32}$/;
+
+    // --- Load current config ---
+    async function loadConfig() {
+      try {
+        const token = await getToken();
+        const res = await fetch('/api/admin-config', { headers: headers(token) });
+        if (!res.ok) return;
+        const { configs } = await res.json();
+        for (const c of configs || []) {
+          if (c.key === 'liff_id') {
+            document.getElementById('liff-current').textContent = `ค่าปัจจุบัน: ${c.value || '(ว่าง)'}`;
+          }
+          if (c.key === 'line_channel_id') {
+            document.getElementById('chid-current').textContent = `ค่าปัจจุบัน: ${c.value || '(ว่าง)'}`;
+          }
+          if (c.key === 'line_channel_secret') {
+            document.getElementById('secret-current').textContent = `ค่าปัจจุบัน: ${c.value || '(ว่าง)'}`;
+          }
+        }
+      } catch (e) {
+        console.warn('loadConfig failed:', e.message);
+      }
+    }
+
+    // --- Save helpers ---
+    async function saveKey(key, value, statusEl) {
+      statusEl.className = 'status';
+      statusEl.textContent = 'กำลังบันทึก...';
+      try {
+        const token = await getToken();
+        const res = await fetch('/api/admin-config', {
+          method: 'POST',
+          headers: headers(token),
+          body: JSON.stringify({ key, value })
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.message || 'Error ' + res.status);
+        statusEl.className = 'status ok';
+        statusEl.textContent = '✅ บันทึกสำเร็จ';
+        loadConfig();
+      } catch (e) {
+        statusEl.className = 'status err';
+        statusEl.textContent = '❌ ' + e.message;
+      }
+    }
+
+    // --- LIFF ID ---
+    document.getElementById('liff-save').addEventListener('click', () => {
+      const val = document.getElementById('liff-input').value.trim();
+      const errEl = document.getElementById('liff-error');
+      if (!val) { errEl.textContent = 'กรุณากรอก LIFF ID'; return; }
+      if (!LIFF_RE.test(val)) { errEl.textContent = 'รูปแบบ: ตัวเลข-ตัวอักษร เช่น 2007654321-AbCdEfGh'; return; }
+      errEl.textContent = '';
+      saveKey('liff_id', val, document.getElementById('liff-status'));
+    });
+
+    // --- Channel ID ---
+    document.getElementById('chid-save').addEventListener('click', () => {
+      const val = document.getElementById('chid-input').value.trim();
+      const errEl = document.getElementById('chid-error');
+      if (!val) { errEl.textContent = 'กรุณากรอก Channel ID'; return; }
+      if (!CHID_RE.test(val)) { errEl.textContent = 'ต้องเป็นตัวเลข 10 หลัก'; return; }
+      errEl.textContent = '';
+      saveKey('line_channel_id', val, document.getElementById('chid-status'));
+    });
+
+    // --- Channel Secret ---
+    document.getElementById('secret-save').addEventListener('click', () => {
+      const val = document.getElementById('secret-input').value.trim();
+      const errEl = document.getElementById('secret-error');
+      if (!val) { errEl.textContent = 'กรุณากรอก Channel Secret'; return; }
+      if (!SECRET_RE.test(val)) { errEl.textContent = 'ต้องเป็น hex 32 ตัวอักษร (a-f, 0-9)'; return; }
+      errEl.textContent = '';
+      saveKey('line_channel_secret', val, document.getElementById('secret-status'));
+    });
+
+    // --- Import from Env ---
+    document.getElementById('import-btn').addEventListener('click', async () => {
+      const resultEl = document.getElementById('import-result');
+      resultEl.textContent = 'กำลังนำเข้า...';
+      try {
+        const token = await getToken();
+        const res = await fetch('/api/admin-config?action=import-env', {
+          method: 'POST',
+          headers: headers(token)
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.message || 'Error');
+        let html = '';
+        if (body.imported?.length) html += `<p>✅ นำเข้า: ${body.imported.map(k => `<code>${k}</code>`).join(', ')}</p>`;
+        if (body.skipped?.length) html += `<p>⚠️ ข้าม: ${body.skipped.map(s => `<code>${s.key}</code>`).join(', ')}</p>`;
+        if (!body.imported?.length && !body.skipped?.length) html = '<p>ℹ️ ไม่มีค่าให้นำเข้า</p>';
+        resultEl.innerHTML = html;
+        loadConfig();
+      } catch (e) {
+        resultEl.innerHTML = `<p style="color:var(--red)">❌ ${e.message}</p>`;
+      }
+    });
+
+    // --- Init ---
+    loadConfig();
+  </script>
+</body>
+</html>

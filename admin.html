@@ -1,240 +1,362 @@
 <!DOCTYPE html>
-<!--
-  Admin Configuration Page (Standalone)
-  
-  This page is separate from the main SPA and can be accessed directly at /admin
-  It allows setting up LINE LIFF credentials without requiring authentication.
-  
-  Local: http://localhost:4173/admin
-  Production: https://jobt-th-git-master-immerspwadas-projects.vercel.app/admin
-  
-  Data storage:
-  - Local mode: SQLite (data/jobthai.db table: app_config)
-  - Production: Supabase (app_config table)
--->
 <html lang="th">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin | JobThai Go</title>
+  <meta name="robots" content="noindex">
+  <title>ผู้ดูแลระบบ | JobThai Go</title>
   <style>
-    :root { --green: #10634b; --bg: #f7f8f6; --card: #fff; --ink: #17211d; --muted: #64756f; --line: #e7ebe7; --red: #d32f2f; }
+    :root { --green:#10634b; --green-soft:#e4f3eb; --bg:#f4f6f4; --card:#fff; --ink:#17211d; --muted:#64756f; --line:#e3e8e4; --red:#c62828; --orange:#e8710a; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Noto Sans Thai", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-    .container { max-width: 600px; margin: 0 auto; padding: 24px 16px; }
-    h1 { font-size: 22px; margin: 0 0 6px; }
-    .subtitle { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
-    .section { background: var(--card); border-radius: 16px; padding: 20px; margin-bottom: 16px; border: 1px solid var(--line); }
-    .section h2 { font-size: 16px; margin: 0 0 4px; }
-    .section p.desc { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
-    .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-    .field input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; font-family: inherit; }
-    .field input:focus { outline: 2px solid var(--green); border-color: var(--green); }
-    .field .error { color: var(--red); font-size: 12px; margin-top: 4px; min-height: 16px; }
-    .field .current { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .btn { display: inline-block; padding: 10px 18px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
-    .btn-primary { background: var(--green); color: #fff; }
-    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
-    .btn-secondary { background: #e8ede9; color: var(--ink); }
-    .status { font-size: 13px; margin-top: 8px; min-height: 18px; }
-    .status.ok { color: var(--green); }
-    .status.err { color: var(--red); }
-    .import-result { margin-top: 12px; font-size: 13px; }
-    .import-result code { background: #e8ede9; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
-    .back-link { display: inline-block; margin-top: 16px; color: var(--green); text-decoration: none; font-size: 14px; }
+    body { margin:0; font-family:"Noto Sans Thai","Sukhumvit Set",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--green); color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    header h1 { margin:0; font-size:18px; }
+    header .who { font-size:13px; opacity:.85; }
+    header a { color:#fff; font-size:13px; }
+    nav { display:flex; gap:4px; padding:10px 16px 0; overflow-x:auto; background:var(--card); border-bottom:1px solid var(--line); }
+    nav button { border:0; background:none; padding:10px 14px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; white-space:nowrap; }
+    nav button.active { color:var(--green); font-weight:700; border-color:var(--green); }
+    main { max-width:1000px; margin:0 auto; padding:20px 16px 60px; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+    .stat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .stat b { display:block; font-size:28px; color:var(--green); }
+    .stat span { font-size:13px; color:var(--muted); }
+    .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:10px; flex-wrap:wrap; }
+    .bar h2 { margin:0; font-size:18px; }
+    .row { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    .row .info { min-width:0; flex:1 1 260px; }
+    .row .title { font-weight:700; }
+    .row .meta { font-size:13px; color:var(--muted); margin-top:2px; overflow-wrap:anywhere; }
+    .row .actions { display:flex; gap:8px; align-items:center; }
+    .avatar { width:40px; height:40px; border-radius:50%; background:var(--green-soft); object-fit:cover; flex:none; display:grid; place-items:center; font-weight:700; color:var(--green); }
+    .btn { border:0; border-radius:10px; padding:9px 14px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; background:#e8ede9; color:var(--ink); }
+    .btn.primary { background:var(--green); color:#fff; }
+    .btn.danger { background:#fdecea; color:var(--red); }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    select, input, textarea { font:inherit; font-size:14px; padding:9px 11px; border:1px solid var(--line); border-radius:10px; width:100%; background:#fff; }
+    select { width:auto; }
+    input:focus, textarea:focus, select:focus { outline:2px solid var(--green); border-color:var(--green); }
+    .badge { font-size:12px; padding:2px 8px; border-radius:99px; background:var(--green-soft); color:var(--green); font-weight:600; }
+    .badge.admin { background:#fff3e0; color:var(--orange); }
+    .empty, .notice { text-align:center; color:var(--muted); padding:40px 16px; }
+    .notice { max-width:420px; margin:60px auto; background:var(--card); border:1px solid var(--line); border-radius:16px; }
+    .notice h2 { color:var(--ink); margin-top:0; }
+    dialog { border:0; border-radius:18px; padding:0; width:min(640px,94vw); max-height:92vh; }
+    dialog::backdrop { background:rgba(10,20,16,.5); }
+    dialog form { padding:20px; display:grid; gap:12px; }
+    dialog h3 { margin:0; }
+    dialog label { font-size:13px; font-weight:600; display:grid; gap:4px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .hint { font-weight:400; color:var(--muted); font-size:12px; }
+    .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#19251f; color:#fff; padding:10px 18px; border-radius:12px; font-size:14px; opacity:0; pointer-events:none; transition:.2s; max-width:90vw; }
+    .toast.show { opacity:1; }
+    .hidden { display:none !important; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>⚙️ ตั้งค่าระบบ</h1>
-    <p class="subtitle">จัดการ LINE LIFF ID, Channel ID, Channel Secret</p>
+  <div id="gate" class="notice">กำลังตรวจสอบสิทธิ์…</div>
 
-    <!-- LIFF ID -->
-    <div class="section">
-      <h2>🔗 LIFF ID</h2>
-      <p class="desc">กำหนด LIFF ID สำหรับ LINE Login</p>
-      <div class="field">
-        <div class="current" id="liff-current"></div>
-        <label for="liff-input">LIFF ID ใหม่:</label>
-        <input id="liff-input" type="text" maxlength="50" placeholder="เช่น 2007654321-AbCdEfGh">
-        <div class="error" id="liff-error"></div>
+  <div id="app" class="hidden">
+    <header>
+      <div>
+        <h1>ผู้ดูแลระบบ JobThai Go</h1>
+        <div class="who" id="who"></div>
       </div>
-      <button class="btn btn-primary" id="liff-save">💾 บันทึก</button>
-      <div class="status" id="liff-status"></div>
-    </div>
-
-    <!-- Channel ID -->
-    <div class="section">
-      <h2>📡 LINE Channel ID</h2>
-      <p class="desc">ตัวเลข 10 หลัก</p>
-      <div class="field">
-        <div class="current" id="chid-current"></div>
-        <label for="chid-input">Channel ID ใหม่:</label>
-        <input id="chid-input" type="text" maxlength="10" placeholder="ตัวเลข 10 หลัก">
-        <div class="error" id="chid-error"></div>
-      </div>
-      <button class="btn btn-primary" id="chid-save">💾 บันทึก</button>
-      <div class="status" id="chid-status"></div>
-    </div>
-
-    <!-- Channel Secret -->
-    <div class="section">
-      <h2>🔑 LINE Channel Secret</h2>
-      <p class="desc">hex 32 ตัวอักษร (a-f, 0-9)</p>
-      <div class="field">
-        <div class="current" id="secret-current"></div>
-        <label for="secret-input">Channel Secret ใหม่:</label>
-        <input id="secret-input" type="password" maxlength="32" placeholder="hex 32 ตัวอักษร">
-        <div class="error" id="secret-error"></div>
-      </div>
-      <button class="btn btn-primary" id="secret-save">💾 บันทึก</button>
-      <div class="status" id="secret-status"></div>
-    </div>
-
-    <!-- Import from Env -->
-    <div class="section">
-      <h2>📥 นำเข้าจาก Environment</h2>
-      <p class="desc">นำเข้าค่าจาก env vars (LIFF_ID, LINE_CHANNEL_ID, LINE_CHANNEL_SECRET) ค่าที่มีอยู่แล้วจะไม่ถูกเขียนทับ</p>
-      <button class="btn btn-secondary" id="import-btn">📥 นำเข้าจาก Environment Variables</button>
-      <div class="import-result" id="import-result"></div>
-    </div>
-
-    <a href="/" class="back-link">← กลับหน้าหลัก</a>
+      <a href="/">← กลับหน้าแอป</a>
+    </header>
+    <nav id="tabs">
+      <button data-tab="overview" class="active">ภาพรวม</button>
+      <button data-tab="jobs">งาน</button>
+      <button data-tab="applications">ใบสมัคร</button>
+      <button data-tab="users">ผู้ใช้</button>
+      <button data-tab="settings">ตั้งค่า LINE</button>
+    </nav>
+    <main id="view"></main>
   </div>
 
-  <!-- Supabase JS for auth token -->
+  <dialog id="job-dialog">
+    <form id="job-form" method="dialog">
+      <h3 id="job-dialog-title">เพิ่มงาน</h3>
+      <input type="hidden" name="id">
+      <div class="grid2">
+        <label>ตำแหน่งงาน<input name="title" required maxlength="120"></label>
+        <label>บริษัท<input name="company" required maxlength="120"></label>
+      </div>
+      <div class="grid2">
+        <label>ข้อความเงินเดือน<input name="salary" required placeholder="เช่น 30,000 - 45,000 บาท/เดือน"></label>
+        <label>โลโก้ (ตัวย่อ 1-2 ตัว)<input name="logo" maxlength="4"></label>
+      </div>
+      <div class="grid2">
+        <label>เงินเดือนต่ำสุด (บาท)<input name="salary_min" type="number" min="0" required></label>
+        <label>เงินเดือนสูงสุด (บาท)<input name="salary_max" type="number" min="0" required></label>
+      </div>
+      <div class="grid2">
+        <label>สถานที่<input name="location" required placeholder="เช่น กรุงเทพฯ"></label>
+        <label>รูปแบบงาน<input name="mode" required placeholder="เช่น Onsite / Remote / Hybrid"></label>
+      </div>
+      <label>หมวดหมู่<input name="category" required placeholder="เช่น เทคโนโลยี"></label>
+      <label>แท็ก <span class="hint">(บรรทัดละ 1 แท็ก)</span><textarea name="tags" rows="3"></textarea></label>
+      <label>รายละเอียดงาน<textarea name="description" rows="4" required></textarea></label>
+      <label>คุณสมบัติ <span class="hint">(บรรทัดละ 1 ข้อ)</span><textarea name="requirements" rows="4"></textarea></label>
+      <div class="actions" style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn" id="job-cancel">ยกเลิก</button>
+        <button type="submit" class="btn primary" id="job-save">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="/api/runtime-config"></script>
   <script>
-    // --- Config & Auth ---
-    const cfg = window.__JOBTHAI_CONFIG__ || {};
-    const isLocalMode = cfg.env === "local";
-    let supabaseClient = null;
+  (async () => {
+    const $ = (s) => document.querySelector(s);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    const STATUS = {
+      submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์",
+      accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก",
+    };
+    const statusKey = (s) => (STATUS[s] ? s : "submitted");
 
-    // For production: use Supabase client
-    if (!isLocalMode && cfg.supabaseUrl && cfg.supabasePublishableKey) {
-      supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
-        auth: { persistSession: false, autoRefreshToken: false } // Admin page doesn't need persistent auth
+    function toast(msg) {
+      const t = $("#toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => t.classList.remove("show"), 2800);
+    }
+
+    function gate(html) {
+      $("#app").classList.add("hidden");
+      const g = $("#gate");
+      g.classList.remove("hidden");
+      g.innerHTML = html;
+    }
+
+    // ── Auth: reuse the session the main app stores in localStorage ──
+    let cfg;
+    try {
+      cfg = await (await fetch("/api/runtime-config")).text();
+      new Function(cfg)();
+    } catch { /* handled below */ }
+    const conf = window.__JOBTHAI_CONFIG__ || {};
+    if (!conf.supabaseUrl || !conf.supabasePublishableKey) {
+      return gate("<h2>ระบบยังไม่พร้อม</h2><p>ไม่พบการตั้งค่า Supabase</p>");
+    }
+    const supabase = window.supabase.createClient(conf.supabaseUrl, conf.supabasePublishableKey, {
+      auth: { storageKey: "jobthai-auth", persistSession: true, autoRefreshToken: true },
+    });
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session || session.user?.is_anonymous) {
+      return gate(`<h2>กรุณาเข้าสู่ระบบ</h2>
+        <p>เข้าสู่ระบบด้วย LINE ที่หน้าแอปก่อน แล้วกลับมาที่หน้านี้</p>
+        <a class="btn primary" href="/profile" style="text-decoration:none;display:inline-block">ไปหน้าเข้าสู่ระบบ</a>`);
+    }
+
+    async function api(action, params = {}) {
+      const { data: { session: s } } = await supabase.auth.getSession();
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${s?.access_token || ""}` },
+        body: JSON.stringify({ action, ...params }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
     }
 
-    async function getToken() {
-      // Admin page doesn't require auth for first-time setup
-      return null;
+    let stats;
+    try {
+      stats = await api("stats");
+    } catch (err) {
+      if (err.status === 403) {
+        return gate("<h2>ไม่มีสิทธิ์เข้าถึง</h2><p>บัญชีนี้ไม่ใช่ผู้ดูแลระบบ</p><a href=\"/\">กลับหน้าแอป</a>");
+      }
+      if (err.status === 401) {
+        return gate("<h2>เซสชันหมดอายุ</h2><p>กรุณาเข้าสู่ระบบใหม่ที่หน้าแอป</p><a href=\"/profile\">ไปหน้าเข้าสู่ระบบ</a>");
+      }
+      return gate(`<h2>เกิดข้อผิดพลาด</h2><p>${esc(err.message)}</p>`);
     }
 
-    function headers(token) {
-      const h = { 'Content-Type': 'application/json' };
-      if (token) h['Authorization'] = `Bearer ${token}`;
-      return h;
-    }
+    $("#gate").classList.add("hidden");
+    $("#app").classList.remove("hidden");
+    $("#who").textContent = `เข้าสู่ระบบเป็น ${stats.me}`;
 
-    // --- Validation ---
-    const LIFF_RE = /^\d{1,20}-[A-Za-z0-9]{1,20}$/;
-    const CHID_RE = /^\d{10}$/;
-    const SECRET_RE = /^[0-9a-f]{32}$/;
+    // ── Views ──
+    const view = $("#view");
+    const views = {};
 
-    // --- Load current config ---
-    async function loadConfig() {
-      try {
-        const token = await getToken();
-        const res = await fetch('/api/admin-config', { headers: headers(token) });
-        if (!res.ok) return;
-        const { configs } = await res.json();
-        for (const c of configs || []) {
-          if (c.key === 'liff_id') {
-            document.getElementById('liff-current').textContent = `ค่าปัจจุบัน: ${c.value || '(ว่าง)'}`;
-          }
-          if (c.key === 'line_channel_id') {
-            document.getElementById('chid-current').textContent = `ค่าปัจจุบัน: ${c.value || '(ว่าง)'}`;
-          }
-          if (c.key === 'line_channel_secret') {
-            document.getElementById('secret-current').textContent = `ค่าปัจจุบัน: ${c.value || '(ว่าง)'}`;
-          }
+    views.overview = async () => {
+      stats = await api("stats");
+      const card = (n, label) => `<div class="stat"><b>${esc(n)}</b><span>${esc(label)}</span></div>`;
+      view.innerHTML = `<div class="cards">
+        ${card(stats.jobs, "งานทั้งหมด")}
+        ${card(stats.applications, "ใบสมัครทั้งหมด")}
+        ${card(stats.pending, "รอพิจารณา")}
+        ${card(stats.users, "ผู้ใช้ทั้งหมด")}
+        ${card(stats.lineUsers, "ผู้ใช้ที่ผูก LINE")}
+      </div>`;
+    };
+
+    // Jobs
+    let jobsCache = [];
+    views.jobs = async () => {
+      const { jobs } = await api("jobs.list");
+      jobsCache = jobs;
+      view.innerHTML = `<div class="bar"><h2>งาน (${jobs.length})</h2><button class="btn primary" id="job-add">+ เพิ่มงาน</button></div>` +
+        (jobs.length ? jobs.map((j) => `
+          <div class="row">
+            <div class="info">
+              <div class="title">${esc(j.title)} <span class="badge">${esc(j.category)}</span></div>
+              <div class="meta">${esc(j.company)} · ${esc(j.location)} · ${esc(j.mode)} · ${esc(j.salary)}</div>
+            </div>
+            <div class="actions">
+              <button class="btn" data-edit="${esc(j.id)}">แก้ไข</button>
+              <button class="btn danger" data-del="${esc(j.id)}">ลบ</button>
+            </div>
+          </div>`).join("") : '<div class="empty">ยังไม่มีงาน กด “เพิ่มงาน” เพื่อเริ่มต้น</div>');
+      $("#job-add").onclick = () => openJob();
+    };
+
+    const dialog = $("#job-dialog");
+    const form = $("#job-form");
+    function openJob(job) {
+      form.reset();
+      $("#job-dialog-title").textContent = job ? "แก้ไขงาน" : "เพิ่มงาน";
+      form.elements.id.value = job?.id || "";
+      if (job) {
+        for (const k of ["title","company","salary","logo","salary_min","salary_max","location","mode","category","description"]) {
+          form.elements[k].value = job[k] ?? "";
         }
-      } catch (e) {
-        console.warn('loadConfig failed:', e.message);
+        form.elements.tags.value = (job.tags || []).join("\n");
+        form.elements.requirements.value = (job.requirements || []).join("\n");
       }
+      dialog.showModal();
     }
-
-    // --- Save helpers ---
-    async function saveKey(key, value, statusEl) {
-      statusEl.className = 'status';
-      statusEl.textContent = 'กำลังบันทึก...';
+    $("#job-cancel").onclick = () => dialog.close();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("#job-save");
+      btn.disabled = true;
       try {
-        const token = await getToken();
-        const res = await fetch('/api/admin-config', {
-          method: 'POST',
-          headers: headers(token),
-          body: JSON.stringify({ key, value })
-        });
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.message || 'Error ' + res.status);
-        statusEl.className = 'status ok';
-        statusEl.textContent = '✅ บันทึกสำเร็จ';
-        loadConfig();
-      } catch (e) {
-        statusEl.className = 'status err';
-        statusEl.textContent = '❌ ' + e.message;
+        const job = Object.fromEntries(new FormData(form));
+        await api("jobs.save", { job });
+        dialog.close();
+        toast("บันทึกงานแล้ว");
+        await views.jobs();
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        btn.disabled = false;
       }
+    });
+
+    // Applications
+    views.applications = async () => {
+      const { applications } = await api("applications.list");
+      view.innerHTML = `<div class="bar"><h2>ใบสมัคร (${applications.length})</h2></div>` +
+        (applications.length ? applications.map((a) => {
+          const who = a.applicant?.line_display_name || a.applicant?.full_name || "ผู้สมัคร";
+          const pic = a.applicant?.line_picture_url
+            ? `<img class="avatar" src="${esc(a.applicant.line_picture_url)}" alt="" referrerpolicy="no-referrer">`
+            : `<div class="avatar">${esc(who.slice(0, 1))}</div>`;
+          const key = statusKey(a.status);
+          return `<div class="row">
+            ${pic}
+            <div class="info">
+              <div class="title">${esc(who)} → ${esc(a.job?.title || a.job_id)}</div>
+              <div class="meta">${esc(a.job?.company || "")} · เงินเดือนที่คาดหวัง ${esc(a.expected_salary)} · เริ่มงาน ${esc(a.start_date_option)}
+                ${a.applicant?.phone ? " · โทร " + esc(a.applicant.phone) : ""} · ${esc(new Date(a.created_at).toLocaleString("th-TH"))}</div>
+              ${a.cover_letter ? `<div class="meta">“${esc(a.cover_letter)}”</div>` : ""}
+            </div>
+            <div class="actions">
+              <select data-app="${esc(a.id)}">
+                ${Object.entries(STATUS).map(([k, label]) => `<option value="${k}" ${k === key ? "selected" : ""}>${esc(label)}</option>`).join("")}
+              </select>
+            </div>
+          </div>`;
+        }).join("") : '<div class="empty">ยังไม่มีใบสมัคร</div>');
+    };
+
+    // Users
+    views.users = async () => {
+      const { users } = await api("users.list");
+      view.innerHTML = `<div class="bar"><h2>ผู้ใช้ (${users.length})</h2></div>` +
+        users.map((u) => {
+          const name = u.line_display_name || u.full_name || (u.line_id ? "ผู้ใช้ LINE" : "ผู้เยี่ยมชม (ไม่ได้ล็อกอิน)");
+          const pic = u.line_picture_url
+            ? `<img class="avatar" src="${esc(u.line_picture_url)}" alt="" referrerpolicy="no-referrer">`
+            : `<div class="avatar">${esc(name.slice(0, 1))}</div>`;
+          const isMe = u.id === session.user.id;
+          return `<div class="row">
+            ${pic}
+            <div class="info">
+              <div class="title">${esc(name)} ${u.is_admin ? '<span class="badge admin">Admin</span>' : ""} ${u.line_id ? '<span class="badge">LINE</span>' : ""}</div>
+              <div class="meta">สมัครสมาชิก ${esc(new Date(u.created_at).toLocaleString("th-TH"))}</div>
+            </div>
+            <div class="actions">
+              ${u.line_id && !isMe ? `<button class="btn" data-admin="${esc(u.id)}" data-make="${u.is_admin ? 0 : 1}">${u.is_admin ? "ถอนสิทธิ์ Admin" : "ตั้งเป็น Admin"}</button>` : ""}
+            </div>
+          </div>`;
+        }).join("");
+    };
+
+    views.settings = async () => {
+      view.innerHTML = `<div class="notice" style="margin:20px auto">
+        <h2>ตั้งค่า LINE Login</h2>
+        <p>จัดการ LIFF ID, Channel ID และ Channel Secret</p>
+        <a class="btn primary" href="/admin-config.html" style="text-decoration:none;display:inline-block">เปิดหน้าตั้งค่า</a>
+      </div>`;
+    };
+
+    // ── Events ──
+    view.addEventListener("click", async (e) => {
+      const edit = e.target.closest("[data-edit]");
+      if (edit) return openJob(jobsCache.find((j) => j.id === edit.dataset.edit));
+
+      const del = e.target.closest("[data-del]");
+      if (del) {
+        const job = jobsCache.find((j) => j.id === del.dataset.del);
+        if (!confirm(`ลบงาน “${job?.title}” ?\nใบสมัครและรายการบันทึกที่เกี่ยวข้องจะถูกลบด้วย`)) return;
+        try { await api("jobs.delete", { id: del.dataset.del }); toast("ลบงานแล้ว"); await views.jobs(); }
+        catch (err) { toast(err.message); }
+        return;
+      }
+
+      const adm = e.target.closest("[data-admin]");
+      if (adm) {
+        const make = adm.dataset.make === "1";
+        if (!confirm(make ? "ตั้งผู้ใช้นี้เป็นผู้ดูแลระบบ?" : "ถอนสิทธิ์ผู้ดูแลระบบของผู้ใช้นี้?")) return;
+        try { await api("users.setAdmin", { id: adm.dataset.admin, isAdmin: make }); toast("อัปเดตสิทธิ์แล้ว"); await views.users(); }
+        catch (err) { toast(err.message); }
+      }
+    });
+
+    view.addEventListener("change", async (e) => {
+      const sel = e.target.closest("[data-app]");
+      if (!sel) return;
+      try { await api("applications.setStatus", { id: sel.dataset.app, status: sel.value }); toast("อัปเดตสถานะแล้ว"); }
+      catch (err) { toast(err.message); await views.applications(); }
+    });
+
+    async function show(tab) {
+      document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      view.innerHTML = '<div class="empty">กำลังโหลด…</div>';
+      try { await views[tab](); } catch (err) { view.innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`; }
+      history.replaceState(null, "", `#${tab}`);
     }
-
-    // --- LIFF ID ---
-    document.getElementById('liff-save').addEventListener('click', () => {
-      const val = document.getElementById('liff-input').value.trim();
-      const errEl = document.getElementById('liff-error');
-      if (!val) { errEl.textContent = 'กรุณากรอก LIFF ID'; return; }
-      if (!LIFF_RE.test(val)) { errEl.textContent = 'รูปแบบ: ตัวเลข-ตัวอักษร เช่น 2007654321-AbCdEfGh'; return; }
-      errEl.textContent = '';
-      saveKey('liff_id', val, document.getElementById('liff-status'));
+    $("#tabs").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-tab]");
+      if (b) show(b.dataset.tab);
     });
 
-    // --- Channel ID ---
-    document.getElementById('chid-save').addEventListener('click', () => {
-      const val = document.getElementById('chid-input').value.trim();
-      const errEl = document.getElementById('chid-error');
-      if (!val) { errEl.textContent = 'กรุณากรอก Channel ID'; return; }
-      if (!CHID_RE.test(val)) { errEl.textContent = 'ต้องเป็นตัวเลข 10 หลัก'; return; }
-      errEl.textContent = '';
-      saveKey('line_channel_id', val, document.getElementById('chid-status'));
-    });
-
-    // --- Channel Secret ---
-    document.getElementById('secret-save').addEventListener('click', () => {
-      const val = document.getElementById('secret-input').value.trim();
-      const errEl = document.getElementById('secret-error');
-      if (!val) { errEl.textContent = 'กรุณากรอก Channel Secret'; return; }
-      if (!SECRET_RE.test(val)) { errEl.textContent = 'ต้องเป็น hex 32 ตัวอักษร (a-f, 0-9)'; return; }
-      errEl.textContent = '';
-      saveKey('line_channel_secret', val, document.getElementById('secret-status'));
-    });
-
-    // --- Import from Env ---
-    document.getElementById('import-btn').addEventListener('click', async () => {
-      const resultEl = document.getElementById('import-result');
-      resultEl.textContent = 'กำลังนำเข้า...';
-      try {
-        const token = await getToken();
-        const res = await fetch('/api/admin-config?action=import-env', {
-          method: 'POST',
-          headers: headers(token)
-        });
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.message || 'Error');
-        let html = '';
-        if (body.imported?.length) html += `<p>✅ นำเข้า: ${body.imported.map(k => `<code>${k}</code>`).join(', ')}</p>`;
-        if (body.skipped?.length) html += `<p>⚠️ ข้าม: ${body.skipped.map(s => `<code>${s.key}</code>`).join(', ')}</p>`;
-        if (!body.imported?.length && !body.skipped?.length) html = '<p>ℹ️ ไม่มีค่าให้นำเข้า</p>';
-        resultEl.innerHTML = html;
-        loadConfig();
-      } catch (e) {
-        resultEl.innerHTML = `<p style="color:var(--red)">❌ ${e.message}</p>`;
-      }
-    });
-
-    // --- Init ---
-    loadConfig();
+    show(views[location.hash.slice(1)] ? location.hash.slice(1) : "overview");
+  })();
   </script>
 </body>
 </html>
