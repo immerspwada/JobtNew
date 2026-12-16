@@ -1,41 +1,17 @@
 /**
- * JobThai Go — Service Worker v11
+ * JobThai Go — Service Worker v12
  *
  * Strategy:
  *  - Navigation (HTML): bypass SW completely — let browser fetch fresh
  *  - /api/jobs: stale-while-revalidate for fast repeat loads
  *  - Other /api/*: bypass SW — always fresh
- *  - Static assets (CSS/JS): cache-first after first fetch
+ *  - CSS/JS: network-first (always fresh), cache only as offline fallback
  */
 
-const STATIC_CACHE = "jobthai-static-v11";
-const DATA_CACHE   = "jobthai-data-v11";
+const STATIC_CACHE = "jobthai-static-v12";
+const DATA_CACHE   = "jobthai-data-v12";
 
-const PRECACHE_ASSETS = [
-  "./styles.css",
-  "./src/main.js",
-  "./src/config.js",
-  "./src/services/backend.js",
-  "./src/services/supabase.js",
-  "./src/services/analytics.js",
-  "./src/managers/StorageManager.js",
-  "./src/utils/helpers.js",
-  "./src/utils/dom.js",
-  "./src/utils/validation.js",
-  "./src/lib/safe-storage.js",
-  "./src/components/JobCard.js",
-  "./src/components/JobDetailSheet.js",
-  "./src/components/ApplicationsScreen.js",
-  "./src/components/ProfileScreen.js",
-  "./src/components/SavedJobsScreen.js",
-  "./src/components/FilterSheet.js",
-  "./src/components/BottomSheet.js",
-  "./src/components/Toast.js",
-  "./src/components/index.js",
-  "./src/data/jobs.js",
-  "./icon.svg",
-  "./manifest.webmanifest",
-];
+const PRECACHE_ASSETS = ["./icon.svg", "./manifest.webmanifest"];
 
 // ─── Install ──────────────────────────────────────────────────────────────────
 self.addEventListener("install", (event) => {
@@ -97,17 +73,18 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(cacheFirstStrategy(request));
 });
 
-// ─── Cache-first strategy ─────────────────────────────────────────────────────
+// ─── Network-first strategy (fresh code, cache only when offline) ─────────────
 async function cacheFirstStrategy(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
-
-  const response = await fetch(request);
-  if (response.ok) {
-    const cache = await caches.open(STATIC_CACHE);
-    cache.put(request, response.clone()); // clone before returning
+  const cache = await caches.open(STATIC_CACHE);
+  try {
+    const response = await fetch(request, { cache: "no-cache" });
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw err;
   }
-  return response;
 }
 
 // ─── Stale-while-revalidate strategy ─────────────────────────────────────────

@@ -1148,7 +1148,17 @@ bootstrap().catch((err) => {
 // ─── Service Worker ───────────────────────────────────────────────────────────
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController && !reloaded) {
+      reloaded = true;
+      window.location.reload();
+    }
+  });
+  window.addEventListener("load", () =>
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {})
+  );
 }
 
 // ─── Public Navigation API ────────────────────────────────────────────────────
