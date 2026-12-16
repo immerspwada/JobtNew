@@ -177,9 +177,16 @@ async function exchangeToken(idToken) {
   const timeoutId = setTimeout(() => controller.abort(), TOKEN_EXCHANGE_TIMEOUT_MS);
 
   try {
+    // Include current user's auth token so server can link LINE to existing account
+    const supabase = getSupabaseClient();
+    const { data: { session: currentSession } } = await supabase.auth.getSession();
+    const authHeader = currentSession?.access_token
+      ? { "Authorization": `Bearer ${currentSession.access_token}` }
+      : {};
+
     const response = await fetch("/api/line-auth", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeader },
       body: JSON.stringify({ idToken }),
       signal: controller.signal,
     });

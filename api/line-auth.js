@@ -86,100 +86,85 @@ module.exports = async function handler(req, res) {
   });
 
   try {
-    // ── 4. ตรวจสอบว่ามี profile ที่ผูก line_id นี้อยู่แล้วหรือไม่ ──────────
+    const syntheticEmail = lineEmail || `line_${lineUserId}@line.jobthaigo.app`;
+
+    // ── 4. หา user: line_id เดิม → user ปัจจุบัน (anonymous) → สร้างใหม่ ──
     const { data: existingProfile, error: lookupError } = await adminClient
       .from("profiles")
       .select("id")
       .eq("line_id", lineUserId)
       .maybeSingle();
-
     if (lookupError) throw lookupError;
 
-    let supabaseUserId;
+    let supabaseUserId = existingProfile?.id || null;
 
-    if (existingProfile) {
-      // ── 4a. ผู้ใช้เดิม — ใช้ user_id ที่มีอยู่ ──────────────────────────
-      supabaseUserId = existingProfile.id;
-    } else {
-      // ── 4b. ผู้ใช้ใหม่ — สร้าง Supabase user หรือเชื่อมกับ anon user ──
-      // กำหนด email แบบ synthetic ถ้าไม่มี email จริง
-      const email = lineEmail || `line_${lineUserId}@line.jobthaigo.app`;
-
-      // ลองหา user จาก email ก่อน (กรณี sign-up ก่อนหน้า)
-      const { data: existingByEmail } = await adminClient
-        .from("profiles")
-        .select("id")
-        .eq("email", email)
-        .maybeSingle();
-
-      if (existingByEmail) {
-        supabaseUserId = existingByEmail.id;
-      } else {
-        // สร้าง user ใหม่
-        const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
-          email,
-          email_confirm: true,
-          user_metadata: {
-            full_name: name || "",
-            avatar_url: picture || "",
-            line_user_id: lineUserId,
-            provider: "line",
-          },
-        });
-        if (createError) throw createError;
-        supabaseUserId = newUser.user.id;
-      }
-
-      // อัพเดท profile ให้ผูก line_id
-      const { error: updateError } = await adminClient
-        .from("profiles")
-        .update({
-          line_id: lineUserId,
-          line_display_name: name || null,
-          line_picture_url: picture || null,
-          full_name: name || undefined,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", supabaseUserId);
-
-      if (updateError) {
-        console.warn("[line-auth] profile update error:", updateError.message);
-        // ไม่ throw — ดำเนินการต่อได้
+    if (!supabaseUserId) {
+      const bearer = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+      if (bearer) {
+        const { data: current } = await adminClient.auth.getUser(bearer);
+        if (current?.user) supabaseUserId = current.user.id;
       }
     }
 
-    // ── 5. สร้าง Supabase session สำหรับ user นี้ ─────────────────────────
-    const { data: sessionData, error: sessionError } =
-      await adminClient.auth.admin.generateLink({
-        type: "magiclink",
-        email: lineEmail || `line_${lineUserId}@line.jobthaigo.app`,
+    const meta = { full_name: name || "", avatar_url: picture || "", line_user_id: lineUserId, provider: "line" };
+
+    if (supabaseUserId) {
+      const { error: updErr } = await adminClient.auth.admin.updateUserById(supabaseUserId, {
+        email: syntheticEmail,
+        email_confirm: true,
+        user_metadata: meta,
       });
+      if (updErr) throw updErr;
+    } else {
+      const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
+        email: syntheticEmail,
+        email_confirm: true,
+        user_metadata: meta,
+      });
+      if (createError) throw createError;
+      supabaseUserId = newUser.user.id;
+    }
 
-    if (sessionError) throw sessionError;
+    // ── 5. ผูก LINE กับ profile ──────────────────────────────────────────
+    const { error: profileErr } = await adminClient
+      .from("profiles")
+      .update({
+        line_id: lineUserId,
+        line_display_name: name || null,
+        line_picture_url: picture || null,
+        full_name: name || undefined,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", supabaseUserId);
+    if (profileErr) throw profileErr;
 
-    // ดึง access_token + refresh_token จาก magic link response
-    // Supabase admin generateLink ส่ง URL กลับ เราต้องแลก OTP เอง
-    // วิธีที่ง่ายกว่า: ใช้ signInWithPassword หรือ createSession (Supabase v2)
-    const { data: tokenData, error: tokenError } =
-      await adminClient.auth.admin.createSession({ user_id: supabaseUserId });
+    // ── 6. ออก session: magic link → verifyOtp ───────────────────────────
+    const { data: linkData, error: linkError } = await adminClient.auth.admin.generateLink({
+      type: "magiclink",
+      email: syntheticEmail,
+    });
+    if (linkError) throw linkError;
 
-    if (tokenError) throw tokenError;
+    const publicClient = createClient(
+      supabaseUrl,
+      process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "",
+      { auth: { autoRefreshToken: false, persistSession: false } }
+    );
+    const { data: verified, error: verifyError } = await publicClient.auth.verifyOtp({
+      type: "magiclink",
+      token_hash: linkData.properties.hashed_token,
+    });
+    if (verifyError) throw verifyError;
 
-    // ── 6. ส่ง tokens กลับ browser ─────────────────────────────────────────
     return res.status(200).json({
-      access_token: tokenData.session.access_token,
-      refresh_token: tokenData.session.refresh_token,
-      expires_in: tokenData.session.expires_in,
-      user: {
-        id: supabaseUserId,
-        name: name || "",
-        picture: picture || "",
-        lineUserId,
-      },
+      access_token: verified.session.access_token,
+      refresh_token: verified.session.refresh_token,
+      expires_in: verified.session.expires_in,
+      user: { id: supabaseUserId, name: name || "", picture: picture || "", lineUserId },
     });
   } catch (err) {
     console.error("[line-auth] Supabase error:", err.message);
-    return res.status(503).json({ error: "service_unavailable", message: "ระบบไม่สามารถให้บริการได้ชั่วคราว" });
+    return res.status(503).json({ error: "service_unavailable", message: "ระบบไม่สามารถให้บริการได้ชั่วคราว", detail: err.message });
   }
 };
 
