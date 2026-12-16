@@ -15,11 +15,11 @@ import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
 import { renderProfileScreen } from "./components/ProfileScreen.js";
 import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary } from "./utils/validation.js";
-import { isLiffEnabled, isSupabaseEnabled, config } from "./config.js";
+import { isLiffEnabled, isSupabaseEnabled, config, loadConfig } from "./config.js";
 import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured } from "./services/liff.js";
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
 import { initSession, getSession } from "./services/session-manager.js";
-import { setLineSession, getLineLinkedProfile } from "./services/supabase.js";
+import { setLineSession, getLineLinkedProfile, resetSupabaseClient } from "./services/supabase.js";
 // Admin panel moved to standalone admin.html — no longer part of SPA
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -64,6 +64,7 @@ const state = {
   applyStep: 1,
   draft: { cover: "", start: "ภายใน 30 วัน", expected: "" },
   loading: true,
+  _jobLoadError: null,
   // LINE auth state
   line: {
     linked: false,
@@ -261,8 +262,8 @@ function renderLoadError(err) {
     </div>`;
 
   document.getElementById("retry-load-btn")?.addEventListener("click", () => {
-    // clear singleton supabase client so it's rebuilt with fresh config
-    window.__supabaseClientReset?.();
+    // reset supabase client singleton + re-run bootstrap
+    resetSupabaseClient();
     bootstrap().catch((e) => {
       trackError(e, { scope: "bootstrap_retry" });
       console.error("[bootstrap retry] still failing:", e);
@@ -310,9 +311,11 @@ function renderHome() {
     <div class="job-list">
       ${list.length
         ? list.map(cardHtml).join("")
-        : state.jobs.length === 0
-          ? renderEmpty("ยังไม่มีตำแหน่งงาน", "ติดตามเพื่อรับงานใหม่เร็วๆ นี้", "📋")
-          : renderEmpty("ไม่พบงานที่ตรงกับการค้นหา", "ลองปรับตัวกรองหรือคำค้นหา")}
+        : state._jobLoadError
+          ? renderEmpty("ไม่สามารถเชื่อมต่อฐานข้อมูลได้", state._jobLoadError, "⚠️")
+          : state.jobs.length === 0
+            ? renderEmpty("ยังไม่มีตำแหน่งงาน", "ติดตามเพื่อรับงานใหม่เร็วๆ นี้", "📋")
+            : renderEmpty("ไม่พบงานที่ตรงกับการค้นหา", "ลองปรับตัวกรองหรือคำค้นหา")}
     </div>`;
 }
 
@@ -438,15 +441,6 @@ function renderProfile() {
       errorBanner.setAttribute("role", "alert");
       errorBanner.innerHTML = `
         <p class="login-error-message">❌ ${esc(loginStateNow.error.message)}</p>
-        ${canRetry
-          ? `<button class="login-retry-btn" id="login-retry-btn">ลองอีกครั้ง</button>`
-          : retryDisabledMsg
-            ? `<button class="login-retry-btn" disabled>กรุณาลองใหม่ภายหลัง</button>`
-            : ""}`;
-      loginCard.appendChild(errorBanner);
-    }
-  }
-}
         ${canRetry
           ? `<button class="login-retry-btn" id="login-retry-btn">ลองอีกครั้ง</button>`
           : retryDisabledMsg
@@ -1025,78 +1019,26 @@ async function loadLineState() {
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 
-/**
- * รอให้ window.__JOBTHAI_CONFIG__ ถูกเซ็ตจาก /api/runtime-config.js จริงๆ
- * วิธีที่แน่นอนที่สุดคือ fetch ตรงๆ แล้วเซ็ต window เอง
- * ป้องกัน race condition ระหว่าง ES module กับ regular script
- */
-async function waitForConfig(timeoutMs = 5000) {
-  // ถ้า supabaseUrl มีค่าแล้ว (regular script โหลดก่อน module) — ใช้ได้เลย
-  if (window.__JOBTHAI_CONFIG__?.supabaseUrl) {
-    console.log("[bootstrap] Config already set via script tag");
-    return;
-  }
-
-  // fetch runtime-config เองเพื่อให้แน่ใจว่าได้ค่าจริง
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch("/api/runtime-config.js", { signal: controller.signal, cache: "no-store" });
-    clearTimeout(timer);
-    if (res.ok) {
-      const js = await res.text();
-      // execute inline เพื่อเซ็ต window.__JOBTHAI_CONFIG__
-      // eslint-disable-next-line no-new-func
-      new Function(js)();
-      console.log("[bootstrap] Config loaded via fetch:", {
-        env: window.__JOBTHAI_CONFIG__?.env,
-        hasSupabase: !!window.__JOBTHAI_CONFIG__?.supabaseUrl,
-      });
-    }
-  } catch (err) {
-    console.warn("[bootstrap] Failed to fetch runtime-config, using fallback:", err.message);
-  }
-}
-
-/**
- * รอให้ Supabase SDK โหลดเสร็จจาก CDN
- */
-async function waitForSupabaseSDK(timeoutMs = 8000) {
-  if (window.supabase?.createClient) return true;
-  return new Promise((resolve) => {
-    const start = Date.now();
-    const check = () => {
-      if (window.supabase?.createClient) { resolve(true); return; }
-      if (Date.now() - start > timeoutMs) { resolve(false); return; }
-      setTimeout(check, 100);
-    };
-    check();
-  });
-}
+// ─── Bootstrap ────────────────────────────────────────────────────────────────
 
 async function bootstrap() {
   state.view = viewFromUrl();
   syncUrl(state.view, true);
   renderSkeleton();
 
-  // รอ runtime-config.js โหลดเสร็จก่อน เพราะ ES module parse เร็วกว่า regular script execute
-  await waitForConfig();
-  console.log("[bootstrap] isSupabaseEnabled =", isSupabaseEnabled(), "| url =", config.supabaseUrl ? "set" : "empty");
+  // 1. Load runtime config FIRST — must complete before any Supabase call
+  await loadConfig();
+  console.log("[bootstrap] config ready | isSupabaseEnabled:", isSupabaseEnabled(), "| url:", config.supabaseUrl ? config.supabaseUrl.slice(0, 35) + "..." : "(empty)");
 
-  // รอ Supabase SDK จาก CDN ก่อน สำคัญมาก — ถ้า SDK ไม่พร้อม getSupabaseClient() จะ throw
-  const sdkReady = await waitForSupabaseSDK();
-  if (!sdkReady) {
-    console.warn("[bootstrap] Supabase SDK not available — falling back to API/seed");
-  }
-
-  // Initialize session early for session restore (Req 2.1)
+  // 2. Session restore (non-blocking on error)
   try {
     await initSession();
   } catch (err) {
     trackError(err, { scope: "bootstrap_session_init" });
+    console.warn("[bootstrap] initSession failed (non-fatal):", err.message);
   }
 
-  // Subscribe to Login_Service state changes for reactive UI updates
+  // 3. Subscribe to Login_Service state changes
   onLoginStateChange((loginStateUpdate) => {
     if (loginStateUpdate.status === "authenticated" && loginStateUpdate.user) {
       state.line = {
@@ -1110,30 +1052,30 @@ async function bootstrap() {
     } else if (loginStateUpdate.status === "initializing" || loginStateUpdate.status === "authenticating") {
       state.line.loading = true;
     } else if (loginStateUpdate.status === "idle") {
-      // After logout, reset to idle
       state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
     }
-    // Re-render profile view if currently viewing it
     if (state.view === "profile") renderProfile();
   });
 
-  // Listen for logout network failure warning toast (Req 3.3)
+  // 4. Listen for logout warning toast
   window.addEventListener("jobthai:notification", (e) => {
-    const detail = e.detail || (e instanceof CustomEvent && e.detail);
-    if (detail && detail.type === "warning" && detail.message) {
-      showWarningToast(detail.message);
-    }
+    const detail = e.detail;
+    if (detail?.type === "warning" && detail.message) showWarningToast(detail.message);
   });
 
-  // Load jobs first — public data, no auth required
+  // 5. Load jobs — must succeed for the app to be useful
   try {
     state.jobs = await jobService.listJobs();
+    console.log("[bootstrap] jobs loaded:", state.jobs.length);
   } catch (err) {
     trackError(err, { scope: "bootstrap_jobs" });
+    console.error("[bootstrap] job load failed:", err.message);
+    // err.message already contains user-friendly text from jobService
     state.jobs = [];
+    state._jobLoadError = err.message;
   }
 
-  // Auth + user data — graceful fallback if auth is unavailable
+  // 6. Auth + user data (graceful fallback)
   try {
     await authService.getSession();
     const [saved, applications] = await Promise.all([
@@ -1142,15 +1084,9 @@ async function bootstrap() {
     ]);
     state.saved = saved;
     state.applications = applications;
-
-    // โหลด LINE state (non-blocking — ไม่กระทบ load time หลัก)
-    loadLineState().then(() => {
-      if (state.view === "profile") renderProfile();
-    }).catch(() => {});
-
+    loadLineState().then(() => { if (state.view === "profile") renderProfile(); }).catch(() => {});
   } catch (err) {
     trackError(err, { scope: "bootstrap_auth" });
-    // Continue without auth — user can still browse jobs
     state.saved = [];
     state.applications = [];
   }
@@ -1159,10 +1095,27 @@ async function bootstrap() {
   render();
 }
 
+// Route tables must be initialized before bootstrap() reads them.
+const VIEW_TO_PATH = {
+  home:         "/",
+  saved:        "/saved",
+  applications: "/applications",
+  profile:      "/profile",
+  admin:        "/admin",
+};
+
+const PATH_TO_VIEW = {
+  "/":             "home",
+  "/saved":        "saved",
+  "/applications": "applications",
+  "/profile":      "profile",
+  "/admin":        "admin",
+};
+
 bootstrap().catch((err) => {
-  trackError(err, { scope: "bootstrap" });
-  console.error("[bootstrap] Fatal error:", err);
-  // Last-resort: try rendering with whatever data we have
+  // Only reaches here if bootstrap() throws outside all inner try/catch
+  trackError(err, { scope: "bootstrap_fatal" });
+  console.error("[bootstrap] FATAL:", err.message, err.stack);
   state.loading = false;
   if (state.jobs.length > 0) {
     render();
@@ -1185,22 +1138,6 @@ if ("serviceWorker" in navigator && window.location.protocol.startsWith("http"))
  * @param {"home"|"saved"|"applications"|"profile"} view
  */
 // ─── URL Routing ──────────────────────────────────────────────────────────────
-
-const VIEW_TO_PATH = {
-  home:         "/",
-  saved:        "/saved",
-  applications: "/applications",
-  profile:      "/profile",
-  admin:        "/admin",
-};
-
-const PATH_TO_VIEW = {
-  "/":             "home",
-  "/saved":        "saved",
-  "/applications": "applications",
-  "/profile":      "profile",
-  "/admin":        "admin",
-};
 
 /** Return the view name for the current browser URL. */
 function viewFromUrl() {

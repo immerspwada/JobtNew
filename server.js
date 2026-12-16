@@ -116,6 +116,7 @@ const mimeTypes = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json; charset=utf-8"
@@ -357,7 +358,6 @@ async function serveStatic(response, pathname) {
   if (safePath.startsWith("..") || safePath === "data" || safePath.startsWith(`data/`)) {
     return sendJson(response, 403, { error: "Forbidden" });
   }
-
   const filePath = join(root, safePath);
   try {
     const fileStat = await stat(filePath);

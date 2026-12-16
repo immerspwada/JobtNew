@@ -53,16 +53,20 @@
     <noscript><link rel="stylesheet" href="styles.css"></noscript>
 
     <!-- Preconnect to Supabase for faster cold start -->
-    <link rel="preconnect" href="https://kxgnademrwrrdvgawqzu.supabase.co" crossorigin />
+    <link rel="preconnect" href="https://qwlkawsbwcflhhltkubz.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
 
-    <!-- Preload Supabase CDN — no crossorigin so credentials match the script tag below -->
-    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" as="script" />
-
-    <!-- Inline placeholder — main.js will fetch /api/runtime-config.js and overwrite this -->
-    <script>
-      window.__JOBTHAI_CONFIG__ = window.__JOBTHAI_CONFIG__ || {};
+    <!-- Import map — resolves npm package paths for ES module imports in browser -->
+    <script type="importmap">
+    {
+      "imports": {
+        "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"
+      }
+    }
     </script>
+
+    <!-- Inline placeholder — main.js will fetch /api/runtime-config.js via loadConfig() -->
+    <script>window.__JOBTHAI_CONFIG__ = {};</script>
   </head>
   <body>
     <div class="app">
@@ -108,11 +112,10 @@
     <section id="apply-sheet" class="sheet apply-sheet hidden" role="dialog" aria-modal="true" aria-label="ส่งใบสมัคร"></section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <!-- Supabase JS — loaded before main.js to ensure createClient is available -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <!-- Supabase JS is imported from npm package via ES module (no CDN needed) -->
     <!-- LINE LIFF SDK — loaded conditionally; liff.js checks window.liff before use -->
     <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-    <!-- main.js fetches /api/runtime-config.js itself in waitForConfig() -->
+    <!-- main.js fetches /api/runtime-config.js itself in loadConfig() -->
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

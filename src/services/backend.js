@@ -7,12 +7,12 @@
  *  3. In-browser localStorage fallback — fully offline
  */
 
-import { isSupabaseEnabled } from "../config.js";
+import { isSupabaseEnabled, config } from "../config.js";
 import { jobsSeed } from "../data/jobs.js";
 import { loadLocalState, persistLocalState } from "../lib/safe-storage.js";
 import { getSupabaseClient, requireSupabaseUser } from "./supabase.js";
 
-// Local state used only when both Supabase AND the API server are unavailable
+// Local state — saved/applications stored in browser only when Supabase user has no session
 const localState = loadLocalState();
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -96,27 +96,42 @@ export const authService = {
 export const jobService = {
   async listJobs() {
     if (isSupabaseEnabled()) {
-      // Jobs are publicly readable — no auth needed
-      console.log("[jobService] fetching from Supabase...");
+      console.log("[jobService] fetching from Supabase:", config.supabaseUrl?.slice(0, 40));
       const supabase = getSupabaseClient();
       if (!supabase) {
-        console.warn("[jobService] Supabase client is null — falling back to API");
-        return withLocalFallback(() => api("/jobs"), () => jobsSeed);
+        // Config loaded but client failed — report clearly
+        const msg = "Supabase client ไม่สามารถสร้างได้ ตรวจสอบ SUPABASE_URL และ SUPABASE_PUBLISHABLE_KEY";
+        console.error("[jobService]", msg);
+        throw new Error(msg);
       }
       const { data, error } = await supabase
         .from("jobs")
         .select("*")
         .order("created_at");
       if (error) {
-        console.error("[jobService] Supabase query error:", error.message, error.code, error.details);
-        // Don't throw — fall back gracefully to seed data
-        return jobsSeed;
+        // Log full error for developer
+        console.error("[jobService] Supabase query failed:", {
+          message: error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint,
+        });
+        const userMsg =
+          error.code === "42501" ? "ไม่มีสิทธิ์อ่านข้อมูล (RLS policy)" :
+          error.code === "42P01" ? "ไม่พบตาราง jobs ในฐานข้อมูล" :
+          `ฐานข้อมูล error: ${error.message}`;
+        throw new Error(userMsg);
       }
-      console.log("[jobService] Supabase returned", data?.length ?? 0, "jobs");
+      console.log("[jobService] ✅ loaded", data.length, "jobs from Supabase");
       return data ?? [];
     }
-    console.log("[jobService] Supabase not enabled — using API/seed fallback");
-    return withLocalFallback(() => api("/jobs"), () => jobsSeed);
+
+    // Supabase not configured — use local API (server.js) or seed as last resort
+    console.warn("[jobService] Supabase not enabled — SUPABASE_URL or KEY missing");
+    return withLocalFallback(() => api("/jobs"), () => {
+      console.warn("[jobService] using offline seed data (", jobsSeed.length, "jobs )");
+      return jobsSeed;
+    });
   },
 
   async getJob(id) {
