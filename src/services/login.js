@@ -177,7 +177,7 @@ async function initLiffWithTimeout() {
  * @param {string} idToken
  * @returns {Promise<LoginResult>}
  */
-async function exchangeToken(idToken) {
+async function exchangeToken({ idToken, accessToken }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TOKEN_EXCHANGE_TIMEOUT_MS);
 
@@ -192,14 +192,14 @@ async function exchangeToken(idToken) {
     const response = await fetch("/api/line-auth", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeader },
-      body: JSON.stringify({ idToken }),
+      body: JSON.stringify({ idToken, accessToken }),
       signal: controller.signal,
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      const err = new Error(data.message || data.error || "Token exchange failed");
+      const err = new Error((data.message || data.error || "Token exchange failed") + (data.detail ? ` — ${data.detail}` : ""));
       err.status = response.status;
       err.code = data.error;
       throw err;
@@ -280,12 +280,13 @@ export async function loginWithLine() {
   try {
     // Extract LINE ID Token
     const idToken = window.liff.getIDToken();
-    if (!idToken) {
-      throw new Error("ไม่พบ LINE idToken — ตรวจสอบ LIFF scope (profile, openid)");
+    const accessToken = window.liff.getAccessToken();
+    if (!idToken && !accessToken) {
+      throw new Error("ไม่พบ LINE token — ตรวจสอบ LIFF scope (profile, openid)");
     }
 
     // Req 1.3: POST to /api/line-auth with 15s timeout
-    const result = await exchangeToken(idToken);
+    const result = await exchangeToken({ idToken, accessToken });
     logInfo("LoginService: token exchange successful");
 
     // Req 1.7: Establish session via Session_Manager

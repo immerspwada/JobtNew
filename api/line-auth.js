@@ -35,8 +35,8 @@ module.exports = async function handler(req, res) {
 
   const { idToken, accessToken } = req.body || {};
 
-  if (!idToken) {
-    return res.status(400).json({ error: "invalid_input", message: "idToken จำเป็นต้องมี" });
+  if (!idToken && !accessToken) {
+    return res.status(400).json({ error: "invalid_input", message: "idToken หรือ accessToken จำเป็นต้องมี" });
   }
 
   // ── 1. ตรวจสอบ LINE idToken กับ LINE API ──────────────────────────────────
@@ -50,16 +50,35 @@ module.exports = async function handler(req, res) {
     process.env.LINE_CHANNEL_SECRET ||
     "";
 
-  let lineProfile;
-  try {
-    lineProfile = await verifyLineIdToken(idToken, channelId);
-  } catch (err) {
-    console.error("[line-auth] LINE token verification failed:", err.message);
-    // Distinguish network errors (LINE API unreachable) from token validation errors
-    if (err.name === "TypeError" || err.code === "ECONNREFUSED" || err.code === "ENOTFOUND" || err.message.includes("fetch") || err.type === "system") {
-      return res.status(503).json({ error: "line_service_unavailable", message: "ไม่สามารถเชื่อมต่อ LINE ได้" });
+  let lineProfile = null;
+  let verifyError = null;
+
+  if (idToken) {
+    try {
+      lineProfile = await verifyLineIdToken(idToken, channelId);
+    } catch (err) {
+      verifyError = err;
+      console.error("[line-auth] idToken verification failed:", err.message);
     }
-    return res.status(401).json({ error: "token_invalid", message: "LINE token ไม่ถูกต้องหรือหมดอายุ" });
+  }
+
+  if (!lineProfile && accessToken) {
+    try {
+      lineProfile = await verifyLineAccessToken(accessToken, channelId);
+      verifyError = null;
+    } catch (err) {
+      verifyError = err;
+      console.error("[line-auth] accessToken verification failed:", err.message);
+    }
+  }
+
+  if (!lineProfile) {
+    const isNetwork = verifyError?.type === "system";
+    return res.status(isNetwork ? 503 : 401).json({
+      error: isNetwork ? "line_service_unavailable" : "token_invalid",
+      message: isNetwork ? "ไม่สามารถเชื่อมต่อ LINE ได้" : "LINE token ไม่ถูกต้องหรือหมดอายุ",
+      detail: verifyError?.message,
+    });
   }
 
   const { sub: lineUserId, name, picture } = lineProfile;
@@ -205,4 +224,38 @@ async function verifyLineIdToken(idToken, channelId) {
   }
 
   return data;
+}
+
+/**
+ * ตรวจสอบ LINE access token แล้วดึงโปรไฟล์ (ไม่ต้องใช้ openid scope)
+ * @returns {Promise<{sub: string, name: string, picture: string}>}
+ */
+async function verifyLineAccessToken(accessToken, channelId) {
+  if (!channelId) throw new Error("LINE_CHANNEL_ID ไม่ได้ตั้งค่า");
+
+  let verifyRes, profileRes;
+  try {
+    verifyRes = await fetch(
+      `https://api.line.me/oauth2/v2.1/verify?access_token=${encodeURIComponent(accessToken)}`
+    );
+    const verified = await verifyRes.json();
+    if (!verifyRes.ok) throw new Error(verified.error_description || "access token verify failed");
+    if (String(verified.client_id) !== String(channelId)) {
+      throw new Error(`access token ไม่ได้ออกให้ channel นี้ (${verified.client_id})`);
+    }
+    if (!(verified.expires_in > 0)) throw new Error("access token หมดอายุ");
+
+    profileRes = await fetch("https://api.line.me/v2/profile", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+  } catch (fetchErr) {
+    if (fetchErr.message.startsWith("access token")) throw fetchErr;
+    const e = new Error(`LINE API unreachable: ${fetchErr.message}`);
+    e.type = "system";
+    throw e;
+  }
+
+  const profile = await profileRes.json();
+  if (!profileRes.ok) throw new Error(profile.message || "LINE profile fetch failed");
+  return { sub: profile.userId, name: profile.displayName, picture: profile.pictureUrl };
 }
