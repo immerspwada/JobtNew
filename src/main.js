@@ -16,7 +16,7 @@ import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
 import { renderProfileScreen } from "./components/ProfileScreen.js";
 import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary } from "./utils/validation.js";
 import { isLiffEnabled, isSupabaseEnabled, config, loadConfig } from "./config.js";
-import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured } from "./services/liff.js";
+import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured, initLiff } from "./services/liff.js";
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
 import { initSession, getSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile, resetSupabaseClient } from "./services/supabase.js";
@@ -1084,7 +1084,17 @@ async function bootstrap() {
     ]);
     state.saved = saved;
     state.applications = applications;
-    loadLineState().then(() => { if (state.view === "profile") renderProfile(); }).catch(() => {});
+    await loadLineState();
+    if (state.view === "profile") renderProfile();
+    // Auto-complete LIFF token exchange after LINE redirect back
+    if (isLiffConfigured() && !state.line.linked) {
+      try {
+        await initLiff();
+        if (isLoggedInLine()) {
+          await handleLineLogin();
+        }
+      } catch (_) { /* non-fatal */ }
+    }
   } catch (err) {
     trackError(err, { scope: "bootstrap_auth" });
     state.saved = [];
