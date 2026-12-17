@@ -20,7 +20,7 @@ import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
 import { initSession, getSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile, resetSupabaseClient } from "./services/supabase.js";
-import { PROVINCES, nearestProvince } from "./lib/geo.js";
+import { PROVINCES, nearestProvince, placeLabel } from "./lib/geo.js";
 import { profileApi, compressImage } from "./services/identity.js";
 // Admin panel moved to standalone admin.html — no longer part of SPA
 
@@ -586,10 +586,38 @@ function showFilters() {
  * Use the visitor's GPS as the default area. Skipped when they already picked an area
  * themselves. Coordinates are never stored or sent anywhere — only the resulting province name is used.
  */
+const PLACE_KEY = "jobthai-place";
+
+function showPlace(label) {
+  const el = document.getElementById("place-label");
+  if (!el) return;
+  el.textContent = label ? `คุณอยู่ ${label}` : "";
+  el.hidden = !label;
+}
+
+/** Show the visitor's current district next to the area selector (label only; coordinates are not kept). */
+async function updateCurrentPlace(coords) {
+  const label = await placeLabel(coords.latitude, coords.longitude);
+  showPlace(label);
+  try { label ? sessionStorage.setItem(PLACE_KEY, label) : sessionStorage.removeItem(PLACE_KEY); } catch { /* private mode */ }
+}
+
+/** Re-use the label from earlier in this visit, or refresh silently when GPS is already allowed. */
+function restoreCurrentPlace() {
+  try { showPlace(sessionStorage.getItem(PLACE_KEY)); } catch { /* private mode */ }
+  if (!("geolocation" in navigator) || !navigator.permissions?.query) return;
+  navigator.permissions.query({ name: "geolocation" }).then((p) => {
+    if (p.state !== "granted") return;
+    navigator.geolocation.getCurrentPosition(({ coords }) => updateCurrentPlace(coords), () => {}, { timeout: 8000, maximumAge: 10 * 60 * 1000 });
+  }).catch(() => {});
+}
+
 function applyGpsDefaultLocation() {
+  restoreCurrentPlace();
   if (loadSavedLocation() || !("geolocation" in navigator)) return;
   navigator.geolocation.getCurrentPosition(
     ({ coords }) => {
+      updateCurrentPlace(coords);
       if (loadSavedLocation()) return; // user chose manually while we were waiting
       const province = nearestProvince(coords.latitude, coords.longitude);
       if (!province || province === state.location) return;
