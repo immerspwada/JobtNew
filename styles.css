@@ -1359,3 +1359,12 @@ button,[role=button],a,.chip{touch-action:manipulation}
   background:#2d6a4f;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;
 }
 #apply-sheet input[type=file]::file-selector-button:hover{background:#245a42}
+
+/* Minimal top bar */
+.topbar { padding: calc(10px + env(safe-area-inset-top)) 20px 0; }
+.location { gap: 6px; }
+.location small { display: none; }
+.location strong { font-size: 13px; font-weight: 600; color: var(--muted); }
+.location .pin { width: 8px; height: 8px; font-size: 0; }
+.location .pin::after { display: none; }
+.location .pin::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
