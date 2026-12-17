@@ -90,12 +90,11 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
 
     ${lineSection}
 
-    <section class="menu-card">
-      <div>
-        <span>เป็นนายจ้าง? ลงประกาศหางานฟรี</span>
-        <a class="menu-arrow" href="/employer">เข้าสู่หน้านายจ้าง ›</a>
-      </div>
-    </section>
+    <a class="employer-cta" href="/employer">
+      <span class="employer-cta-icon" aria-hidden="true">🏪</span>
+      <span class="employer-cta-text"><strong>เป็นนายจ้าง? ลงประกาศหางานฟรี</strong><small>หาคนทำงานในชายแดนใต้ได้ทันที</small></span>
+      <span class="employer-cta-go" aria-hidden="true">›</span>
+    </a>
     <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
   }
 
@@ -127,11 +126,10 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
       </div>
     </section>
 
-    <section class="menu-card">
-      <div>
-        <span>เป็นนายจ้าง? ลงประกาศหางานฟรี</span>
-        <a class="menu-arrow" href="/employer">เข้าสู่หน้านายจ้าง ›</a>
-      </div>
-    </section>
+    <a class="employer-cta" href="/employer">
+      <span class="employer-cta-icon" aria-hidden="true">🏪</span>
+      <span class="employer-cta-text"><strong>เป็นนายจ้าง? ลงประกาศหางานฟรี</strong><small>หาคนทำงานในชายแดนใต้ได้ทันที</small></span>
+      <span class="employer-cta-go" aria-hidden="true">›</span>
+    </a>
     <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
 }
