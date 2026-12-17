@@ -36,7 +36,7 @@ test('saved screen shows empty state when nothing saved', () => {
   reset();
   const html = renderSavedJobsScreen([], [], []);
   assert.ok(html.includes('ยังไม่มีงานที่บันทึก'));
-  assert.ok(html.includes('🔖'));
+  assert.ok(html.includes('<svg class="ico"') && !html.includes('🔖'));
 });
 
 test('saved screen shows saved jobs when saved', () => {
@@ -52,7 +52,7 @@ test('applications screen shows empty state when no applications', () => {
   reset();
   const html = renderApplicationsScreen([], () => null);
   assert.ok(html.includes('ยังไม่มีใบสมัคร'));
-  assert.ok(html.includes('📄'));
+  assert.ok(html.includes('<svg class="ico"') && !html.includes('📄'));
 });
 
 test('applications screen shows application details and status', () => {

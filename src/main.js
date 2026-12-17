@@ -3,6 +3,7 @@
  * Single source of truth for all UI rendering and state management.
  */
 
+import { ICONS } from "./components/icons.js";
 import { authService, jobService, savedService, applicationService } from "./services/backend.js";
 import { track, trackError } from "./services/analytics.js";
 import { StorageManager } from "./managers/StorageManager.js";
@@ -263,10 +264,10 @@ function renderSkeleton() {
 
 // ─── Empty State ──────────────────────────────────────────────────────────────
 
-function renderEmpty(title, subtitle, icon = "⌕", actionsHtml = "") {
+function renderEmpty(title, subtitle, icon = "search", actionsHtml = "") {
   return `
     <div class="empty">
-      <div class="circle">${icon}</div>
+      <div class="circle">${ICONS[icon] || ICONS.search}</div>
       <h2>${esc(title)}</h2>
       <p>${esc(subtitle)}</p>
       ${actionsHtml ? `<div class="empty-actions">${actionsHtml}</div>` : ""}
@@ -286,7 +287,7 @@ function renderLoadError(err) {
 
   content.innerHTML = `
     <div class="empty">
-      <div class="circle">⚠️</div>
+      <div class="circle">${ICONS.alert}</div>
       <h2>ไม่สามารถโหลดข้อมูลได้</h2>
       <p>${esc(hint)}</p>
       <button class="primary" id="retry-load-btn" style="margin-top:16px;min-width:140px">
@@ -348,13 +349,13 @@ function renderHome() {
       ${list.length
         ? list.map(cardHtml).join("")
         : state._jobLoadError
-          ? renderEmpty("ไม่สามารถเชื่อมต่อฐานข้อมูลได้", state._jobLoadError, "⚠️")
+          ? renderEmpty("ไม่สามารถเชื่อมต่อฐานข้อมูลได้", state._jobLoadError, "alert")
           : state.jobs.length === 0
-            ? renderEmpty("ยังไม่มีตำแหน่งงาน", "ติดตามเพื่อรับงานใหม่เร็วๆ นี้", "📋")
+            ? renderEmpty("ยังไม่มีตำแหน่งงาน", "ติดตามเพื่อรับงานใหม่เร็วๆ นี้", "list")
             : renderEmpty(
                 "ไม่พบงานที่ตรงกับการค้นหา",
                 state.location !== ALL_PROVINCES ? `ยังไม่มีงานที่ตรงเงื่อนไขใน${state.location}` : "ลองปรับตัวกรองหรือคำค้นหา",
-                "⌕",
+                "search",
                 `${state.location !== ALL_PROVINCES ? `<button class="secondary" data-loc="${ALL_PROVINCES}">ดูทั้ง 3 จังหวัด</button>` : ""}
                  <button class="secondary" data-clear-filters="1">ล้างตัวกรอง</button>`
               )}

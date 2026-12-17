@@ -1518,3 +1518,12 @@ body[data-view="profile"] .topbar { display: none; }
 .pf-more { display: block; width: 100%; margin-top: 8px; min-height: 44px; border: 1px solid var(--brand-line); border-radius: var(--r-md); background: var(--brand-softer); color: var(--brand-text); font-size: 14.5px; font-weight: 650; cursor: pointer; }
 .pf-more span { font-weight: 500; opacity: .8; }
 .pf-more:active { background: var(--brand-soft); }
+
+/* Line icons inside round / square badges */
+.ico { width: 1em; height: 1em; display: block; }
+.empty .circle .ico { width: 28px; height: 28px; }
+.verify-icon .ico { width: 22px; height: 22px; }
+.verify-approved .verify-icon { color: #0a7a3d; }
+.verify-pending .verify-icon { color: #b45309; }
+.verify-rejected .verify-icon { color: #c0392b; }
+.verify-none .verify-icon { color: var(--brand-text); }

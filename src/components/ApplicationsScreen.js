@@ -4,6 +4,8 @@
  * Requirements: 5.1, 5.2, 5.4
  */
 
+import { ICONS } from './icons.js';
+
 const esc = (v) =>
   String(v).replace(
     /[&<>"']/g,
@@ -31,7 +33,7 @@ export function renderApplicationsScreen(applications, getJob) {
     return `
       <h1 class="page-title">ใบสมัครของฉัน</h1>
       <div class="empty">
-        <div class="circle">📄</div>
+        <div class="circle">${ICONS.doc}</div>
         <h2>ยังไม่มีใบสมัคร</h2>
         <p>งานใหม่รอให้คุณส่งใบสมัครแรกอยู่</p>
       </div>`;

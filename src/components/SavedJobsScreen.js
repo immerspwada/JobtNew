@@ -3,6 +3,7 @@
  * Renders the saved jobs screen HTML string.
  * Requirements: 3.4
  */
+import { ICONS } from './icons.js';
 import { renderCard } from './JobCard.js';
 
 const esc = (v) =>
@@ -25,7 +26,7 @@ export function renderSavedJobsScreen(savedJobs, savedIds, appliedIds) {
         .map((job) => renderCard(job, savedIds.includes(job.id), appliedIds.includes(job.id)))
         .join('')
     : `<div class="empty">
-         <div class="circle">🔖</div>
+         <div class="circle">${ICONS.bookmark}</div>
          <h2>ยังไม่มีงานที่บันทึก</h2>
          <p>แตะไอคอนบันทึกบนงานที่สนใจ</p>
        </div>`;
