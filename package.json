@@ -14,7 +14,7 @@
     "supabase:reset": "supabase db reset",
     "supabase:push": "supabase db push --include-seed",
     "test": "NODE_ENV=test node --test",
-    "lint": "node --check server.js && node --check src/main.js && node --check src/services/backend.js && node --check src/services/supabase.js && node --check src/config.js && node --check src/lib/safe-storage.js && node --check src/managers/StorageManager.js && node --check src/utils/logger.js && node --check sw.js"
+    "lint": "node --check server.js && node --check src/main.js && node --check src/services/backend.js && node --check src/services/supabase.js && node --check src/config.js && node --check src/lib/safe-storage.js && node --check src/managers/StorageManager.js && node --check src/utils/logger.js && node --check sw.js && for f in api/*.js; do node --check \"$f\" || exit 1; done"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0"

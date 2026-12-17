@@ -5,8 +5,8 @@
  * Config priority: Database (app_config) → Environment variable → empty string
  *
  * Vercel env vars to set:
- *   SUPABASE_URL             = https://kxgnademrwrrdvgawqzu.supabase.co
- *   SUPABASE_PUBLISHABLE_KEY = sb_publishable_v9bdlbm2O_GYR5DmyRJKfQ_FxEexbl7
+ *   SUPABASE_URL             = https://<project>.supabase.co
+ *   SUPABASE_PUBLISHABLE_KEY = sb_publishable_...
  *   LIFF_ID                  = <LINE LIFF App ID> เช่น 2007654321-AbCdEfGh
  *   LINE_CHANNEL_ID          = <LINE Login Channel ID> (server-side only — ไม่ expose ที่นี่)
  */
@@ -31,14 +31,6 @@ module.exports = async function handler(req, res) {
     analyticsEnabled: Boolean(process.env.ANALYTICS_ENABLED),
     errorTrackingEnabled: Boolean(process.env.ERROR_TRACKING_ENABLED),
   };
-
-  // Debug logging (remove in production)
-  console.log('[runtime-config] Config generated:', {
-    env: config.env,
-    hasSupabaseUrl: !!config.supabaseUrl,
-    hasPublishableKey: !!config.supabasePublishableKey,
-    hasLiffId: !!config.liffId,
-  });
 
   res.setHeader("Content-Type", "text/javascript; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");

@@ -77,7 +77,6 @@ module.exports = async function handler(req, res) {
     return res.status(isNetwork ? 503 : 401).json({
       error: isNetwork ? "line_service_unavailable" : "token_invalid",
       message: isNetwork ? "ไม่สามารถเชื่อมต่อ LINE ได้" : "LINE token ไม่ถูกต้องหรือหมดอายุ",
-      detail: verifyError?.message,
     });
   }
 
@@ -121,7 +120,8 @@ module.exports = async function handler(req, res) {
       const bearer = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
       if (bearer) {
         const { data: current } = await adminClient.auth.getUser(bearer);
-        if (current?.user) supabaseUserId = current.user.id;
+        // Only upgrade a guest (anonymous) session. Never re-point an existing real account at a new LINE id.
+        if (current?.user?.is_anonymous) supabaseUserId = current.user.id;
       }
     }
 
@@ -183,7 +183,7 @@ module.exports = async function handler(req, res) {
     });
   } catch (err) {
     console.error("[line-auth] Supabase error:", err.message);
-    return res.status(503).json({ error: "service_unavailable", message: "ระบบไม่สามารถให้บริการได้ชั่วคราว", detail: err.message });
+    return res.status(503).json({ error: "service_unavailable", message: "ระบบไม่สามารถให้บริการได้ชั่วคราว" });
   }
 };
 

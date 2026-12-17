@@ -1,0 +1,16 @@
+# Not needed at runtime — keep out of the deployed (publicly served) files.
+# Paths are anchored with "/" so e.g. /data does NOT match src/data (needed by api/_db.js).
+/.kiro
+/.kilo
+/.claude
+/.github
+/vibe-skill-main
+/vibe-skill-main.zip
+/supabase
+/tests
+/database
+/data
+/docs
+/server.js
+/server.log
+/*.md
