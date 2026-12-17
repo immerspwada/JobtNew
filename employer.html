@@ -51,6 +51,8 @@
     .btn:disabled { opacity:.55; cursor:default; }
 
     /* company header */
+    .logo-btn { flex:none; width:64px; height:64px; border-radius:16px; border:1.5px dashed var(--brand-text); background:#fff; color:var(--brand-text); font:inherit; font-size:12px; font-weight:600; line-height:1.3; cursor:pointer; overflow:hidden; padding:0; }
+    .logo-btn img { width:100%; height:100%; object-fit:cover; display:block; }
     .hero { padding:4px 2px 14px; }
     .hero b { font-size:20px; display:block; letter-spacing:-.2px; }
     .hero small { color:var(--muted); font-size:13px; }
@@ -205,11 +207,13 @@
       const open = jobs.filter((j) => j.status === "published").length;
       const pend = jobs.filter((j) => j.status === "pending").length;
       const total = jobs.reduce((n, j) => n + (j.applicants || 0), 0);
-      app.innerHTML = `<div class="hero"><div class="hero-top">
+      app.innerHTML = `<div class="hero"><div class="hero-top" style="display:flex;gap:12px;align-items:center">
+        <button type="button" id="logo-btn" class="logo-btn" aria-label="เพิ่มโลโก้และรูปร้าน">${(me.employer.images || [])[0] ? `<img src="${esc(me.employer.images[0])}" alt="">` : "+<br>โลโก้"}</button>
         <div><b>${esc(me.employer.company_name)}</b><small>${esc(me.employer.province)} · อนุมัติแล้ว · สรุปผู้สมัครใหม่ส่งทาง LINE ทุกเช้า</small></div></div>
         <div class="stats"><div class="stat"><strong>${open}</strong><span>เผยแพร่อยู่</span></div><div class="stat"><strong>${pend}</strong><span>รออนุมัติ</span></div><div class="stat"><strong>${total}</strong><span>ผู้สมัคร</span></div></div></div>
         <div class="tabs"><button data-t="jobs">งานของฉัน</button><button data-t="apps">ผู้สมัคร</button><button data-t="shop">ข้อมูลร้าน</button></div>
         <div id="panel"></div>`;
+      $("#logo-btn").onclick = () => { tab = "shop"; showDashboard(); };
       app.querySelectorAll(".tabs button").forEach((b) => {
         b.classList.toggle("active", b.dataset.t === tab);
         b.onclick = () => { tab = b.dataset.t; showDashboard(); };
@@ -219,7 +223,9 @@
 
     async function renderJobs() {
       const panel = $("#panel");
-      panel.innerHTML = `<div class="section-head"><h2>งานของฉัน (${jobs.length})</h2><button class="btn primary sm" id="add">+ ลงประกาศงาน</button></div>` +
+      const noImg = !(me.employer.images || []).length;
+      panel.innerHTML = (noImg ? `<div class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between"><div><b>เพิ่มโลโก้และรูปร้าน</b><p class="muted" style="margin:2px 0 0">ใส่ได้สูงสุด 3 รูป ช่วยให้ผู้สมัครเชื่อถือประกาศของคุณ</p></div><button class="btn primary sm" id="add-img">เพิ่มรูป</button></div>` : "") +
+        `<div class="section-head"><h2>งานของฉัน (${jobs.length})</h2><button class="btn primary sm" id="add">+ ลงประกาศงาน</button></div>` +
         (jobs.length ? `${jobs.map((j) => {
           const [label, cls] = JOB_BADGE[j.status] || [j.status, ""];
           const expired = j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
@@ -229,6 +235,7 @@
             <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;
         }).join("")}` : `<div class="card center"><h2>ยังไม่มีประกาศ</h2><p class="muted">กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p></div>`);
       $("#add").onclick = () => showJobForm();
+      if ($("#add-img")) $("#add-img").onclick = () => { tab = "shop"; showDashboard(); };
       panel.onclick = async (e) => {
         const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]"), rp = e.target.closest("[data-repost]");
         if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
