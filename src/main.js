@@ -1257,6 +1257,12 @@ async function loadVerificationInner() {
   try {
     const { verification, role } = await profileApi("me");
     state.verification = { role, loaded: true, status: verification.status, note: verification.note, selfieUrl: verification.selfieUrl };
+    // Employers land on their status overview first. They can still browse jobs (flag lasts for the tab session);
+    // shared job links are never redirected.
+    if (role === "employer" && window.location.pathname === "/" && !sharedJobId()
+        && !sessionStorage.getItem("seeker-view")) {
+      window.location.replace("/employer");
+    }
   } catch (err) {
     console.warn("[verify] load failed:", err.message);
   }
