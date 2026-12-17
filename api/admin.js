@@ -8,7 +8,7 @@
  *          applications.list, applications.setStatus,
  *          users.list, users.setAdmin,
  *          employers.list, employers.review, jobs.review,
- *          verifications.list, verifications.get, verifications.review
+ *          theme.save, verifications.list, verifications.get, verifications.review
  */
 
 const { getSupabase, sendJson } = require("./_db");
@@ -205,6 +205,22 @@ module.exports = async function handler(req, res) {
         } catch {
           return sendJson(res, 200, { configured: true, valid: null });
         }
+      }
+
+      case "theme.save": {
+        // Site-wide brand colour. Empty value resets to the default (#00BFFF).
+        const color = str(body.color, 7);
+        if (!color) {
+          const { error } = await supabase.from("app_config").delete().eq("key", "theme_color");
+          if (error) throw error;
+          return sendJson(res, 200, { ok: true, color: "#00BFFF" });
+        }
+        if (!/^#[0-9a-fA-F]{6}$/.test(color)) return sendJson(res, 400, { error: "invalid_input", message: "สีต้องเป็นรูปแบบ #RRGGBB" });
+        const { error } = await supabase
+          .from("app_config")
+          .upsert({ key: "theme_color", value: color.toLowerCase(), updated_by: auth.user.id }, { onConflict: "key" });
+        if (error) throw error;
+        return sendJson(res, 200, { ok: true, color: color.toLowerCase() });
       }
 
       case "line.saveToken": {

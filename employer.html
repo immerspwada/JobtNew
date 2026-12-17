@@ -2,20 +2,21 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
+  <script src="/theme.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>สำหรับนายจ้าง | JobThai Go</title>
   <style>
-    :root { --green:#10634b; --green-2:#19845f; --green-soft:#e4f3eb; --bg:#f5f7f5; --card:#fff; --ink:#17211d; --muted:#64756f; --line:#e7ebe7; --red:#c62828; --orange:#e8710a; --orange-soft:#fff3e6; --line-green:#06C755; --shadow:0 6px 20px rgba(23,33,29,.06); }
+    :root { --brand:#00bfff;--on-brand:#00131a;--brand-text:#007aa3;--brand-deep:#00ace6;--brand-soft:#e0f7ff;--brand-softer:#f0fbff;--brand-line:#99e5ff;--brand-tint:#cde4ee;--brand-rgb:0,191,255; --green:var(--brand-text); --green-2:var(--brand); --green-soft:var(--brand-soft); --bg:#f4f7f8; --card:#fff; --ink:#17202a; --muted:#5f7280; --line:#e6eaee; --red:#c62828; --orange:#e8710a; --orange-soft:#fff3e6; --line-green:#06C755; --shadow:0 6px 20px rgba(23,33,29,.06); }
     * { box-sizing:border-box; }
     body { margin:0; font-family:"Noto Sans Thai","Sukhumvit Set",system-ui,sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
-    a { color:var(--green); }
+    a { color: var(--brand-text); }
     header { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
     .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; color:var(--ink); text-decoration:none; }
         .brand small { font-weight:500; color:var(--muted); font-size:12px; }
     .top-links { display:flex; align-items:center; gap:4px; }
     header a.pill, header button { color:var(--muted); font-size:13px; background:none; border:0; cursor:pointer; font-family:inherit; text-decoration:none; padding:7px 10px; border-radius:99px; }
-    header a.pill:hover, header button:hover { background:var(--green-soft); color:var(--green); }
+    header a.pill:hover, header button:hover { background:var(--brand-soft); color: var(--brand-text); }
     main { max-width:720px; margin:0 auto; padding:16px 14px 80px; }
 
     .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:10px; }
@@ -23,20 +24,27 @@
     .muted { color:var(--muted); font-size:13.5px; line-height:1.55; }
     .center { text-align:center; padding:36px 20px; box-shadow:none; }
 
-    label { display:block; font-size:13px; font-weight:600; margin:14px 0 5px; color:#33423c; }
-    input, select, textarea { width:100%; font:inherit; font-size:16px; padding:11px 13px; border:1.5px solid var(--line); border-radius:12px; background:#fafbfa; color:var(--ink); transition:border-color .15s, box-shadow .15s, background .15s; }
-    input:focus, select:focus, textarea:focus { outline:0; border-color:var(--green-2); background:#fff; box-shadow:0 0 0 3px rgba(25,132,95,.15); }
-    input:disabled { background:#f0f2f0; color:#7b8782; }
+    label { display:block; font-size:13px; font-weight:600; margin:14px 0 5px; color:#2f3d49; }
+    input, select, textarea { width:100%; font:inherit; font-size:16px; padding:11px 13px; border:1.5px solid var(--line); border-radius:12px; background:#fafbfc; color:var(--ink); transition:border-color .15s, box-shadow .15s, background .15s; }
+    input:focus, select:focus, textarea:focus { outline:0; border-color:var(--brand); background:#fff; box-shadow:0 0 0 3px rgba(var(--brand-rgb),.15); }
+    input:disabled { background:#f0f2f4; color:#7b8782; }
     textarea { min-height:96px; resize:vertical; }
     .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
     @media (max-width:480px) { .grid2:not(.keep) { grid-template-columns:1fr; gap:0; } }
     .check { display:flex !important; gap:10px; align-items:flex-start; font-weight:400 !important; font-size:13px !important; line-height:1.55; margin-top:16px !important; }
-    .check input { width:20px; height:20px; margin-top:1px; flex:none; accent-color:var(--green); }
+    .check input { width:20px; height:20px; margin-top:1px; flex:none; accent-color:var(--brand); }
 
+    .gallery { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+    .gimg { position:relative; width:96px; height:96px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#f4f6f8; }
+    .gimg img { width:100%; height:100%; object-fit:cover; display:block; }
+    .gtag { position:absolute; left:6px; bottom:6px; background:var(--brand); color:var(--on-brand); font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; }
+    .gbtn { position:absolute; left:4px; right:4px; bottom:4px; border:0; border-radius:8px; background:rgba(255,255,255,.92); font:inherit; font-size:11px; padding:3px 0; cursor:pointer; }
+    .gdel { position:absolute; top:4px; right:4px; width:24px; height:24px; border:0; border-radius:50%; background:rgba(0,0,0,.55); color:#fff; font-size:16px; line-height:1; cursor:pointer; }
+    .gadd { width:96px; height:96px; border-radius:14px; border:1.5px dashed var(--brand-text); color:var(--brand-text); display:grid; place-items:center; font-size:13px; font-weight:600; cursor:pointer; text-align:center; }
     .btn { font:inherit; font-size:15px; padding:11px 18px; border-radius:12px; border:1.5px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; transition:transform .1s, background .15s; }
     .btn:active { transform:scale(.98); }
-    .btn.primary { background:var(--green); border-color:var(--green); color:#fff; font-weight:700; }
-    .btn.primary:hover { background:#0c5240; }
+    .btn.primary { background:var(--brand); border-color:var(--brand); color: var(--on-brand); font-weight:700; }
+    .btn.primary:hover { background:var(--brand-deep); }
     .btn.line { background:var(--line-green); border-color:var(--line-green); color:#fff; font-weight:700; width:100%; padding:14px; font-size:16px; border-radius:14px; }
     .btn.sm { font-size:13px; padding:7px 13px; border-radius:99px; }
     .btn.danger { color:var(--red); border-color:#f0c9c9; }
@@ -48,25 +56,25 @@
     .hero small { color:var(--muted); font-size:13px; }
     .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
     .stat { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 8px; text-align:center; }
-    .stat strong { display:block; font-size:22px; line-height:1.1; color:var(--green); font-weight:700; }
+    .stat strong { display:block; font-size:22px; line-height:1.1; color: var(--brand-text); font-weight:700; }
     .stat span { font-size:12px; color:var(--muted); }
 
     .tabs { display:flex; gap:22px; border-bottom:1px solid var(--line); margin-bottom:16px; }
         .tabs button { padding:10px 2px; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; background:transparent; font:inherit; font-size:14.5px; color:var(--muted); cursor:pointer; }
-    .tabs button.active { color:var(--ink); font-weight:700; border-bottom-color:var(--green); }
+    .tabs button.active { color:var(--ink); font-weight:700; border-bottom-color:var(--brand); }
 
     .section-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:2px 2px 12px; }
     .section-head h2 { margin:0; font-size:16px; }
 
     .job { position:relative; padding-left:24px; }
-    .job::before { content:""; position:absolute; left:0; top:16px; bottom:16px; width:3px; border-radius:3px; background:var(--green-2); }
+    .job::before { content:""; position:absolute; left:0; top:16px; bottom:16px; width:3px; border-radius:3px; background:var(--brand); }
     .job.pending::before, .job.draft::before { background:var(--orange); }
     .job.closed::before, .job.expired::before { background:#b8c0bc; }
     .job h3 { margin:0 0 4px; font-size:16px; }
     .meta { display:flex; flex-wrap:wrap; gap:4px 12px; color:var(--muted); font-size:13px; margin-top:4px; }
 
     .row { display:flex; gap:10px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
-    .badge { display:inline-block; font-size:11.5px; padding:2px 9px; border-radius:99px; background:var(--green-soft); color:var(--green); font-weight:600; vertical-align:middle; }
+    .badge { display:inline-block; font-size:11.5px; padding:2px 9px; border-radius:99px; background:var(--brand-soft); color: var(--brand-text); font-weight:600; vertical-align:middle; }
     .badge.warn { background:var(--orange-soft); color:var(--orange); }
     .badge.off { background:#eceeed; color:#66706c; }
     .note { background:var(--orange-soft); border-radius:12px; padding:10px 12px; font-size:13.5px; margin-top:10px; line-height:1.5; }
@@ -74,14 +82,14 @@
 
     .applicant { display:flex; gap:12px; align-items:center; }
     .applicant img, .applicant .ph { width:48px; height:48px; border-radius:50%; object-fit:cover; flex:none; }
-    .applicant .ph { background:var(--green-soft); color:var(--green); display:grid; place-items:center; font-weight:700; font-size:18px; }
-    .contact { margin-top:10px; padding:10px 12px; background:#f6f8f6; border-radius:12px; font-size:14px; line-height:1.7; }
+    .applicant .ph { background:var(--brand-soft); color: var(--brand-text); display:grid; place-items:center; font-weight:700; font-size:18px; }
+    .contact { margin-top:10px; padding:10px 12px; background:#f6f8f9; border-radius:12px; font-size:14px; line-height:1.7; }
     .formbar { display:flex; gap:10px; margin-top:18px; }
     .formbar .btn { flex:1; }
     .foot { text-align:center; font-size:12.5px; color:var(--muted); padding:0 14px 40px; }
     .foot a { color:var(--muted); }
     .hidden { display:none !important; }
-    #toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,10px); background:#17211d; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:92vw; z-index:50; }
+    #toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,10px); background:#17202a; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:92vw; z-index:50; }
     #toast.show { opacity:1; transform:translate(-50%,0); }
     @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
   </style>
@@ -272,18 +280,61 @@
       };
     }
 
+    async function compressJpeg(file) {
+      if (!file.type.startsWith("image/")) throw new Error("กรุณาเลือกไฟล์รูปภาพ");
+      const bmp = await createImageBitmap(file).catch(() => null);
+      if (!bmp) throw new Error("เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น");
+      const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+      let q = 0.85, d = c.toDataURL("image/jpeg", q);
+      while (d.length * 0.75 > 500000 && q > 0.4) { q -= 0.1; d = c.toDataURL("image/jpeg", q); }
+      if (d.length * 0.75 > 500000) throw new Error("รูปใหญ่เกินไป ลองรูปอื่น");
+      return d;
+    }
+
     function renderShop() {
       const em = me.employer;
       $("#panel").innerHTML = `<div class="card"><h2>ข้อมูลร้าน / บริษัท</h2>
         <p class="muted">ชื่อร้านและจังหวัดเปลี่ยนได้ผ่านผู้ดูแลระบบ (ติดต่อทาง LINE bearjob)</p>
         <label>ชื่อร้าน / บริษัท</label><input value="${esc(em.company_name)}" disabled>
         <label>จังหวัด</label><input value="${esc(em.province)}" disabled>
+        <label>โลโก้และรูปร้าน (สูงสุด 3 รูป)</label>
+        <p class="muted" style="margin:0 0 8px">รูปแรกใช้เป็นโลโก้ที่แสดงบนประกาศงานของคุณ</p>
+        <div id="gallery" class="gallery"></div>
         <form id="shop">
           <label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" value="${esc(em.contact_name)}" autocomplete="name">
           <label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" value="${esc(em.phone)}" autocomplete="tel">
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000">${esc(em.description)}</textarea>
           <div class="formbar"><button class="btn primary" type="submit">บันทึก</button></div>
         </form></div>`;
+      const imgs = () => (me.employer.images || []);
+      function drawGallery() {
+        const list = imgs();
+        $("#gallery").innerHTML = list.map((u, i) => `<div class="gimg"><img src="${esc(u)}" alt="${i === 0 ? "โลโก้" : "รูปร้าน"}">
+            ${i === 0 ? '<span class="gtag">โลโก้</span>' : `<button type="button" class="gbtn" data-logo="${esc(u)}">ตั้งเป็นโลโก้</button>`}
+            <button type="button" class="gdel" data-del="${esc(u)}" aria-label="ลบรูป">×</button></div>`).join("")
+          + (list.length < 3 ? `<label class="gadd">+ เพิ่มรูป<input type="file" id="gfile" accept="image/*" hidden></label>` : "");
+        const f = $("#gfile");
+        if (f) f.onchange = async () => {
+          const file = f.files[0]; if (!file) return;
+          try {
+            const image = await compressJpeg(file);
+            const r = await api("employer.image.add", { image }); me.employer = r.employer; drawGallery(); toast("เพิ่มรูปแล้ว");
+          } catch (err) { toast(err.message); }
+          f.value = "";
+        };
+      }
+      $("#gallery").onclick = async (ev) => {
+        const del = ev.target.closest("[data-del]"), logo = ev.target.closest("[data-logo]");
+        if (!del && !logo) return;
+        if (del && !confirm("ลบรูปนี้?")) return;
+        try {
+          const r = await api(del ? "employer.image.remove" : "employer.image.logo", { url: (del || logo).dataset.del || logo.dataset.logo });
+          me.employer = r.employer; drawGallery();
+        } catch (err) { toast(err.message); }
+      };
+      drawGallery();
       $("#shop").onsubmit = async (ev) => {
         ev.preventDefault();
         const btn = ev.target.querySelector("button"); btn.disabled = true;

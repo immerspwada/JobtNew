@@ -25,11 +25,11 @@ module.exports = async function handler(req, res) {
       const { data, error } = await openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS).eq("id", id)).maybeSingle();
       if (error) return sendJson(res, 500, { error: error.message });
       if (!data) return sendJson(res, 404, { error: "ไม่พบงาน" });
-      return sendJson(res, 200, parseJob(data));
+      return sendJson(res, 200, (await withImages(supabase, [parseJob(data)]))[0]);
     }
     const { data, error } = await openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS)).order("created_at");
     if (error) return sendJson(res, 500, { error: error.message });
-    return sendJson(res, 200, data.map(parseJob));
+    return sendJson(res, 200, await withImages(supabase, data.map(parseJob)));
   }
 
   // Local fallback
@@ -39,6 +39,18 @@ module.exports = async function handler(req, res) {
   }
   return sendJson(res, 200, jobsSeed);
 };
+
+/** Attach the employer's logo (first image) and shop photos to each job. */
+async function withImages(supabase, jobs) {
+  const ids = [...new Set(jobs.map((x) => x.employer_id).filter(Boolean))];
+  if (!ids.length) return jobs;
+  const { data } = await supabase.from("employers").select("id, images").in("id", ids);
+  const map = Object.fromEntries((data || []).map((e) => [e.id, e.images || []]));
+  return jobs.map((x) => {
+    const imgs = map[x.employer_id] || [];
+    return imgs.length ? { ...x, logo_url: imgs[0], photos: imgs.slice(1) } : x;
+  });
+}
 
 function parseJob(row) {
   try {

@@ -4,7 +4,7 @@
  * Auth: Bearer <Supabase access token> of a real (non-anonymous) user.
  * All data access uses the service-role client, so every query here is scoped to the caller.
  *
- * Actions: me, register, employer.update, jobs.list, jobs.save, jobs.close,
+ * Actions: me, register, employer.update, employer.image.add/remove/logo (logo + shop photos, max 3), jobs.list, jobs.save, jobs.close,
  *          applications.list, applications.setStatus
  *
  * Rules: an employer must be approved by an admin before posting; every new or edited job goes to
@@ -13,7 +13,16 @@
 
 const { getSupabase, sendJson } = require("./_db");
 const { APPLICATION_STATUSES, changeApplicationStatus } = require("./_line");
-const { signedUrls } = require("./_identity");
+const { signedUrls, decodeJpeg } = require("./_identity");
+const crypto = require("node:crypto");
+
+const MEDIA_BUCKET = "employer-media";
+const MAX_IMAGES = 3;
+const mediaPath = (url, uid) => {
+  const i = String(url || "").indexOf(`/${MEDIA_BUCKET}/`);
+  const p = i < 0 ? "" : url.slice(i + MEDIA_BUCKET.length + 2).split("?")[0];
+  return p.startsWith(`${uid}/`) && !p.includes("..") ? p : "";
+};
 
 const PROVINCES = ["นราธิวาส", "ยะลา", "ปัตตานี"];
 const MAX_ACTIVE_JOBS = 10;
@@ -124,6 +133,33 @@ module.exports = async function handler(req, res) {
       const patch = { contact_name: str(body.contact_name, 120), phone: digits(body.phone), description: str(body.description, 1000) };
       if (!/^[0-9]{9,10}$/.test(patch.phone)) return sendJson(res, 400, { error: "invalid_input", message: "เบอร์โทรไม่ถูกต้อง" });
       const { data, error } = await supabase.from("employers").update(patch).eq("owner_id", uid).select().single();
+      if (error) throw error;
+      return sendJson(res, 200, { employer: data });
+    }
+
+    // Logo + shop photos (max 3, first one is the logo). Allowed for any registered employer.
+    if (typeof body.action === "string" && body.action.startsWith("employer.image.")) {
+      if (!employer) return sendJson(res, 403, { error: "not_employer" });
+      const images = Array.isArray(employer.images) ? employer.images : [];
+      let next = images;
+      if (body.action === "employer.image.add") {
+        if (images.length >= MAX_IMAGES) return sendJson(res, 400, { error: "limit", message: `ใส่รูปได้สูงสุด ${MAX_IMAGES} รูป` });
+        const dec = decodeJpeg(body.image);
+        if (dec.error) return sendJson(res, 400, { error: "invalid_input", message: dec.error });
+        const path = `${uid}/${crypto.randomBytes(8).toString("hex")}.jpg`;
+        const up = await supabase.storage.from(MEDIA_BUCKET).upload(path, dec.buffer, { contentType: "image/jpeg" });
+        if (up.error) throw up.error;
+        next = [...images, supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl];
+      } else if (body.action === "employer.image.remove") {
+        if (!images.includes(body.url)) return sendJson(res, 404, { error: "not_found" });
+        next = images.filter((u) => u !== body.url);
+        const p = mediaPath(body.url, uid);
+        if (p) await supabase.storage.from(MEDIA_BUCKET).remove([p]);
+      } else if (body.action === "employer.image.logo") {
+        if (!images.includes(body.url)) return sendJson(res, 404, { error: "not_found" });
+        next = [body.url, ...images.filter((u) => u !== body.url)];
+      } else return sendJson(res, 400, { error: "unknown_action" });
+      const { data, error } = await supabase.from("employers").update({ images: next }).eq("owner_id", uid).select().single();
       if (error) throw error;
       return sendJson(res, 200, { employer: data });
     }

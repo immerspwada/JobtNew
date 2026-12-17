@@ -244,7 +244,7 @@ async function devLogin(role) {
 
 async function runVercelHandler(handlerPath, request, response) {
   const handler = cjsRequire(handlerPath);
-  request.body = request.method === "POST" ? await readJson(request, handlerPath.endsWith("profile.js") ? 4_000_000 : 100_000) : {};
+  request.body = request.method === "POST" ? await readJson(request, (handlerPath.endsWith("profile.js") || handlerPath.endsWith("employer.js")) ? 4_000_000 : 100_000) : {};
   response.status = (code) => { response.statusCode = code; return response; };
   response.json = (data) => {
     response.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -391,6 +391,10 @@ async function handleApi(request, response, url) {
 
   if (url.pathname === "/api/digest") {
     return runVercelHandler("./api/digest.js", request, response);
+  }
+
+  if (url.pathname === "/api/theme") {
+    return runVercelHandler("./api/theme.js", request, response);
   }
 
   if (url.pathname === "/api/profile") {

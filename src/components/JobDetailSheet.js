@@ -36,13 +36,14 @@ export function renderJobDetailSheet(job, saved, applied) {
   return `
     <div class="handle" role="presentation"></div>
     <div class="detail-top">
-      <div class="company-logo">${esc(job.logo)}</div>
+      <div class="company-logo">${job.logo_url ? `<img src="${esc(job.logo_url)}" alt="">` : esc(job.logo)}</div>
       <div>
         <h2>${esc(job.title)}</h2>
         <p>${esc(job.company)}${job.employer_id ? ' <span class="verified">✓ นายจ้างยืนยันแล้ว</span>' : ""}</p>
         <p class="detail-meta">${esc(job.location)} · ${esc(job.mode)}</p>
       </div>
     </div>
+    ${Array.isArray(job.photos) && job.photos.length ? `<div class="shop-photos">${job.photos.map((u) => `<img src="${esc(u)}" alt="รูปร้าน" loading="lazy">`).join("")}</div>` : ""}
     <div class="detail-pay">${esc(job.salary)}</div>
     <div class="description">
       <h3>รายละเอียดงาน</h3>

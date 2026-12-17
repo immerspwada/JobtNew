@@ -15,10 +15,11 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
+  <script src="/theme.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin | JobThai Go</title>
   <style>
-    :root { --green: #10634b; --bg: #f7f8f6; --card: #fff; --ink: #17211d; --muted: #64756f; --line: #e7ebe7; --red: #d32f2f; }
+    :root { --brand:#00bfff; --on-brand:#00131a; --brand-text:#007aa3; --brand-deep:#00ace6; --brand-soft:#e0f7ff; --brand-rgb:0,191,255; --green: var(--brand-text); --bg: #f7f8f6; --card: #fff; --ink: #17211d; --muted: #64756f; --line: #e7ebe7; --red: #d32f2f; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Noto Sans Thai", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
     .container { max-width: 600px; margin: 0 auto; padding: 24px 16px; }
@@ -34,7 +35,7 @@
     .field .error { color: var(--red); font-size: 12px; margin-top: 4px; min-height: 16px; }
     .field .current { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
     .btn { display: inline-block; padding: 10px 18px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
-    .btn-primary { background: var(--green); color: #fff; }
+    .btn-primary { background: var(--brand); color: var(--on-brand); }
     .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
     .btn-secondary { background: #e8ede9; color: var(--ink); }
     .status { font-size: 13px; margin-top: 8px; min-height: 18px; }

@@ -32,7 +32,7 @@ export function renderCard(job, saved, applied) {
   return `
     <article class="job-card" data-detail="${esc(job.id)}">
       <div class="job-head">
-        <div class="company-logo">${esc(job.logo)}</div>
+        <div class="company-logo">${job.logo_url ? `<img src="${esc(job.logo_url)}" alt="" loading="lazy">` : esc(job.logo)}</div>
         <div class="job-title">
           <h3>${esc(job.title)}</h3>
           <p>${esc(job.company)}${job.employer_id ? ' <span class="verified" title="นายจ้างผ่านการตรวจสอบจากแอดมิน">✓ ยืนยันแล้ว</span>' : ""} · ${esc(job.location)}</p>
