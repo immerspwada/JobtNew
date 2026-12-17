@@ -46,6 +46,19 @@
     .replybar-in { max-width:560px; margin:0 auto; display:flex; gap:8px; align-items:flex-end; }
     .replybar textarea { min-height:44px; height:44px; max-height:120px; resize:none; flex:1; }
     .replybar .btn { width:auto; padding:0 18px; }
+    .att { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+    .att-add { display:inline-flex; align-items:center; gap:8px; border:1.5px dashed var(--brand-text); background:var(--brand-softer); color:var(--brand-text); border-radius:12px; padding:10px 14px; font-size:14px; font-weight:600; cursor:pointer; }
+    .att-add svg, .clip svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .att-th { position:relative; width:72px; height:72px; border-radius:12px; overflow:hidden; border:1px solid var(--line); }
+    .att-th img { width:100%; height:100%; object-fit:cover; display:block; }
+    .att-th button { position:absolute; top:3px; right:3px; width:22px; height:22px; border:0; border-radius:50%; background:rgba(23,32,42,.75); color:#fff; font-size:14px; line-height:22px; padding:0; cursor:pointer; }
+    .imgs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .imgs img { width:96px; height:96px; object-fit:cover; border-radius:10px; border:1px solid var(--line); cursor:zoom-in; display:block; }
+    .clip { flex:none; width:44px; height:44px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--brand-text); display:grid; place-items:center; cursor:pointer; padding:0; }
+    .replybar .att { margin:0 0 8px; }
+    #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; place-items:center; z-index:20; padding:16px; }
+    #lightbox.show { display:grid; }
+    #lightbox img { max-width:100%; max-height:100%; border-radius:8px; }
     .empty { text-align:center; padding:40px 10px; }
     .empty h2 { margin:0 0 6px; font-size:18px; }
     .note { background:var(--orange-soft); border-radius:12px; padding:10px 12px; font-size:13.5px; line-height:1.5; margin-top:16px; }
@@ -56,6 +69,7 @@
 <body>
   <header class="top"><div class="top-in"><a href="/profile" id="back" aria-label="กลับ">‹ กลับ</a><h1 id="title">แจ้งปัญหา / ติดต่อแอดมิน</h1></div></header>
   <main id="app"><p class="muted">กำลังโหลด…</p></main>
+  <div id="lightbox" role="dialog" aria-label="ดูรูป"></div>
   <div id="toast"></div>
 
   <script type="importmap">{ "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" } }</script>
@@ -65,6 +79,7 @@
     import { getSupabaseClient } from "./src/services/supabase.js";
     import { loginWithLine } from "./src/services/login.js";
     import { fetchTimeout } from "./src/lib/http.js";
+    import { compressImage } from "./src/services/identity.js";
 
     const $ = (s) => document.querySelector(s);
     const app = $("#app");
@@ -84,6 +99,50 @@
     }
     const isReal = async () => { const { data: { session } } = await supabase.auth.getSession(); return Boolean(session && !session.user.is_anonymous); };
     const setTitle = (t, back) => { $("#title").textContent = t; const b = $("#back"); b.onclick = back ? (e) => { e.preventDefault(); back(); } : null; };
+
+    const CLIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.5 17a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5"/></svg>';
+    const MAX_IMG = 3;
+
+    /**
+     * Screenshot picker: keeps up to 3 compressed JPEG data URLs in `st.list`.
+     * `box` shows the thumbnails; `trigger` is an existing button that opens the file chooser
+     * (when omitted, an "แนบรูปประกอบ" button is drawn inside `box`).
+     */
+    function picker(box, trigger) {
+      const st = { list: [] };
+      const input = document.createElement("input");
+      input.type = "file"; input.accept = "image/*"; input.multiple = true; input.hidden = true;
+      const full = () => st.list.length >= MAX_IMG;
+      const draw = () => {
+        const thumbs = st.list.map((u, i) => `<div class="att-th"><img src="${u}" alt=""><button type="button" data-rm="${i}" aria-label="ลบรูป">×</button></div>`).join("");
+        const add = !trigger && !full() ? `<button type="button" class="att-add" data-add>${CLIP} ${st.list.length ? "เพิ่มรูป" : `แนบรูปประกอบ <span class="muted">(ไม่เกิน ${MAX_IMG} รูป)</span>`}</button>` : "";
+        box.innerHTML = add || thumbs ? `<div class="att">${thumbs}${add}</div>` : "";
+        box.appendChild(input);
+        if (trigger) trigger.disabled = full();
+      };
+      box.addEventListener("click", (e) => {
+        const rm = e.target.closest("[data-rm]");
+        if (rm) { st.list.splice(+rm.dataset.rm, 1); draw(); }
+        else if (e.target.closest("[data-add]")) input.click();
+      });
+      trigger?.addEventListener("click", () => input.click());
+      input.onchange = async () => {
+        const files = [...input.files].slice(0, MAX_IMG - st.list.length); input.value = "";
+        for (const f of files) {
+          try { st.list.push(await compressImage(f, { maxDim: 1280, maxBytes: 450000 })); } catch (err) { toast(err.message); }
+        }
+        draw();
+      };
+      draw();
+      return st;
+    }
+
+    const imgsHtml = (m) => (m.images?.length ? `<div class="imgs">${m.images.map((u) => `<img src="${esc(u)}" alt="รูปที่แนบ" data-zoom>`).join("")}</div>` : "");
+    document.addEventListener("click", (e) => {
+      const z = e.target.closest("[data-zoom]");
+      if (z) { const lb = $("#lightbox"); lb.innerHTML = `<img src="${z.src}" alt="">`; lb.classList.add("show"); }
+      else if (e.target.closest("#lightbox")) $("#lightbox").classList.remove("show");
+    });
 
     function showLogin() {
       setTitle("แจ้งปัญหา / ติดต่อแอดมิน");
@@ -112,7 +171,9 @@
         <div class="chips" id="cats">${Object.entries(categories).map(([k, l]) => `<button type="button" data-c="${k}">${esc(l)}</button>`).join("")}</div>
         <label>หัวข้อสั้น ๆ</label><input name="subject" maxlength="120" placeholder="เช่น สมัครงานไม่ได้">
         <label>เล่าปัญหา</label><textarea name="message" maxlength="2000" placeholder="เกิดอะไรขึ้น ทำอะไรอยู่ ขึ้นข้อความว่าอะไร"></textarea>
+        <div id="att-box"></div>
         <button class="btn primary" type="submit" style="margin-top:18px">ส่งให้แอดมิน</button></form>`;
+      const att = picker($("#att-box"));
       $("#cats").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; cat = b.dataset.c; $("#cats").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); };
       $("#f").onsubmit = async (e) => {
         e.preventDefault();
@@ -120,7 +181,7 @@
         if (f.subject.value.trim().length < 3) return toast("ใส่หัวข้ออย่างน้อย 3 ตัวอักษร");
         if (f.message.value.trim().length < 5) return toast("เล่าปัญหาอย่างน้อย 5 ตัวอักษร");
         const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "กำลังส่ง…";
-        try { const { ticket } = await api("tickets.create", { category: cat, subject: f.subject.value, message: f.message.value }); toast("ส่งแล้ว แอดมินจะตอบกลับทาง LINE"); await showThread(ticket.id); }
+        try { const { ticket } = await api("tickets.create", { category: cat, subject: f.subject.value, message: f.message.value, images: att.list }); toast("ส่งแล้ว แอดมินจะตอบกลับทาง LINE"); await showThread(ticket.id); }
         catch (err) { toast(err.message); btn.disabled = false; btn.textContent = "ส่งให้แอดมิน"; }
       };
     }
@@ -131,14 +192,15 @@
       const { ticket, messages, categories: c } = await api("tickets.get", { id }); categories = c; current = ticket;
       const [l, cls] = ST[ticket.status];
       app.innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b style="font-size:17px">${esc(ticket.subject)}</b><div class="muted">#${ticket.no} · ${esc(categories[ticket.category] || "")}</div></div><span class="badge ${cls}">${l}</span></div>
-        <div id="thread" style="margin-top:8px">${messages.map((m) => `<div class="msg ${m.is_staff ? "staff" : "me"}">${m.is_staff ? "<b>แอดมิน</b>" : ""}${esc(m.body)}<small>${when(m.created_at)}</small></div>`).join("")}</div>
+        <div id="thread" style="margin-top:8px">${messages.map((m) => `<div class="msg ${m.is_staff ? "staff" : "me"}">${m.is_staff ? "<b>แอดมิน</b>" : ""}${m.body === "(แนบรูป)" ? "" : esc(m.body)}${imgsHtml(m)}<small>${when(m.created_at)}</small></div>`).join("")}</div>
         ${ticket.status === "closed" ? '<p class="muted" style="text-align:center">ปิดเรื่องแล้ว — ตอบกลับด้านล่างเพื่อเปิดเรื่องอีกครั้ง</p>' : '<div style="text-align:center"><button class="btn sm" id="close">ปิดเรื่อง (แก้ไขแล้ว)</button></div>'}
-        <div class="replybar"><div class="replybar-in"><textarea id="reply" maxlength="2000" placeholder="พิมพ์ข้อความ…" aria-label="ข้อความตอบกลับ"></textarea><button class="btn primary" id="send">ส่ง</button></div></div>`;
+        <div class="replybar"><div id="reply-att"></div><div class="replybar-in"><button type="button" class="clip" id="clip" aria-label="แนบรูป">${CLIP}</button><textarea id="reply" maxlength="2000" placeholder="พิมพ์ข้อความ…" aria-label="ข้อความตอบกลับ"></textarea><button class="btn primary" id="send">ส่ง</button></div></div>`;
+      const att = picker($("#reply-att"), $("#clip"));
       window.scrollTo(0, document.body.scrollHeight);
       $("#send").onclick = async () => {
-        const text = $("#reply").value.trim(); if (!text) return;
+        const text = $("#reply").value.trim(); if (!text && !att.list.length) return;
         $("#send").disabled = true;
-        try { await api("tickets.reply", { id: ticket.id, message: text }); await showThread(ticket.id); } catch (err) { toast(err.message); $("#send").disabled = false; }
+        try { await api("tickets.reply", { id: ticket.id, message: text, images: att.list }); await showThread(ticket.id); } catch (err) { toast(err.message); $("#send").disabled = false; }
       };
       $("#close")?.addEventListener("click", async () => { if (!confirm("ปิดเรื่องนี้? ถ้ายังมีปัญหาตอบกลับเพื่อเปิดใหม่ได้")) return; try { await api("tickets.close", { id: ticket.id }); toast("ปิดเรื่องแล้ว"); showList(); } catch (err) { toast(err.message); } });
     }

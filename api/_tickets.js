@@ -3,6 +3,51 @@
  * Every function takes a service-role Supabase client; callers have already authenticated the user / admin.
  */
 const { notifyUser, SITE_URL } = require("./_line");
+const { decodeJpeg } = require("./_identity");
+
+const BUCKET = "support";
+const MAX_IMAGES = 3;
+
+/** Validate attached screenshots (data URLs from the browser). Returns { buffers } or { error }. */
+function decodeImages(images) {
+  if (images == null || images === "") return { buffers: [] };
+  if (!Array.isArray(images)) return { error: "รูปแนบไม่ถูกต้อง" };
+  if (images.length > MAX_IMAGES) return { error: `แนบรูปได้ไม่เกิน ${MAX_IMAGES} รูป` };
+  const buffers = [];
+  for (const d of images) {
+    const r = decodeJpeg(d);
+    if (r.error) return { error: r.error };
+    buffers.push(r.buffer);
+  }
+  return { buffers };
+}
+
+async function uploadImages(supabase, uid, ticketId, buffers) {
+  const paths = [];
+  try {
+    for (let i = 0; i < buffers.length; i++) {
+      const path = `${uid}/${ticketId}/${Date.now()}-${i}.jpg`;
+      const { error } = await supabase.storage.from(BUCKET).upload(path, buffers[i], { contentType: "image/jpeg", upsert: false });
+      if (error) throw error;
+      paths.push(path);
+    }
+  } catch (e) {
+    if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
+    throw e;
+  }
+  return paths;
+}
+
+/** Replace each message's stored paths with short-lived signed URLs. */
+async function withImageUrls(supabase, messages) {
+  const all = [...new Set(messages.flatMap((m) => m.images || []))];
+  let map = {};
+  if (all.length) {
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(all, 3600);
+    map = Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+  }
+  return messages.map((m) => ({ ...m, images: (m.images || []).map((p) => map[p]).filter(Boolean) }));
+}
 
 const CATEGORIES = {
   account: "บัญชี / เข้าสู่ระบบ",
@@ -35,6 +80,8 @@ async function userCreate(supabase, uid, body) {
   if (!CATEGORIES[category]) return fail(400, "invalid_input", "กรุณาเลือกหมวดปัญหา");
   if (subject.length < 3) return fail(400, "invalid_input", "กรุณาใส่หัวข้ออย่างน้อย 3 ตัวอักษร");
   if (message.length < 5) return fail(400, "invalid_input", "กรุณาอธิบายปัญหาอย่างน้อย 5 ตัวอักษร");
+  const imgs = decodeImages(body.images);
+  if (imgs.error) return fail(400, "invalid_input", imgs.error);
 
   const { count } = await supabase.from("tickets").select("*", { count: "exact", head: true })
     .eq("user_id", uid).neq("status", "closed");
@@ -48,8 +95,16 @@ async function userCreate(supabase, uid, body) {
 
   const { data: ticket, error } = await supabase.from("tickets").insert({ user_id: uid, category, subject }).select().single();
   if (error) throw error;
-  const { error: e2 } = await supabase.from("ticket_messages").insert({ ticket_id: ticket.id, author_id: uid, is_staff: false, body: message });
-  if (e2) { await supabase.from("tickets").delete().eq("id", ticket.id); throw e2; }
+  let paths = [];
+  try {
+    paths = await uploadImages(supabase, uid, ticket.id, imgs.buffers);
+    const { error: e2 } = await supabase.from("ticket_messages").insert({ ticket_id: ticket.id, author_id: uid, is_staff: false, body: message, images: paths });
+    if (e2) throw e2;
+  } catch (e) {
+    if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
+    await supabase.from("tickets").delete().eq("id", ticket.id);
+    throw e;
+  }
   return ok({ ticket });
 }
 
@@ -69,22 +124,25 @@ async function ownTicket(supabase, uid, id) {
 async function userGet(supabase, uid, id) {
   const ticket = await ownTicket(supabase, uid, id);
   if (!ticket) return fail(404, "not_found", "ไม่พบเรื่องนี้");
-  const { data: messages } = await supabase.from("ticket_messages").select("id, is_staff, body, created_at")
+  const { data: messages } = await supabase.from("ticket_messages").select("id, is_staff, body, images, created_at")
     .eq("ticket_id", ticket.id).order("created_at");
   if (ticket.user_unread) await supabase.from("tickets").update({ user_unread: false }).eq("id", ticket.id);
-  return ok({ ticket: { ...ticket, user_unread: false }, messages: messages || [], categories: CATEGORIES });
+  return ok({ ticket: { ...ticket, user_unread: false }, messages: await withImageUrls(supabase, messages || []), categories: CATEGORIES });
 }
 
 async function userReply(supabase, uid, body) {
   const ticket = await ownTicket(supabase, uid, body.id);
   if (!ticket) return fail(404, "not_found", "ไม่พบเรื่องนี้");
-  const message = str(body.message, 2000);
-  if (!message) return fail(400, "invalid_input", "กรุณาพิมพ์ข้อความ");
+  const imgs = decodeImages(body.images);
+  if (imgs.error) return fail(400, "invalid_input", imgs.error);
+  const message = str(body.message, 2000) || (imgs.buffers.length ? "(แนบรูป)" : "");
+  if (!message) return fail(400, "invalid_input", "กรุณาพิมพ์ข้อความหรือแนบรูป");
   if ((await lastPostAgeSeconds(supabase, ticket.id)) < MIN_SECONDS_BETWEEN_POSTS) return fail(429, "slow_down", "ส่งถี่เกินไป กรุณารอสักครู่");
   const { count } = await supabase.from("ticket_messages").select("*", { count: "exact", head: true }).eq("ticket_id", ticket.id);
   if ((count || 0) >= MAX_MESSAGES_PER_TICKET) return fail(429, "too_long", "เรื่องนี้ยาวเกินแล้ว กรุณาเปิดเรื่องใหม่");
-  const { error } = await supabase.from("ticket_messages").insert({ ticket_id: ticket.id, author_id: uid, is_staff: false, body: message });
-  if (error) throw error;
+  const paths = await uploadImages(supabase, uid, ticket.id, imgs.buffers);
+  const { error } = await supabase.from("ticket_messages").insert({ ticket_id: ticket.id, author_id: uid, is_staff: false, body: message, images: paths });
+  if (error) { if (paths.length) await supabase.storage.from(BUCKET).remove(paths); throw error; }
   await supabase.from("tickets").update({ status: "open", admin_unread: true, last_message_at: new Date().toISOString() }).eq("id", ticket.id);
   return ok({ ok: true });
 }
@@ -119,12 +177,12 @@ async function adminGet(supabase, body) {
   const { data: ticket } = await supabase.from("tickets").select("*").eq("id", str(body.id, 60)).maybeSingle();
   if (!ticket) return fail(404, "not_found", "ไม่พบเรื่องนี้");
   const [{ data: messages }, who, { data: emp }] = await Promise.all([
-    supabase.from("ticket_messages").select("id, is_staff, body, created_at").eq("ticket_id", ticket.id).order("created_at"),
+    supabase.from("ticket_messages").select("id, is_staff, body, images, created_at").eq("ticket_id", ticket.id).order("created_at"),
     whoIs(supabase, [ticket.user_id]),
     supabase.from("employers").select("company_name, status").eq("owner_id", ticket.user_id).maybeSingle(),
   ]);
   if (ticket.admin_unread) await supabase.from("tickets").update({ admin_unread: false }).eq("id", ticket.id);
-  return ok({ ticket: { ...ticket, admin_unread: false }, messages: messages || [], user: who[ticket.user_id] || null, employer: emp || null, categories: CATEGORIES });
+  return ok({ ticket: { ...ticket, admin_unread: false }, messages: await withImageUrls(supabase, messages || []), user: who[ticket.user_id] || null, employer: emp || null, categories: CATEGORIES });
 }
 
 async function adminReply(supabase, adminId, body) {
