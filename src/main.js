@@ -176,6 +176,12 @@ function closeTransientSheets() {
 /** Get job from state by id */
 const getJob = (id) => state.jobs.find((j) => j.id === id);
 
+// state.jobs can also hold closed/expired jobs the user applied to (so their applications still
+// show the job). Only open jobs are offered for browsing, saving and applying.
+const isOpenJob = (job) =>
+  (!job.status || job.status === "published") &&
+  (!job.expires_at || new Date(job.expires_at) > new Date());
+
 // ─── SVG Icons ────────────────────────────────────────────────────────────────
 
 const iconSave = () =>
@@ -189,6 +195,7 @@ const iconSearch = () =>
 function filteredJobs() {
   const term = state.search.trim().toLowerCase();
   return state.jobs.filter((job) => {
+    if (!isOpenJob(job)) return false;
     const textMatch =
       !term ||
       `${job.title} ${job.company} ${job.location}`.toLowerCase().includes(term);
@@ -367,7 +374,7 @@ function renderSaved() {
 
   const appliedIds = state.applications.map((a) => a.jobId);
   content.innerHTML = renderSavedJobsScreen(
-    state.jobs.filter((job) => state.saved.includes(job.id)),
+    state.jobs.filter((job) => isOpenJob(job) && state.saved.includes(job.id)),
     state.saved,
     appliedIds
   );

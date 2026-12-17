@@ -362,12 +362,41 @@
     };
 
     views.settings = async () => {
-      view.innerHTML = `<div class="notice" style="margin:20px auto">
+      let st = { configured: false };
+      try { st = await api("line.status"); } catch { /* shown as not configured */ }
+      const stText = !st.configured ? "ยังไม่ได้ตั้งค่า"
+        : st.valid === false ? "⚠️ token ใช้ไม่ได้ (หมดอายุหรือถูกเปลี่ยน) กรุณากรอกใหม่"
+        : st.valid === null ? "ตั้งค่าแล้ว (ตรวจสอบกับ LINE ไม่ได้ตอนนี้)"
+        : `✅ เชื่อมต่อกับ ${esc(st.name)} (${esc(st.basicId)})`;
+      view.innerHTML = `<div class="notice" style="margin:20px auto 0;text-align:left">
+        <h2>ข้อความแจ้งเตือน LINE (Messaging API)</h2>
+        <p>สถานะ: ${stText}</p>
+        <form id="line-token-form" autocomplete="off">
+          <label style="display:grid;gap:4px;font-size:13px;font-weight:600">Channel access token (long-lived)
+            <input name="token" type="password" autocomplete="off" required placeholder="วาง token ที่นี่">
+          </label>
+          <p class="hint" style="margin:8px 0">ระบบตรวจกับ LINE ก่อนบันทึก และไม่แสดง token กลับมาอีก</p>
+          <button class="btn primary" type="submit">บันทึกและตรวจสอบ</button>
+        </form>
+      </div>
+      <div class="notice" style="margin:16px auto">
         <h2>ตั้งค่า LINE Login</h2>
         <p>จัดการ LIFF ID, Channel ID และ Channel Secret</p>
         <a class="btn primary" href="/admin-config.html" style="text-decoration:none;display:inline-block">เปิดหน้าตั้งค่า</a>
       </div>`;
     };
+
+    view.addEventListener("submit", async (e) => {
+      if (e.target.id !== "line-token-form") return;
+      e.preventDefault();
+      const btn = e.target.querySelector("button");
+      btn.disabled = true;
+      try {
+        const r = await api("line.saveToken", { token: new FormData(e.target).get("token") });
+        toast(`บันทึกแล้ว: ${r.name} (${r.basicId})`);
+        await views.settings();
+      } catch (err) { toast(err.message); btn.disabled = false; }
+    });
 
     // ── Events ──
     view.addEventListener("click", async (e) => {

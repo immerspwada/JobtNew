@@ -179,7 +179,12 @@ module.exports = async function handler(req, res) {
         const id = str(body.job?.id, 60);
         const query = id
           ? supabase.from("jobs").update(job).eq("id", id)
-          : supabase.from("jobs").insert({ ...job, id: `job-${Date.now().toString(36)}` });
+          : supabase.from("jobs").insert({
+              ...job,
+              id: `job-${Date.now().toString(36)}`,
+              status: "published", // platform-created jobs go live immediately
+              published_at: new Date().toISOString(),
+            });
         const { data, error } = await query.select().single();
         if (error) throw error;
         return sendJson(res, 200, { job: data });
@@ -259,6 +264,36 @@ module.exports = async function handler(req, res) {
           }
         }
         return sendJson(res, 200, { ok: true, notify });
+      }
+
+      case "line.status": {
+        const token = await lineToken(supabase);
+        if (!token) return sendJson(res, 200, { configured: false });
+        try {
+          const r = await fetch("https://api.line.me/v2/bot/info", { headers: { Authorization: `Bearer ${token}` } });
+          if (!r.ok) return sendJson(res, 200, { configured: true, valid: false });
+          const info = await r.json();
+          return sendJson(res, 200, { configured: true, valid: true, name: info.displayName, basicId: info.basicId });
+        } catch {
+          return sendJson(res, 200, { configured: true, valid: null });
+        }
+      }
+
+      case "line.saveToken": {
+        const token = str(body.token, 500);
+        if (!/^[A-Za-z0-9+/=]{100,400}$/.test(token))
+          return sendJson(res, 400, { error: "invalid_input", message: "รูปแบบ token ไม่ถูกต้อง (ต้องเป็น Channel access token แบบ long-lived)" });
+
+        const r = await fetch("https://api.line.me/v2/bot/info", { headers: { Authorization: `Bearer ${token}` } });
+        if (!r.ok)
+          return sendJson(res, 400, { error: "invalid_token", message: "LINE ไม่ยอมรับ token นี้ ตรวจสอบว่าคัดลอกครบและเป็นของช่อง Messaging API" });
+        const info = await r.json();
+
+        const { error } = await supabase
+          .from("app_config")
+          .upsert({ key: "line_messaging_token", value: token, updated_by: auth.user.id }, { onConflict: "key" });
+        if (error) throw error;
+        return sendJson(res, 200, { ok: true, name: info.displayName, basicId: info.basicId });
       }
 
       case "users.list": {
