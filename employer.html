@@ -229,6 +229,10 @@
 
     let regFiles = [], supabase, me = null, jobs = [], allApps = [], tab = "home";
     const isNew = (a) => a.status === "submitted" || !STATUS[a.status];
+    // A published job past its expiry date is no longer on the site, so it never counts as "live".
+    const isExpired = (j) => j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
+    const isLive = (j) => j.status === "published" && !isExpired(j);
+    let dataAt = 0; // when jobs/applications were last fetched; tab switches reuse them instead of refetching
 
     function toast(msg) {
       const t = $("#toast"); t.textContent = msg; t.classList.add("show");
@@ -349,13 +353,23 @@
       });
     }
 
-    async function showDashboard() {
-      $("#logout").classList.remove("hidden");
+    async function loadData() {
+      // Jobs and applicants are only available once the shop is approved: don't ask (and don't show an error) before that.
+      if (me.employer.status !== "approved") { jobs = []; allApps = []; dataAt = Date.now(); return; }
       const [jr, ar] = await Promise.allSettled([api("jobs.list"), api("applications.list")]);
       if (jr.status === "fulfilled") jobs = jr.value.jobs; else toast(jr.reason.message);
-      allApps = ar.status === "fulfilled" ? ar.value.applications : [];
+      if (ar.status === "fulfilled") allApps = ar.value.applications;
+      dataAt = Date.now();
+    }
+
+    async function showDashboard({ refresh = false } = {}) {
+      $("#logout").classList.remove("hidden");
+      if (refresh || !dataAt) {
+        if (!$("#panel")) app.innerHTML = '<div class="card center muted">กำลังโหลด…</div>';
+        await loadData();
+      }
       const newCount = allApps.filter(isNew).length;
-      const open = jobs.filter((j) => j.status === "published").length;
+      const open = jobs.filter(isLive).length;
       const pend = jobs.filter((j) => j.status === "pending").length;
       const total = jobs.reduce((n, j) => n + (j.applicants || 0), 0);
       app.innerHTML = `<div class="hero">
@@ -382,8 +396,8 @@
       const panel = $("#panel");
       const apps = allApps;
       const now = Date.now(), DAY = 864e5;
-      const count = (st) => jobs.filter((j) => j.status === st).length;
-      const expired = (j) => j.status === "published" && j.expires_at && new Date(j.expires_at) < now;
+      const count = (st) => jobs.filter((j) => (st === "published" ? isLive(j) : j.status === st)).length;
+      const expired = isExpired;
       const soon = jobs.filter((j) => j.status === "published" && j.expires_at && !expired(j) && new Date(j.expires_at) - now < 5 * DAY);
       const sentBack = jobs.filter((j) => j.status === "draft");
       const newApps = apps.filter(isNew);
@@ -435,7 +449,7 @@
         if (rp) return showJobForm({ ...jobs.find((j) => j.id === rp.dataset.repost), id: "", status: "new" });
         if (vw) { tab = "apps"; appsOnlyNew = false; appsFilter = vw.dataset.view; return showDashboard(); }
         if (cl && confirm("ปิดรับสมัครงานนี้? งานจะหายจากหน้าเว็บ")) {
-          try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); showDashboard(); } catch (err) { toast(err.message); }
+          try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); showDashboard({ refresh: true }); } catch (err) { toast(err.message); }
         }
       };
     }
@@ -492,6 +506,7 @@
       app.innerHTML = `<div class="landing"><h1>ส่งประกาศแล้ว</h1>
         <p class="muted">แอดมินจะตรวจสอบ แล้วประกาศจะขึ้นหน้าเว็บ ดูสถานะได้ที่หน้า "ภาพรวม"</p>
         <button class="btn primary" id="back">ดูสถานะประกาศ</button> <button class="btn" id="more">ลงประกาศอีกงาน</button></div>`;
+      dataAt = 0; // the new/edited job must show up on the next dashboard view
       $("#back").onclick = () => { tab = "home"; showDashboard(); };
       $("#more").onclick = () => showJobForm();
     }
@@ -557,6 +572,7 @@
       panel.querySelectorAll(".chips [data-f]").forEach((c) => { c.onclick = () => { appsOnlyNew = c.dataset.f === "new"; renderApps(); }; });
       panel.onchange = async (e) => {
         const sel = e.target.closest("[data-app]"); if (!sel) return;
+        sel.disabled = true; // one change at a time per applicant
         try {
           const r = await api("applications.setStatus", { id: sel.dataset.app, status: sel.value });
           const rec = allApps.find((x) => x.id === sel.dataset.app); if (rec) rec.status = sel.value;
@@ -565,6 +581,7 @@
           const why = { no_line: "ผู้สมัครไม่ได้ผูก LINE", rejected: "ผู้สมัครยังไม่ได้เพิ่มเพื่อน LINE OA", quota: "โควตาข้อความเต็ม", no_token: "ยังไม่ได้ตั้งค่า LINE", network: "เชื่อมต่อ LINE ไม่ได้" };
           toast("อัปเดตแล้ว" + (r.notify.sent ? " · แจ้งผู้สมัครทาง LINE แล้ว" : r.notify.reason === "unchanged" ? "" : ` · ไม่ได้ส่ง LINE (${why[r.notify.reason] || r.notify.reason})`));
         } catch (err) { toast(err.message); renderApps(); }
+        sel.disabled = false;
       };
     }
 
@@ -585,12 +602,20 @@
         me = await api("me");
         if (!me.employer) return showRegister();
         $("#logout").classList.remove("hidden");
+        dataAt = 0;
         showDashboard();
       } catch (err) {
         if (err.status === 401 || err.status === 403) return showLogin("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
         app.innerHTML = `<div class="card center">โหลดไม่สำเร็จ: ${esc(err.message)}<br><br><button class="btn" onclick="location.reload()">ลองใหม่</button></div>`;
       }
     }
+
+    // Coming back to the page after a while: pick up admin decisions (shop approved, job published) and new applicants.
+    document.addEventListener("visibilitychange", async () => {
+      if (document.hidden || !me?.employer || !$("#panel") || tab === "shop" || Date.now() - dataAt < 60000) return;
+      try { const fresh = await api("me"); if (fresh.employer) me = fresh; } catch { return; }
+      showDashboard({ refresh: true });
+    });
 
     $("#logout").onclick = () => logout();
     await loadConfig();

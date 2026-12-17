@@ -22,7 +22,8 @@ async function requireAdmin(req, supabase) {
   const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
   if (!match) return { error: 401, code: "missing_token" };
 
-  const { data, error } = await supabase.auth.getUser(match[1]);
+  const { data, error } = await supabase.auth.getUser(match[1]).catch(() => ({ error: { status: 503 } }));
+  if (error?.status === 503) return { error: 503, code: "service_unavailable" };
   if (error || !data?.user) return { error: 401, code: "invalid_token" };
 
   const { data: profile } = await supabase
@@ -167,7 +168,7 @@ module.exports = async function handler(req, res) {
           ? supabase.from("jobs").update(job).eq("id", id)
           : supabase.from("jobs").insert({
               ...job,
-              id: `job-${Date.now().toString(36)}`,
+              id: `job-${Date.now().toString(36)}${require("node:crypto").randomBytes(3).toString("hex")}`,
               status: "published", // platform-created jobs go live immediately
               published_at: new Date().toISOString(),
             });
@@ -311,16 +312,35 @@ module.exports = async function handler(req, res) {
           await notifyUser(supabase, data.owner_id, `✅ ร้าน “${data.company_name}” ได้รับอนุมัติแล้ว\nลงประกาศหางานได้ที่ ${SITE_URL}/employer`);
         else if (status === "suspended")
           await notifyUser(supabase, data.owner_id, `⛔ บัญชีนายจ้าง “${data.company_name}” ถูกระงับ\nงานที่เปิดอยู่ถูกปิดแล้ว กรุณาติดต่อผู้ดูแลระบบ`);
-        // Suspending an employer takes their live jobs off the site.
-        if (status === "suspended")
+        // An employer that is not approved (suspended, or sent back to review) has no live jobs on the site.
+        if (status !== "approved")
           await supabase.from("jobs").update({ status: "closed" }).eq("employer_id", data.id).in("status", ["pending", "published"]);
+        return sendJson(res, 200, { employer: data });
+      }
+
+      // Rename a shop / change its province. Job cards copy the shop name, so they are updated too.
+      case "employers.update": {
+        const id = str(body.id, 60);
+        const company_name = str(body.company_name, 120);
+        const province = str(body.province, 40);
+        if (company_name.length < 2) return sendJson(res, 400, { error: "invalid_input", message: "ชื่อร้านอย่างน้อย 2 ตัวอักษร" });
+        if (!["นราธิวาส", "ยะลา", "ปัตตานี"].includes(province)) return sendJson(res, 400, { error: "invalid_input", message: "เลือกจังหวัด นราธิวาส ยะลา หรือปัตตานี" });
+        const { data, error } = await supabase.from("employers").update({ company_name, province }).eq("id", id).select().maybeSingle();
+        if (error) throw error;
+        if (!data) return sendJson(res, 404, { error: "not_found" });
+        await supabase.from("jobs").update({ company: company_name, logo: company_name.slice(0, 2).toUpperCase() }).eq("employer_id", id);
         return sendJson(res, 200, { employer: data });
       }
 
       case "jobs.review": {
         const id = str(body.id, 60);
-        const { data: job } = await supabase.from("jobs").select("id, status, owner_id").eq("id", id).maybeSingle();
+        const { data: job } = await supabase.from("jobs").select("id, status, owner_id, employer_id").eq("id", id).maybeSingle();
         if (!job) return sendJson(res, 404, { error: "not_found" });
+        if (body.decision === "approve" && job.employer_id) {
+          const { data: emp } = await supabase.from("employers").select("status").eq("id", job.employer_id).maybeSingle();
+          if (emp && emp.status !== "approved")
+            return sendJson(res, 400, { error: "employer_not_approved", message: "อนุมัติร้านนี้ก่อน จึงจะเผยแพร่งานของร้านได้" });
+        }
         let patch;
         if (body.decision === "approve") {
           const now = new Date();

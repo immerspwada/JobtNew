@@ -34,11 +34,20 @@ const list = (v) =>
     .filter(Boolean)
     .slice(0, 30);
 const digits = (v) => String(v || "").replace(/\D/g, "");
+const newJobId = () => `job-${Date.now().toString(36)}${crypto.randomBytes(3).toString("hex")}`;
+// "Active" = takes a slot: waiting for review, or published and not yet expired.
+async function activeJobCount(supabase, uid, exceptId = "") {
+  const { data } = await supabase.from("jobs").select("id, status, expires_at").eq("owner_id", uid).in("status", ["pending", "published"]);
+  const now = Date.now();
+  return (data || []).filter((j) => j.id !== exceptId && (j.status === "pending" || !j.expires_at || new Date(j.expires_at).getTime() > now)).length;
+}
 
 async function requireUser(req, supabase) {
   const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
   if (!match) return { error: 401, code: "missing_token" };
-  const { data, error } = await supabase.auth.getUser(match[1]);
+  // A slow or unreachable auth server must give a clean 503, not crash the function.
+  const { data, error } = await supabase.auth.getUser(match[1]).catch(() => ({ error: { status: 503 } }));
+  if (error?.status === 503) return { error: 503, code: "service_unavailable" };
   if (error || !data?.user) return { error: 401, code: "invalid_token" };
   if (data.user.is_anonymous) return { error: 403, code: "login_required" };
   return { user: data.user };
@@ -122,6 +131,7 @@ module.exports = async function handler(req, res) {
       if (!PROVINCES.includes(row.province)) return sendJson(res, 400, { error: "invalid_input", message: "เลือกจังหวัด" });
 
       const { data, error } = await supabase.from("employers").insert(row).select().single();
+      if (error?.code === "23505") return sendJson(res, 409, { error: "already_registered", message: "คุณลงทะเบียนนายจ้างแล้ว" }); // double tap
       if (error) throw error;
       await supabase.from("profiles").update({ role: "employer" }).eq("id", uid);
       return sendJson(res, 200, { employer: data });
@@ -150,6 +160,13 @@ module.exports = async function handler(req, res) {
         const up = await supabase.storage.from(MEDIA_BUCKET).upload(path, dec.buffer, { contentType: "image/jpeg" });
         if (up.error) throw up.error;
         next = [...images, supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl];
+        const { data, error } = await supabase.from("employers").update({ images: next }).eq("owner_id", uid).select().single();
+        if (error) {
+          await supabase.storage.from(MEDIA_BUCKET).remove([path]); // don't leave an orphan file behind
+          if (error.code === "23514") return sendJson(res, 400, { error: "limit", message: `ใส่รูปได้สูงสุด ${MAX_IMAGES} รูป` });
+          throw error;
+        }
+        return sendJson(res, 200, { employer: data });
       } else if (body.action === "employer.image.remove") {
         if (!images.includes(body.url)) return sendJson(res, 404, { error: "not_found" });
         next = images.filter((u) => u !== body.url);
@@ -195,8 +212,12 @@ module.exports = async function handler(req, res) {
 
         const id = str(body.job?.id, 60);
         if (id) {
-          const { data: existing } = await supabase.from("jobs").select("id, status").eq("id", id).eq("owner_id", uid).maybeSingle();
+          const { data: existing } = await supabase.from("jobs").select("id, status, expires_at").eq("id", id).eq("owner_id", uid).maybeSingle();
           if (!existing) return sendJson(res, 404, { error: "not_found" });
+          // Re-sending a closed, sent-back or expired job takes a slot again, so it counts toward the limit.
+          const holdsSlot = existing.status === "pending" || (existing.status === "published" && (!existing.expires_at || new Date(existing.expires_at) > new Date()));
+          if (!holdsSlot && (await activeJobCount(supabase, uid, id)) >= MAX_ACTIVE_JOBS)
+            return sendJson(res, 400, { error: "limit", message: `ประกาศงานที่เปิดอยู่ได้สูงสุด ${MAX_ACTIVE_JOBS} งาน ปิดงานเก่าก่อน` });
           // Any edit goes back to review so approved text can't be swapped afterwards.
           const { data, error } = await supabase
             .from("jobs")
@@ -209,17 +230,12 @@ module.exports = async function handler(req, res) {
           return sendJson(res, 200, { job: data });
         }
 
-        const { count } = await supabase
-          .from("jobs")
-          .select("*", { count: "exact", head: true })
-          .eq("owner_id", uid)
-          .in("status", ["pending", "published"]);
-        if ((count || 0) >= MAX_ACTIVE_JOBS)
-          return sendJson(res, 400, { error: "limit", message: `ประกาศงานที่เปิดอยู่ได้สูงสุด ${MAX_ACTIVE_JOBS} งาน` });
+        if ((await activeJobCount(supabase, uid)) >= MAX_ACTIVE_JOBS)
+          return sendJson(res, 400, { error: "limit", message: `ประกาศงานที่เปิดอยู่ได้สูงสุด ${MAX_ACTIVE_JOBS} งาน ปิดงานเก่าก่อน` });
 
         const { data, error } = await supabase
           .from("jobs")
-          .insert({ ...job, id: `job-${Date.now().toString(36)}`, owner_id: uid, employer_id: employer.id, status: "pending" })
+          .insert({ ...job, id: newJobId(), owner_id: uid, employer_id: employer.id, status: "pending" })
           .select()
           .single();
         if (error) throw error;

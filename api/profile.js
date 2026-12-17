@@ -17,7 +17,9 @@ const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 async function requireUser(req, supabase) {
   const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
   if (!match) return { error: 401, code: "missing_token" };
-  const { data, error } = await supabase.auth.getUser(match[1]);
+  // A slow or unreachable auth server must give a clean 503, not crash the function.
+  const { data, error } = await supabase.auth.getUser(match[1]).catch(() => ({ error: { status: 503 } }));
+  if (error?.status === 503) return { error: 503, code: "service_unavailable" };
   if (error || !data?.user) return { error: 401, code: "invalid_token" };
   if (data.user.is_anonymous) return { error: 403, code: "login_required" };
   return { user: data.user };

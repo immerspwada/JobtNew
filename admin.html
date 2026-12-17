@@ -355,13 +355,13 @@
     $("#app").classList.remove("hidden");
     $("#logout-btn").onclick = async () => { await supabase.auth.signOut(); location.reload(); };
     // Replacement for window.prompt(), which some in-app browsers do not support.
-    const ask = (title, hint, { password = false } = {}) => new Promise((resolve) => {
+    const ask = (title, hint, { password = false, value = "" } = {}) => new Promise((resolve) => {
       const dlg = $("#ask-dialog"), input = $("#ask-input");
       $("#ask-title").textContent = title;
       $("#ask-hint").textContent = hint;
       input.type = password ? "password" : "text";
       input.autocomplete = password ? "new-password" : "off";
-      input.value = "";
+      input.value = value;
       let result = null;
       $("#ask-form").onsubmit = () => { result = input.value; };
       $("#ask-cancel").onclick = () => dlg.close();
@@ -517,6 +517,15 @@
         await setEmp(e, "suspended", note);
       } });
       if (e.status !== "approved") actions.push({ label: "อนุมัติ", cls: "primary", fn: () => setEmp(e, "approved") });
+      actions.unshift({ label: "แก้ชื่อ/จังหวัด", cls: "", fn: async () => {
+        const name = await ask("ชื่อร้าน", "ชื่อนี้จะแสดงบนประกาศงานทุกงานของร้าน", { value: e.company_name });
+        if (name === null) return false;
+        const prov = await ask("จังหวัด", "นราธิวาส ยะลา หรือ ปัตตานี", { value: e.province });
+        if (prov === null) return false;
+        await api("employers.update", { id: e.id, company_name: name.trim(), province: prov.trim() });
+        toast("แก้ไขแล้ว · อัปเดตชื่อบนประกาศงานของร้านด้วย");
+        await views.approvals();
+      } });
       showReview(body, actions);
     }
 
