@@ -1,4 +1,7 @@
 {
+  "regions": [
+    "dub1"
+  ],
   "framework": null,
   "outputDirectory": ".",
   "headers": [

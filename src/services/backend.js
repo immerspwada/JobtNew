@@ -7,7 +7,7 @@
  *  3. In-browser localStorage fallback — fully offline
  */
 
-import { isSupabaseEnabled, config } from "../config.js";
+import { isSupabaseEnabled, config, loadConfig } from "../config.js";
 import { jobsSeed } from "../data/jobs.js";
 import { loadLocalState, persistLocalState } from "../lib/safe-storage.js";
 import { getSupabaseClient, requireSupabaseUser } from "./supabase.js";
@@ -95,6 +95,17 @@ export const authService = {
 
 export const jobService = {
   async listJobs() {
+    // Fast path: the CDN-cached public endpoint (no config / session needed, includes shop logos + photos).
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      const res = await fetch("/api/jobs", { signal: ctl.signal }).finally(() => clearTimeout(timer));
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) return data;
+      }
+    } catch { /* fall through to the direct database query */ }
+    await loadConfig();
     if (isSupabaseEnabled()) {
       console.log("[jobService] fetching from Supabase:", config.supabaseUrl?.slice(0, 40));
       const supabase = getSupabaseClient();

@@ -1372,7 +1372,20 @@ async function bootstrap() {
   syncUrl(state.view, true);
   renderSkeleton();
 
-  // 1. Load runtime config FIRST — must complete before any Supabase call
+  // Start the jobs request immediately (it needs neither config nor login) and paint the last
+  // known list at once, so a repeat visitor sees jobs before any network answer arrives.
+  const JOBS_CACHE_KEY = "jobthai-jobs-cache";
+  try {
+    const cached = JSON.parse(localStorage.getItem(JOBS_CACHE_KEY) || "null");
+    if (cached && Array.isArray(cached.jobs) && cached.jobs.length) {
+      state.jobs = cached.jobs;
+      state.loading = false;
+      render();
+    }
+  } catch { /* ignore a corrupt cache */ }
+  const jobsRequest = jobService.listJobs().then((jobs) => ({ jobs }), (err) => ({ err }));
+
+  // 1. Load runtime config — must complete before any Supabase call
   await loadConfig();
   console.log("[bootstrap] config ready | isSupabaseEnabled:", isSupabaseEnabled(), "| url:", config.supabaseUrl ? config.supabaseUrl.slice(0, 35) + "..." : "(empty)");
 
@@ -1411,14 +1424,16 @@ async function bootstrap() {
 
   // 5. Load jobs — must succeed for the app to be useful
   try {
-    state.jobs = await jobService.listJobs();
+    const result = await jobsRequest;
+    if (result.err) throw result.err;
+    state.jobs = result.jobs;
+    try { localStorage.setItem(JOBS_CACHE_KEY, JSON.stringify({ t: Date.now(), jobs: state.jobs })); } catch { /* storage full */ }
     console.log("[bootstrap] jobs loaded:", state.jobs.length);
   } catch (err) {
     trackError(err, { scope: "bootstrap_jobs" });
     console.error("[bootstrap] job load failed:", err.message);
     // err.message already contains user-friendly text from jobService
-    state.jobs = [];
-    state._jobLoadError = err.message;
+    if (!state.jobs.length) state._jobLoadError = err.message; // keep the cached list if we have one
   }
 
   // Show the jobs right away; auth / saved / applications / LINE load in the background
