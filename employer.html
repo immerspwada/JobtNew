@@ -38,6 +38,24 @@
     .steps { list-style:none; margin:14px 0 0; padding:0; display:grid; gap:10px; }
     .steps li { display:grid; gap:2px; padding:10px 12px; border-radius:12px; background:var(--brand-softer); border-left:4px solid var(--brand); }
     .steps b { font-size:14px; } .steps span { font-size:13px; color:var(--muted); }
+    .landing { max-width:460px; margin:24px auto 0; }
+    .landing h1 { font-size:26px; margin:0 0 6px; letter-spacing:-.3px; }
+    .landing .btn.line, .landing .btn.primary { margin-top:18px; }
+    .flow { list-style:none; margin:20px 0 4px; padding:0; counter-reset:f; }
+    .flow li { position:relative; padding:0 0 18px 40px; counter-increment:f; }
+    .flow li::before { content:counter(f); position:absolute; left:0; top:0; width:28px; height:28px; border-radius:50%; background:var(--brand-soft); color:var(--brand-text); display:grid; place-items:center; font-weight:700; font-size:14px; }
+    .flow li::after { content:""; position:absolute; left:13px; top:32px; bottom:4px; width:2px; background:var(--line); }
+    .flow li:last-child::after { display:none; }
+    .flow li b { display:block; font-size:15px; } .flow li span { font-size:13px; color:var(--muted); }
+    .flow li.done::before { content:"✓"; background:var(--brand); color:var(--on-brand); }
+    .flow li.now::before { background:var(--brand); color:var(--on-brand); }
+    #wz { max-width:460px; margin:0 auto; }
+    .wprog { height:4px; background:var(--line); border-radius:4px; overflow:hidden; }
+    .wprog i { display:block; height:100%; background:var(--brand); width:0; transition:width .25s; }
+    .wmeta { display:flex; justify-content:space-between; align-items:center; margin:8px 0 18px; font-size:13px; color:var(--muted); }
+    .linkbtn { border:0; background:none; font:inherit; font-size:13px; color:var(--muted); cursor:pointer; text-decoration:underline; padding:0; }
+    .wstep { display:none; } .wstep.on { display:block; }
+    .wstep h2 { margin:0 0 4px; font-size:22px; letter-spacing:-.2px; }
     .gallery { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
     .gimg { position:relative; width:96px; height:96px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#f4f6f8; }
     .gimg img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -178,64 +196,91 @@
       return Boolean(session && !session.user.is_anonymous);
     }
 
+    // ── Step-by-step wizard: one short question group per screen ──
+    function wizard({ steps, submitLabel, onSubmit, onCancel, top = "" }) {
+      app.innerHTML = `${top}<form id="wz" novalidate>
+        <div class="wprog"><i></i></div>
+        <div class="wmeta"><span id="wn"></span><button type="button" class="linkbtn" id="wcancel">ยกเลิก</button></div>
+        ${steps.map((st, k) => `<section class="wstep" data-k="${k}"><h2>${st.title}</h2>${st.hint ? `<p class="muted">${st.hint}</p>` : ""}${st.html}</section>`).join("")}
+        <div class="formbar"><button type="button" class="btn" id="wback">ย้อนกลับ</button><button type="submit" class="btn primary" id="wnext"></button></div></form>`;
+      const form = $("#wz"); let i = 0;
+      const show = (n) => {
+        i = n;
+        form.querySelectorAll(".wstep").forEach((el, k) => el.classList.toggle("on", k === i));
+        form.querySelector(".wprog i").style.width = `${((i + 1) / steps.length) * 100}%`;
+        $("#wn").textContent = `ขั้นที่ ${i + 1} จาก ${steps.length}`;
+        $("#wback").classList.toggle("hidden", i === 0);
+        $("#wnext").textContent = i === steps.length - 1 ? submitLabel : "ถัดไป";
+        window.scrollTo(0, 0);
+        form.querySelector(".wstep.on input:not([type=file]):not([type=checkbox]), .wstep.on select")?.focus({ preventScroll: true });
+      };
+      $("#wback").onclick = () => show(i - 1);
+      $("#wcancel").onclick = onCancel;
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        for (const el of form.querySelectorAll(".wstep.on input, .wstep.on select, .wstep.on textarea")) {
+          if (!el.checkValidity()) return el.reportValidity();
+        }
+        if (i < steps.length - 1) return show(i + 1);
+        const btn = $("#wnext"); btn.disabled = true;
+        try { await onSubmit(form); } catch (err) { toast(err.message); btn.disabled = false; }
+      };
+      show(0);
+    }
+
     // ── Screens ──
     function showLogin(msg = "") {
       $("#logout").classList.add("hidden");
-      app.innerHTML = `<div class="card center">
-        <h2>ลงประกาศหางานฟรี</h2>
-        <p class="muted">สำหรับร้านค้า/บริษัทในปัตตานี ยะลา นราธิวาส<br>เข้าสู่ระบบด้วย LINE เพื่อเริ่มต้น</p>
+      app.innerHTML = `<div class="landing"><h1>ลงประกาศหางานฟรี</h1>
+        <p class="muted">ถึงคนหางานใน ปัตตานี ยะลา นราธิวาส ผู้สมัครติดต่อคุณผ่าน LINE</p>
+        <ol class="flow"><li><b>ลงทะเบียนร้าน</b><span>กรอกข้อมูล 3 ขั้นตอนสั้นๆ</span></li>
+          <li><b>แอดมินตรวจสอบ</b><span>ภายใน 1 วันทำการ แจ้งผลทาง LINE</span></li>
+          <li><b>ลงประกาศงาน</b><span>ประกาศขึ้นหน้าเว็บ รับผู้สมัครทาง LINE</span></li></ol>
         ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}
-        <button class="btn line" id="login">เข้าสู่ระบบด้วย LINE</button></div>`;
+        <button class="btn line" id="login">เริ่มต้นด้วย LINE</button>
+        <p class="muted" style="text-align:center;margin-top:10px">ใช้บัญชี LINE เดิม ไม่ต้องสมัครสมาชิกใหม่</p></div>`;
       $("#login").onclick = async (e) => {
         e.target.disabled = true; e.target.textContent = "กำลังเข้าสู่ระบบ…";
         sessionStorage.setItem("employer-login", "1"); // we come back here after the LINE redirect
         const r = await loginWithLine();
         if (r) return start();
-        e.target.disabled = false; e.target.textContent = "เข้าสู่ระบบด้วย LINE";
-        // r === null: either redirecting to LINE or an error
+        e.target.disabled = false; e.target.textContent = "เริ่มต้นด้วย LINE";
       };
     }
 
     function showRegister() {
       $("#logout").classList.remove("hidden");
-      app.innerHTML = `<div class="card"><h2>ลงประกาศหางานฟรี</h2>
-        <p class="muted">ถึงคนหางานใน ปัตตานี ยะลา นราธิวาส ผู้สมัครติดต่อผ่าน LINE<br>ขั้นตอน: ลงทะเบียน → แอดมินอนุมัติภายใน 1 วันทำการ → ลงประกาศ</p>
-        <form id="reg">
-          <label>ชื่อร้าน / บริษัท *</label><input name="company_name" required maxlength="120" autocomplete="organization">
-          <div class="grid2">
-            <div><label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" autocomplete="name"></div>
-            <div><label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" autocomplete="tel"></div>
-          </div>
-          <label>จังหวัด *</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>
-          <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>
-          <label>โลโก้หรือรูปร้าน <span class="muted">(ไม่บังคับ สูงสุด 3 รูป)</span></label>
-          <input type="file" id="reg-imgs" accept="image/*" multiple>
-          <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลที่กรอกเป็นความจริง รวมถึงจะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>
-          <div class="formbar"><button class="btn primary" type="submit">ส่งขออนุมัติ</button></div>
-        </form></div>`;
-      $("#reg").onsubmit = async (e) => {
-        e.preventDefault();
-        const btn = e.target.querySelector("button"); btn.disabled = true;
-        try {
-          const fd = new FormData(e.target); fd.delete("consent");
-          const files = [...$("#reg-imgs").files].slice(0, 3);
-          const imgs = []; for (const f of files) imgs.push(await compressJpeg(f));
+      wizard({
+        submitLabel: "ส่งขออนุมัติ",
+        onCancel: () => { location.href = "/"; },
+        steps: [
+          { title: "ร้านของคุณชื่ออะไร", html: `<label>ชื่อร้าน / บริษัท</label><input name="company_name" required minlength="2" maxlength="120" autocomplete="organization">
+            <label>จังหวัด</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>` },
+          { title: "ให้ผู้สมัครติดต่อใคร", html: `<label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" autocomplete="name">
+            <label>เบอร์โทร</label><input name="phone" required inputmode="numeric" maxlength="12" autocomplete="tel" placeholder="08x xxx xxxx">
+            <label>เกี่ยวกับร้าน <span class="muted">(ไม่บังคับ)</span></label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>` },
+          { title: "เพิ่มโลโก้หรือรูปร้าน", hint: "ไม่บังคับ ใส่ได้สูงสุด 3 รูป รูปแรกเป็นโลโก้ เพิ่มทีหลังได้", html: `<input type="file" id="reg-imgs" accept="image/*" multiple>
+            <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลเป็นความจริง จะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>` },
+        ],
+        onSubmit: async (form) => {
+          const fd = new FormData(form); fd.delete("consent");
+          const imgs = []; for (const f of [...$("#reg-imgs").files].slice(0, 3)) imgs.push(await compressJpeg(f));
           await api("register", Object.fromEntries(fd));
           for (const image of imgs) { try { await api("employer.image.add", { image }); } catch { /* optional */ } }
-          toast("ส่งข้อมูลแล้ว"); await start();
-        }
-        catch (err) { toast(err.message); btn.disabled = false; }
-      };
+          await start();
+        },
+      });
     }
 
     function showWaiting(emp) {
       const suspended = emp.status === "suspended";
-      app.innerHTML = `<div class="card center">
-        <h2>${suspended ? "บัญชีถูกระงับ" : "รอแอดมินอนุมัติ"}</h2>
+      app.innerHTML = `<div class="landing"><h1>${suspended ? "บัญชีถูกระงับ" : "ส่งข้อมูลเรียบร้อย"}</h1>
         <p class="muted">${esc(emp.company_name)} · ${esc(emp.province)}</p>
-        <p>${suspended ? "ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล" : "เราจะตรวจสอบข้อมูลของคุณและแจ้งผลทาง LINE เมื่ออนุมัติแล้วกลับมาที่หน้านี้เพื่อลงประกาศ"}</p>
+        ${suspended ? `<p>ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล</p>` : `<ol class="flow"><li class="done"><b>ลงทะเบียนร้านแล้ว</b></li>
+          <li class="now"><b>แอดมินกำลังตรวจสอบ</b><span>แจ้งผลทาง LINE ภายใน 1 วันทำการ</span></li>
+          <li><b>ลงประกาศงาน</b><span>ทำได้หลังอนุมัติ</span></li></ol>`}
         ${emp.review_note ? `<div class="note">${esc(emp.review_note)}</div>` : ""}
-        <div class="actions" style="justify-content:center"><button class="btn" id="refresh">ตรวจสอบสถานะอีกครั้ง</button></div></div>`;
+        <button class="btn" id="refresh">ตรวจสอบสถานะอีกครั้ง</button></div>`;
       $("#refresh").onclick = start;
     }
 
@@ -268,8 +313,9 @@
             <div class="meta"><span>${esc(j.location)}</span><span>${esc(j.salary)}</span><span>ผู้สมัคร ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
             <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;
-        }).join("")}` : `<div class="card center"><h2>ยังไม่มีประกาศ</h2><p class="muted">กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p></div>`);
+        }).join("")}` : `<div class="card center"><h2>ลงประกาศงานแรกของคุณ</h2><p class="muted">ใช้เวลาไม่ถึง 2 นาที งานจะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p><button class="btn primary" id="add2">+ ลงประกาศงาน</button></div>`);
       $("#add").onclick = () => showJobForm();
+      if ($("#add2")) $("#add2").onclick = () => showJobForm();
       panel.onclick = async (e) => {
         const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]"), rp = e.target.closest("[data-repost]");
         if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
@@ -288,37 +334,36 @@
       const district = loc.replace(prov, "").replace(/[,\s]+$/, "").trim();
       const emp = (job?.tags || []).find((t) => EMPLOYMENT.includes(t)) || "";
       const edited = job?.id && job.status === "published";
-      app.innerHTML = `<div class="card"><h2>${job?.id ? "แก้ไขประกาศ" : "ลงประกาศงาน"}</h2>
-        ${edited ? `<div class="note">เมื่อแก้ไข ประกาศจะกลับไปรอแอดมินอนุมัติอีกครั้ง</div>` : ""}
-        <form id="jf">
-          <label>ตำแหน่งงาน *</label><input name="title" required maxlength="120" value="${v("title")}" placeholder="เช่น พนักงานเสิร์ฟ">
-          <div class="grid2">
-            <div><label>หมวดหมู่ *</label><select name="category">${CATEGORIES.map((c) => `<option ${job?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-            <div><label>ประเภทการจ้าง</label><select name="employment">${EMPLOYMENT.map((x) => `<option ${emp === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-          </div>
-          <label>รูปแบบงาน *</label><select name="mode">${MODES.map(([val, l]) => `<option value="${val}" ${job?.mode === val ? "selected" : ""}>${l}</option>`).join("")}</select>
-          <div class="grid2 keep">
-            <div><label>จังหวัด *</label><select name="province">${PROVINCES.map((x) => `<option ${prov === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-            <div><label>อำเภอ / ตำบล</label><input name="district" maxlength="80" value="${esc(district)}" placeholder="เช่น เมือง"></div>
-          </div>
-          <div class="grid2 keep">
-            <div><label>เงินเดือนต่ำสุด (บาท) *</label><input name="salary_min" type="number" min="0" required inputmode="numeric" value="${v("salary_min")}"></div>
-            <div><label>เงินเดือนสูงสุด (บาท) *</label><input name="salary_max" type="number" min="0" required inputmode="numeric" value="${v("salary_max")}"></div>
-          </div>
-          <label>รายละเอียดงาน *</label><textarea name="description" required maxlength="4000" placeholder="หน้าที่ เวลาทำงาน สวัสดิการ">${v("description")}</textarea>
-          <label>คุณสมบัติ (บรรทัดละข้อ)</label><textarea name="requirements">${esc((job?.requirements || []).join("\n"))}</textarea>
-          <input type="hidden" name="tags" value="${esc((job?.tags || []).filter((t) => !EMPLOYMENT.includes(t)).join("\n"))}">
-          <div class="formbar"><button class="btn" type="button" id="cancel">ยกเลิก</button><button class="btn primary" type="submit">${job?.id ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ"}</button></div>
-        </form></div>`;
-      $("#cancel").onclick = showDashboard;
-      $("#jf").onsubmit = async (e) => {
-        e.preventDefault();
-        const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
-        try {
-          await api("jobs.save", { job: { ...Object.fromEntries(new FormData(e.target)), id: job?.id || "" } });
-          toast("ส่งให้แอดมินตรวจสอบแล้ว"); tab = "jobs"; showDashboard();
-        } catch (err) { toast(err.message); btn.disabled = false; }
-      };
+      wizard({
+        top: edited ? `<div class="note" style="margin-bottom:14px">เมื่อแก้ไข ประกาศจะกลับไปรอแอดมินอนุมัติอีกครั้ง</div>` : "",
+        submitLabel: job?.id ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ",
+        onCancel: showDashboard,
+        steps: [
+          { title: "รับสมัครตำแหน่งอะไร", html: `<label>ตำแหน่งงาน</label><input name="title" required maxlength="120" value="${v("title")}" placeholder="เช่น พนักงานเสิร์ฟ">
+            <label>หมวดหมู่</label><select name="category">${CATEGORIES.map((c) => `<option ${job?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select>
+            <label>ประเภทการจ้าง</label><select name="employment">${EMPLOYMENT.map((x) => `<option ${emp === x ? "selected" : ""}>${x}</option>`).join("")}</select>` },
+          { title: "ทำงานที่ไหน ค่าตอบแทนเท่าไร", html: `<label>รูปแบบงาน</label><select name="mode">${MODES.map(([val, l]) => `<option value="${val}" ${job?.mode === val ? "selected" : ""}>${l}</option>`).join("")}</select>
+            <div class="grid2 keep"><div><label>จังหวัด</label><select name="province">${PROVINCES.map((x) => `<option ${prov === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+            <div><label>อำเภอ / ตำบล</label><input name="district" maxlength="80" value="${esc(district)}" placeholder="เช่น เมือง"></div></div>
+            <div class="grid2 keep"><div><label>เงินเดือนต่ำสุด (บาท)</label><input name="salary_min" type="number" min="0" required inputmode="numeric" value="${v("salary_min")}"></div>
+            <div><label>เงินเดือนสูงสุด (บาท)</label><input name="salary_max" type="number" min="0" required inputmode="numeric" value="${v("salary_max")}"></div></div>` },
+          { title: "รายละเอียดงาน", html: `<label>หน้าที่ เวลาทำงาน สวัสดิการ</label><textarea name="description" required maxlength="4000">${v("description")}</textarea>
+            <label>คุณสมบัติ <span class="muted">(บรรทัดละข้อ ไม่บังคับ)</span></label><textarea name="requirements">${esc((job?.requirements || []).join("\n"))}</textarea>
+            <input type="hidden" name="tags" value="${esc((job?.tags || []).filter((t) => !EMPLOYMENT.includes(t)).join("\n"))}">` },
+        ],
+        onSubmit: async (form) => {
+          await api("jobs.save", { job: { ...Object.fromEntries(new FormData(form)), id: job?.id || "" } });
+          showJobDone();
+        },
+      });
+    }
+
+    function showJobDone() {
+      app.innerHTML = `<div class="landing"><h1>ส่งประกาศแล้ว</h1>
+        <p class="muted">แอดมินจะตรวจสอบ แล้วประกาศจะขึ้นหน้าเว็บ ดูสถานะได้ที่แท็บ "งานของฉัน"</p>
+        <button class="btn primary" id="back">ไปที่งานของฉัน</button> <button class="btn" id="more">ลงประกาศอีกงาน</button></div>`;
+      $("#back").onclick = () => { tab = "jobs"; showDashboard(); };
+      $("#more").onclick = () => showJobForm();
     }
 
     async function compressJpeg(file) {
