@@ -18,6 +18,18 @@ const LOCAL_USER = {
   resumeName: "",
 };
 
+/**
+ * fetch with a hard time limit. Without it a stalled Supabase/Storage call holds the function until Vercel
+ * kills it (10 s on Hobby) and the user gets an opaque 504; with it we fail fast with a normal JSON error.
+ */
+const REQUEST_TIMEOUT_MS = 9000;
+function timeoutFetch(input, init = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(new Error("upstream_timeout")), REQUEST_TIMEOUT_MS);
+  if (init.signal) init.signal.addEventListener("abort", () => ctl.abort(init.signal.reason), { once: true });
+  return fetch(input, { ...init, signal: ctl.signal }).finally(() => clearTimeout(timer));
+}
+
 // Singleton client — created once per cold start, not per request
 let _supabaseClient = null;
 
@@ -26,7 +38,7 @@ function getSupabase() {
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "").trim();
   if (!url || !key) return null;
   if (!_supabaseClient) {
-    _supabaseClient = createClient(url, key);
+    _supabaseClient = createClient(url, key, { global: { fetch: timeoutFetch } });
   }
   return _supabaseClient;
 }
@@ -70,4 +82,4 @@ async function getConfigValue(key) {
   }
 }
 
-module.exports = { LOCAL_USER, getSupabase, getConfigValue, jobsSeed, sendJson, thaiDate };
+module.exports = { LOCAL_USER, timeoutFetch, getSupabase, getConfigValue, jobsSeed, sendJson, thaiDate };

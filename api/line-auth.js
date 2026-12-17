@@ -15,7 +15,7 @@
  */
 
 const { createClient } = require("@supabase/supabase-js");
-const { getConfigValue } = require("./_db");
+const { getConfigValue, timeoutFetch } = require("./_db");
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -101,6 +101,7 @@ module.exports = async function handler(req, res) {
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: { fetch: timeoutFetch },
   });
 
   try {
@@ -167,7 +168,7 @@ module.exports = async function handler(req, res) {
     const publicClient = createClient(
       supabaseUrl,
       process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "",
-      { auth: { autoRefreshToken: false, persistSession: false } }
+      { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: timeoutFetch } }
     );
     const { data: verified, error: verifyError } = await publicClient.auth.verifyOtp({
       type: "magiclink",

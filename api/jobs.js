@@ -8,6 +8,17 @@ const openJobs = (q) =>
   q.eq("status", "published").or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
 module.exports = async function handler(req, res) {
+  try {
+    await serve(req, res);
+  } catch (err) {
+    console.error("[jobs]", err.message);
+    // Never let a CDN keep an error: the next request must retry the database.
+    for (const h of ["Cache-Control", "CDN-Cache-Control", "Vercel-CDN-Cache-Control"]) res.setHeader(h, "no-store");
+    if (!res.headersSent) sendJson(res, 503, { error: "service_unavailable", message: "โหลดรายการงานไม่สำเร็จ ลองใหม่อีกครั้ง" });
+  }
+};
+
+async function serve(req, res) {
   const id = req.query.id;
   const supabase = getSupabase();
 
@@ -23,12 +34,12 @@ module.exports = async function handler(req, res) {
   if (supabase) {
     if (id) {
       const { data, error } = await openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS).eq("id", id)).maybeSingle();
-      if (error) return sendJson(res, 500, { error: error.message });
+      if (error) throw error;
       if (!data) return sendJson(res, 404, { error: "ไม่พบงาน" });
       return sendJson(res, 200, (await withImages(supabase, [parseJob(data)]))[0]);
     }
     const { data, error } = await openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS)).order("created_at");
-    if (error) return sendJson(res, 500, { error: error.message });
+    if (error) throw error;
     return sendJson(res, 200, await withImages(supabase, data.map(parseJob)));
   }
 
@@ -38,7 +49,7 @@ module.exports = async function handler(req, res) {
     return job ? sendJson(res, 200, job) : sendJson(res, 404, { error: "ไม่พบงาน" });
   }
   return sendJson(res, 200, jobsSeed);
-};
+}
 
 /** Attach the employer's logo (first image) and shop photos to each job. */
 async function withImages(supabase, jobs) {
