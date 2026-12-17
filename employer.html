@@ -183,6 +183,8 @@
     .btn.sm.danger { color:var(--red); }
     .btn.primary.sm { background:var(--brand); color:var(--on-brand); padding:8px 16px; border-radius:99px; }
     .note { background:#fff7ed; }
+    .note.bad { background:#fef2f2; }
+    #panel > .note:first-child { margin:0 0 6px; }
     .contact { background:#f6f8f9; }
     #panel .card:has(.applicant) { border-top:1px solid var(--line); padding:16px 0; margin:0; }
     .gimg, .gadd { width:88px; height:88px; }
@@ -339,18 +341,6 @@
       });
     }
 
-    function showWaiting(emp) {
-      const suspended = emp.status === "suspended";
-      app.innerHTML = `<div class="landing"><h1>${suspended ? "บัญชีถูกระงับ" : "ส่งข้อมูลเรียบร้อย"}</h1>
-        <p class="muted">${esc(emp.company_name)} · ${esc(emp.province)}</p>
-        ${suspended ? `<p>ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล</p>` : `<ol class="flow"><li class="done"><b>ลงทะเบียนร้านแล้ว</b></li>
-          <li class="now"><b>แอดมินกำลังตรวจสอบ</b><span>แจ้งผลทาง LINE ภายใน 1 วันทำการ</span></li>
-          <li><b>ลงประกาศงาน</b><span>ทำได้หลังอนุมัติ</span></li></ol>`}
-        ${emp.review_note ? `<div class="note">${esc(emp.review_note)}</div>` : ""}
-        <button class="btn" id="refresh">ตรวจสอบสถานะอีกครั้ง</button></div>`;
-      $("#refresh").onclick = start;
-    }
-
     async function showDashboard() {
       $("#logout").classList.remove("hidden");
       try { ({ jobs } = await api("jobs.list")); } catch (err) { toast(err.message); }
@@ -393,18 +383,23 @@
         ...jobs.filter(expired).map((j) => ({ t: `“${j.title}” หมดอายุแล้ว กดเพื่อต่ออายุ`, go: () => showJobForm(j) })),
       ].filter(Boolean);
       const BADGE = (j) => (expired(j) ? ["หมดอายุ", "off"] : JOB_BADGE[j.status] || [j.status, ""]);
-      panel.innerHTML = `
+      const st = me.employer.status;
+      const banner = st === "approved" ? "" : st === "suspended"
+        ? `<div class="note bad"><b>บัญชีถูกระงับ</b><br>ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล${me.employer.review_note ? `<br>เหตุผล: ${esc(me.employer.review_note)}` : ""}</div>`
+        : `<div class="note"><b>แอดมินกำลังตรวจสอบร้านของคุณ</b><br>แจ้งผลทาง LINE ภายใน 1 วันทำการ · ลงประกาศงานได้หลังอนุมัติ${me.employer.review_note ? `<br>${esc(me.employer.review_note)}` : ""}<br><button type="button" class="linkbtn" id="recheck">ตรวจสอบสถานะอีกครั้ง</button></div>`;
+      panel.innerHTML = `${banner}
         <h2 class="hsec">ต้องดำเนินการ</h2>
         ${todo.length ? `<div class="todo">${todo.map((x, i) => `<button type="button" data-todo="${i}"><span>${esc(x.t)}</span><i>›</i></button>`).join("")}</div>` : `<p class="muted okline">✓ ไม่มีงานค้าง ทุกอย่างเรียบร้อย</p>`}
         <h2 class="hsec">สถานะ</h2>
         <div class="statline"><div><b>${count("published")}</b><span>เผยแพร่อยู่</span></div><div><b>${count("pending")}</b><span>รอแอดมินตรวจ</span></div><div><b>${apps.length}</b><span>ผู้สมัครทั้งหมด</span></div><div><b>${newApps.length}</b><span>รอตอบ</span></div></div>
         <h2 class="hsec">ประกาศของฉัน</h2>
         ${jobs.length ? jobs.map((j) => { const [l, c] = BADGE(j); return `<button type="button" class="jline" data-jv="${esc(j.id)}"><span><b>${esc(j.title)}</b><small>ผู้สมัคร ${j.applicants} คน</small></span><span class="badge ${c}">${l}</span></button>`; }).join("") : `<p class="muted">ยังไม่มีประกาศ</p>`}
-        <button class="btn primary wide" id="new-job">+ ลงประกาศงานใหม่</button>
+        ${st === "approved" ? `<button class="btn primary wide" id="new-job">+ ลงประกาศงานใหม่</button>` : ""}
         ${apps.length ? `<h2 class="hsec">ผู้สมัครล่าสุด</h2>${apps.slice(0, 3).map((a) => `<div class="jline plain"><span><b>${esc(a.applicant_name || "-")}</b><small>${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</small></span><span class="badge ${a.status === "submitted" ? "warn" : ""}">${esc(STATUS[a.status] || STATUS.submitted)}</span></div>`).join("")}<button class="linkbtn" id="all-apps">ดูผู้สมัครทั้งหมด</button>` : ""}`;
       panel.onclick = (e) => {
         const t = e.target.closest("[data-todo]"); if (t) return todo[+t.dataset.todo].go();
         const v = e.target.closest("[data-jv]"); if (v) { appsFilter = v.dataset.jv; tab = "apps"; return showDashboard(); }
+        if (e.target.closest("#recheck")) return start();
         if (e.target.closest("#new-job")) return showJobForm();
         if (e.target.closest("#all-apps")) { appsFilter = ""; tab = "apps"; showDashboard(); }
       };
@@ -435,6 +430,7 @@
     }
 
     function showJobForm(job) {
+      if (me.employer.status !== "approved") return toast(me.employer.status === "suspended" ? "บัญชีถูกระงับ ลงประกาศไม่ได้" : "รอแอดมินอนุมัติร้านก่อนจึงจะลงประกาศได้");
       const v = (k) => esc(job?.[k] ?? "");
       const loc = String(job?.location || "");
       const prov = PROVINCES.find((p) => loc.includes(p)) || me.employer.province;
@@ -555,7 +551,6 @@
         me = await api("me");
         if (!me.employer) return showRegister();
         $("#logout").classList.remove("hidden");
-        if (me.employer.status !== "approved") return showWaiting(me.employer);
         showDashboard();
       } catch (err) {
         if (err.status === 401 || err.status === 403) return showLogin("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
