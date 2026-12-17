@@ -237,7 +237,7 @@ function renderSkeleton() {
     </div>`;
   content.innerHTML = `
     <section class="hero">
-      <h1>ค้นหางานที่ใช่<br><span>เริ่มอนาคตใหม่วันนี้</span></h1>
+      <h1 class="sr-only">ค้นหางานที่ใช่ เริ่มอนาคตใหม่วันนี้</h1>
       <div class="search-row">
         <label class="search-box">
           <span class="search-icon">${iconSearch()}</span>
@@ -310,7 +310,7 @@ function renderHome() {
   const list = filteredJobs();
   content.innerHTML = `
     <section class="hero">
-      <h1>ค้นหางานที่ใช่<br><span>เริ่มอนาคตใหม่วันนี้</span></h1>
+      <h1 class="sr-only">ค้นหางานที่ใช่ เริ่มอนาคตใหม่วันนี้</h1>
       <div class="search-row">
         <label class="search-box">
           <span class="search-icon">${iconSearch()}</span>
