@@ -25,10 +25,9 @@ const iconSave = () =>
  * @returns {string} HTML string safe to assign to element.innerHTML
  */
 export function renderCard(job, saved, applied) {
-  const applySection = applied
-    ? `<span class="applied-badge">สมัครแล้ว</span>`
-    : `<button class="apply-mini" data-apply="${esc(job.id)}">สมัครเลย</button>`;
+  const meta = [...job.tags.map((t) => esc(t)), ...(applied ? ['<span class="applied-badge">สมัครแล้ว</span>'] : [])].join(" · ");
 
+  // The whole card opens the job detail (where the single "apply" button lives); only "save" is a separate control.
   return `
     <article class="job-card" data-detail="${esc(job.id)}">
       <div class="job-head">
@@ -43,12 +42,7 @@ export function renderCard(job, saved, applied) {
           ${iconSave()}
         </button>
       </div>
-      <div class="tags">
-        ${job.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
-      </div>
-      <div class="salary">
-        <strong>${esc(job.salary)}</strong>
-        ${applySection}
-      </div>
+      <div class="salary"><strong>${esc(job.salary)}</strong></div>
+      <div class="tags">${meta}</div>
     </article>`;
 }

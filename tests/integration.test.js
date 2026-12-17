@@ -127,7 +127,8 @@ test('job card renders all required fields', () => {
   assert.ok(html.includes(job.logo));
   assert.ok(html.includes('data-detail'));
   assert.ok(html.includes('data-save'));
-  assert.ok(html.includes('data-apply'));
+  // The card itself opens the detail sheet; the single apply button lives there, not on every card.
+  assert.ok(!html.includes('data-apply'));
 });
 
 test('job card shows applied badge when already applied', () => {
