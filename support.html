@@ -175,7 +175,13 @@
         <div id="att-box"></div>
         <button class="btn primary" type="submit" style="margin-top:18px">ส่งให้แอดมิน</button></form>`;
       const att = picker($("#att-box"));
-      $("#cats").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; cat = b.dataset.c; $("#cats").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); };
+      let auto = ""; // the category label we last put into the subject, so we never overwrite what the user typed
+      $("#cats").onclick = (e) => {
+        const b = e.target.closest("[data-c]"); if (!b) return;
+        cat = b.dataset.c; $("#cats").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+        const subject = $("#f").subject;
+        if (!subject.value.trim() || subject.value === auto) { auto = categories[cat] || ""; subject.value = auto; }
+      };
       $("#f").onsubmit = async (e) => {
         e.preventDefault();
         const f = e.target; if (!cat) return toast("เลือกหมวดเรื่องก่อน");
