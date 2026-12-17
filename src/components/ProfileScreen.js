@@ -76,7 +76,8 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
         <span>เป็นนายจ้าง? ลงประกาศหางานฟรี</span>
         <a class="menu-arrow" href="/employer">เข้าสู่หน้านายจ้าง ›</a>
       </div>
-    </section>`;
+    </section>
+    <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
   }
 
   return `
@@ -110,5 +111,6 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
         <span>เป็นนายจ้าง? ลงประกาศหางานฟรี</span>
         <a class="menu-arrow" href="/employer">เข้าสู่หน้านายจ้าง ›</a>
       </div>
-    </section>`;
+    </section>
+    <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
 }

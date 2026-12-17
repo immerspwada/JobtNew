@@ -50,7 +50,7 @@
 <body>
   <header>
     <h1>🏢 สำหรับนายจ้าง · JobThai Go</h1>
-    <span><a href="/">หน้าหางาน</a> <button id="logout" class="hidden">ออกจากระบบ</button></span>
+    <span><a href="/">หน้าหางาน</a> · <a href="/terms">ข้อกำหนด</a> · <a href="/privacy">ความเป็นส่วนตัว</a> <button id="logout" class="hidden">ออกจากระบบ</button></span>
   </header>
   <main id="app"><div class="card center muted">กำลังโหลด…</div></main>
   <div id="toast"></div>
@@ -123,6 +123,7 @@
           </div>
           <label>จังหวัด *</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:13px"><input type="checkbox" name="consent" required style="width:auto;margin-top:3px"><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลที่กรอกเป็นความจริง รวมถึงจะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>
           <div class="actions"><button class="btn primary" type="submit">ส่งขออนุมัติ</button></div>
         </form></div>`;
       $("#reg").onsubmit = async (e) => {

@@ -109,7 +109,10 @@ test('profile screen shows only the login card when logged out', () => {
 test('profile menu has no dead entries', () => {
   reset();
   const html = renderProfileScreen({ name: 'T', email: '', phone: '', resume: '', title: '', location: '' }, 20, { linked: true });
-  assert.ok(!html.includes('ความเป็นส่วนตัว'));
+  // privacy is a real link now (not a dead menu row)
+  assert.ok(html.includes('href="/privacy"'));
+  assert.ok(html.includes('href="/terms"'));
+  assert.ok(!html.includes('data-profile-edit="privacy"'));
   assert.ok(!html.includes('ตั้งค่าการแจ้งเตือนงาน'));
 });
 

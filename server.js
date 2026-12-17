@@ -415,7 +415,7 @@ const SPA_ROUTES = new Set(["/saved", "/applications", "/profile"]);
 
 // Standalone pages that have their own HTML file (separate from SPA)
 // /admin → admin.html: Configuration page for LINE credentials (no login required for initial setup)
-const STANDALONE_PAGES = { "/admin": "admin.html", "/admin-config": "admin-config.html", "/employer": "employer.html" };
+const STANDALONE_PAGES = { "/admin": "admin.html", "/admin-config": "admin-config.html", "/employer": "employer.html", "/terms": "terms.html", "/privacy": "privacy.html" };
 
 async function serveStatic(response, pathname) {
   // Standalone page (e.g. /admin → admin.html)

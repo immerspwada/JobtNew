@@ -802,6 +802,7 @@ function renderApplyStep() {
     <h2 class="sheet-title">สมัครงาน</h2>
     ${stepper}
     ${body}
+    ${state.applyStep === 3 ? `<p class="consent-note">เมื่อกดส่งใบสมัคร ถือว่าคุณยอมรับ<a href="/terms" target="_blank" rel="noopener">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a> และยินยอมให้ส่งชื่อ เบอร์โทร และข้อมูลในใบสมัครนี้ให้นายจ้างของตำแหน่งนี้</p>` : ""}
     <div class="apply-nav">
       ${state.applyStep > 1
         ? `<button class="secondary" id="back-apply">← ย้อนกลับ</button>`
