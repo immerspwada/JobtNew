@@ -826,7 +826,8 @@ button {
   margin-top: 20px;
 }
 
-.apply-nav .primary { flex: 1; }
+.apply-nav { align-items: stretch; }
+.apply-nav .primary { flex: 1; margin-top: 0; min-height: 52px; }
 .apply-nav .secondary {
   flex: 0 0 auto;
   min-height: 52px;
