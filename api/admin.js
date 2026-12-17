@@ -12,7 +12,7 @@
 
 const { getSupabase, sendJson } = require("./_db");
 
-const { APPLICATION_STATUSES, STATUS_LABEL, lineToken, pushLine, lineQuota, changeApplicationStatus } = require("./_line");
+const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, notifyUser } = require("./_line");
 
 async function requireAdmin(req, supabase) {
   const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
@@ -251,6 +251,11 @@ module.exports = async function handler(req, res) {
           .maybeSingle();
         if (error) throw error;
         if (!data) return sendJson(res, 404, { error: "not_found" });
+        // One short LINE message per decision (free quota is 300/month, so keep it to decisions only).
+        if (status === "approved")
+          await notifyUser(supabase, data.owner_id, `✅ ร้าน “${data.company_name}” ได้รับอนุมัติแล้ว\nลงประกาศหางานได้ที่ ${SITE_URL}/employer`);
+        else if (status === "suspended")
+          await notifyUser(supabase, data.owner_id, `⛔ บัญชีนายจ้าง “${data.company_name}” ถูกระงับ\nงานที่เปิดอยู่ถูกปิดแล้ว กรุณาติดต่อผู้ดูแลระบบ`);
         // Suspending an employer takes their live jobs off the site.
         if (status === "suspended")
           await supabase.from("jobs").update({ status: "closed" }).eq("employer_id", data.id).in("status", ["pending", "published"]);
@@ -279,6 +284,10 @@ module.exports = async function handler(req, res) {
         }
         const { data, error } = await supabase.from("jobs").update(patch).eq("id", id).select().single();
         if (error) throw error;
+        if (data.owner_id && body.decision === "approve")
+          await notifyUser(supabase, data.owner_id, `✅ งาน “${data.title}” ได้รับอนุมัติและขึ้นเว็บแล้ว (อยู่ 30 วัน)`);
+        else if (data.owner_id && body.decision === "reject")
+          await notifyUser(supabase, data.owner_id, `⚠️ งาน “${data.title}” ยังไม่ผ่านการตรวจสอบ\nเหตุผล: ${data.review_note}\nแก้ไขแล้วส่งใหม่ได้ที่ ${SITE_URL}/employer`);
         return sendJson(res, 200, { job: data });
       }
 

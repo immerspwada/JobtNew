@@ -85,4 +85,13 @@ async function changeApplicationStatus(supabase, app, status) {
   return notify;
 }
 
-module.exports = { APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };
+const SITE_URL = (process.env.SITE_URL || "https://jobt-new.vercel.app").replace(/\/$/, "");
+
+/** Push a text message to a user (by profile id) if they have LINE linked. Never throws. */
+async function notifyUser(supabase, userId, text) {
+  const { data } = await supabase.from("profiles").select("line_id").eq("id", userId).maybeSingle();
+  if (!data?.line_id) return { sent: false, reason: "no_line" };
+  return pushLine(supabase, data.line_id, text);
+}
+
+module.exports = { SITE_URL, notifyUser, APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };

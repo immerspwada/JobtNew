@@ -389,6 +389,10 @@ async function handleApi(request, response, url) {
     return runVercelHandler("./api/admin.js", request, response);
   }
 
+  if (url.pathname === "/api/digest") {
+    return runVercelHandler("./api/digest.js", request, response);
+  }
+
   if (url.pathname === "/api/employer") {
     return runVercelHandler("./api/employer.js", request, response);
   }
