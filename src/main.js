@@ -496,6 +496,35 @@ function render() {
 
 // ─── Detail Sheet ─────────────────────────────────────────────────────────────
 
+/** Share (or copy) a link that opens this job directly. */
+async function shareJob(job) {
+  if (!job) return;
+  const url = `${location.origin}/?job=${encodeURIComponent(job.id)}`;
+  const text = `${job.title} · ${job.company} (${job.location}) ${job.salary}`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: job.title, text, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    showToast("คัดลอกลิงก์งานแล้ว");
+  } catch (err) {
+    if (err?.name === "AbortError") return; // user closed the share sheet
+    showToast(url);
+  }
+  track("job_share", { jobId: job.id });
+}
+
+/** Open the job named in ?job=... (shared link), then clean the URL. */
+function openSharedJob() {
+  const id = new URLSearchParams(location.search).get("job");
+  if (!id) return;
+  history.replaceState(history.state, "", location.pathname);
+  const job = getJob(id);
+  if (job && isOpenJob(job)) showDetail(job);
+  else showToast("งานนี้ปิดรับสมัครแล้วหรือไม่พบ");
+}
+
 function showDetail(job) {
   if (!job) return;
   state.selectedJob = job;
@@ -831,6 +860,11 @@ document.addEventListener("click", async (e) => {
     }
 
     // Apply button
+    if (target.dataset.share) {
+      shareJob(getJob(target.dataset.share));
+      return;
+    }
+
     if (target.dataset.apply) {
       e.stopPropagation();
       startApply(getJob(target.dataset.apply));
@@ -1188,6 +1222,7 @@ async function bootstrap() {
   // so the visitor is not stuck on the skeleton while the LINE SDK initialises.
   state.loading = false;
   render();
+  openSharedJob();
   applyGpsDefaultLocation();
 
   // 6. Auth + user data (graceful fallback)

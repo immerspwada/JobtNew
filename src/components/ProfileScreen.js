@@ -69,7 +69,14 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
     return `
     <h1 class="page-title">โปรไฟล์</h1>
 
-    ${lineSection}`;
+    ${lineSection}
+
+    <section class="menu-card">
+      <div>
+        <span>เป็นนายจ้าง? ลงประกาศหางานฟรี</span>
+        <a class="menu-arrow" href="/employer">เข้าสู่หน้านายจ้าง ›</a>
+      </div>
+    </section>`;
   }
 
   return `
@@ -95,6 +102,13 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
       <div>
         <span>ประวัติส่วนตัว</span>
         <button class="menu-arrow" data-profile-edit="personal">แก้ไข ›</button>
+      </div>
+    </section>
+
+    <section class="menu-card">
+      <div>
+        <span>เป็นนายจ้าง? ลงประกาศหางานฟรี</span>
+        <a class="menu-arrow" href="/employer">เข้าสู่หน้านายจ้าง ›</a>
       </div>
     </section>`;
 }

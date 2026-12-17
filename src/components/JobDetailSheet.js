@@ -39,7 +39,7 @@ export function renderJobDetailSheet(job, saved, applied) {
       <div class="company-logo">${esc(job.logo)}</div>
       <div>
         <h2>${esc(job.title)}</h2>
-        <p>${esc(job.company)}</p>
+        <p>${esc(job.company)}${job.employer_id ? ' <span class="verified">✓ นายจ้างยืนยันแล้ว</span>' : ""}</p>
         <p class="detail-meta">${esc(job.location)} · ${esc(job.mode)}</p>
       </div>
     </div>
@@ -55,6 +55,9 @@ export function renderJobDetailSheet(job, saved, applied) {
         aria-label="${saved ? "นำออกจากงานที่บันทึก" : "บันทึกงาน"}"
         aria-pressed="${saved}">
         ${iconSave()}
+      </button>
+      <button class="save-large share-btn" data-share="${esc(job.id)}" aria-label="แชร์งานนี้">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.6-3.4a3 3 0 0 0 0-3.6l6.6-3.4A3 3 0 1 0 15 6l-6.6 3.4a3 3 0 1 0 0 5.2L15 18a3 3 0 1 0 3-2z"/></svg>
       </button>
       ${applyBtn}
     </div>`;

@@ -49,7 +49,7 @@ export function renderApplicationsScreen(applications, getJob) {
         <header>
           <div>
             <h3>${esc(job.title)}</h3>
-            <p>${esc(job.company)} · ส่งเมื่อ ${esc(item.date || '')}</p>
+            <p>${esc(job.company)} · ส่งเมื่อ ${esc(item.date || '')}${job.status && job.status !== 'published' ? ' · ปิดรับสมัครแล้ว' : ''}</p>
           </div>
           <span class="status">${esc(status.label)}</span>
         </header>

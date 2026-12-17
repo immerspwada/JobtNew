@@ -35,7 +35,7 @@ export function renderCard(job, saved, applied) {
         <div class="company-logo">${esc(job.logo)}</div>
         <div class="job-title">
           <h3>${esc(job.title)}</h3>
-          <p>${esc(job.company)} · ${esc(job.location)}</p>
+          <p>${esc(job.company)}${job.employer_id ? ' <span class="verified" title="นายจ้างผ่านการตรวจสอบจากแอดมิน">✓ ยืนยันแล้ว</span>' : ""} · ${esc(job.location)}</p>
         </div>
         <button class="save ${saved ? "saved" : ""}" data-save="${esc(job.id)}"
           aria-label="${saved ? "นำออกจากงานที่บันทึก" : "บันทึกงาน"}"
