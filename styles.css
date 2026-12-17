@@ -1420,3 +1420,10 @@ body[data-view="home"] .hero { padding-top: calc(14px + env(safe-area-inset-top)
 .filter-button { width: 48px; background: var(--card); color: var(--brand-text); border: 1px solid var(--line); }
 .chips { margin: 0 -18px; padding: 12px 18px 4px; scroll-padding: 0 18px; }
 .chip { padding: 8px 14px; }
+
+/* Area selector chip: brand pin + name + chevron */
+.location.inline { gap: 7px; padding: 0 12px 0 11px; background: var(--brand-softer); border-color: var(--brand-line); }
+.location.inline:active { background: var(--brand-soft); }
+.location.inline strong { color: var(--brand-text); font-weight: 650; font-size: 14.5px; }
+.loc-pin { width: 19px; height: 19px; flex: none; fill: var(--brand-soft); stroke: var(--brand-text); stroke-width: 2; stroke-linejoin: round; }
+.loc-chev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--brand-text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }

@@ -97,10 +97,10 @@ const applySheet  = document.getElementById("apply-sheet");
 const toastEl     = document.getElementById("toast");
 /** Keep every area selector (top bar and the one inside the search row) in sync. */
 function updateLocationLabel() {
-  document.querySelectorAll(".location strong").forEach((el) => { el.textContent = `${state.location}⌄`; });
+  document.querySelectorAll(".location strong").forEach((el) => { el.textContent = state.location; });
 }
 const locationChip = () =>
-  `<button class="location inline" aria-label="เปลี่ยนพื้นที่ค้นหางาน"><span class="pin">●</span><strong>${esc(state.location)}⌄</strong></button>`;
+  `<button class="location inline" aria-label="เปลี่ยนพื้นที่ค้นหางาน"><svg class="loc-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/></svg><strong>${esc(state.location)}</strong><svg class="loc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></svg></button>`;
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
