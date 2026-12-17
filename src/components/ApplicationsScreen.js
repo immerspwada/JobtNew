@@ -11,12 +11,12 @@ const esc = (v) =>
   );
 
 const STATUS_MAP = {
-  submitted:        { label: 'กำลังพิจารณา',        steps: 2 },
-  reviewed:         { label: 'ผ่านการคัดเลือก',      steps: 3 },
-  interview:        { label: 'นัดสัมภาษณ์',          steps: 3 },
-  accepted:         { label: 'ได้รับการตอบรับ',      steps: 4 },
-  rejected:         { label: 'ไม่ผ่านการคัดเลือก',  steps: 1 },
-  'กำลังพิจารณา':  { label: 'กำลังพิจารณา',         steps: 2 },
+  submitted:        { label: 'กำลังพิจารณา',        steps: 2, tone: 'pending' },
+  reviewed:         { label: 'ผ่านการคัดเลือก',      steps: 3, tone: 'ok' },
+  interview:        { label: 'นัดสัมภาษณ์',          steps: 3, tone: 'info' },
+  accepted:         { label: 'ได้รับการตอบรับ',      steps: 4, tone: 'ok' },
+  rejected:         { label: 'ไม่ผ่านการคัดเลือก',  steps: 1, tone: 'bad' },
+  'กำลังพิจารณา':  { label: 'กำลังพิจารณา',         steps: 2, tone: 'pending' },
 };
 
 /**
@@ -51,7 +51,7 @@ export function renderApplicationsScreen(applications, getJob) {
             <h3>${esc(job.title)}</h3>
             <p>${esc(job.company)} · ส่งเมื่อ ${esc(item.date || '')}${job.status && job.status !== 'published' ? ' · ปิดรับสมัครแล้ว' : ''}</p>
           </div>
-          <span class="status">${esc(status.label)}</span>
+          <span class="status status-${status.tone}">${esc(status.label)}</span>
         </header>
         <div class="timeline" role="progressbar" aria-label="สถานะใบสมัคร">
           ${timeline}

@@ -1319,3 +1319,14 @@ select {
 
 .chip{flex:0 0 auto}
 .chips{-webkit-overflow-scrolling:touch}
+
+/* Application status tones (text + background both pass AA contrast) */
+.status.status-ok{color:#0a6b43;background:#e0f5e9}
+.status.status-info{color:#0b5394;background:#e3f0fb}
+.status.status-bad{color:#a12626;background:#fdeaea}
+.status.status-pending{color:#8a4b00;background:#fff3e0}
+
+/* Keyboard focus visibility */
+:focus-visible{outline:3px solid #2a7a5c;outline-offset:2px}
+button,[role=button],a,.chip{touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}

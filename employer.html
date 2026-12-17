@@ -10,7 +10,9 @@
     * { box-sizing: border-box; }
     body { margin:0; font-family:"Noto Sans Thai","Sukhumvit Set",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
     header { background:var(--green); color:#fff; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    header { flex-wrap:wrap; }
     header h1 { margin:0; font-size:17px; }
+    .top-links { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
     header a, header button { color:#fff; font-size:13px; background:none; border:0; cursor:pointer; font-family:inherit; text-decoration:underline; }
     main { max-width:760px; margin:0 auto; padding:18px 14px 70px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; }
@@ -49,8 +51,8 @@
 </head>
 <body>
   <header>
-    <h1>🏢 สำหรับนายจ้าง · JobThai Go</h1>
-    <span><a href="/">หน้าหางาน</a> · <a href="/terms">ข้อกำหนด</a> · <a href="/privacy">ความเป็นส่วนตัว</a> <button id="logout" class="hidden">ออกจากระบบ</button></span>
+    <h1>🏢 สำหรับนายจ้าง</h1>
+    <nav class="top-links"><a href="/">หน้าหางาน</a><a href="/terms">ข้อกำหนด</a><a href="/privacy">ความเป็นส่วนตัว</a><button id="logout" class="hidden">ออกจากระบบ</button></nav>
   </header>
   <main id="app"><div class="card center muted">กำลังโหลด…</div></main>
   <div id="toast"></div>
@@ -161,13 +163,13 @@
     async function renderJobs() {
       const panel = $("#panel");
       ({ jobs } = await api("jobs.list"));
-      panel.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0;font-size:17px">งานของฉัน (${jobs.length})</h2><button class="btn primary" id="add">+ ลงประกาศงาน</button></div>` +
+      panel.innerHTML = `<div class="row" style="margin:0 2px 12px;align-items:center"><h2 style="margin:0;font-size:17px">งานของฉัน (${jobs.length})</h2><button class="btn primary" id="add">+ ลงประกาศงาน</button></div>` +
         (jobs.length ? `<div class="card">${jobs.map((j) => {
           const [label, cls] = JOB_BADGE[j.status] || [j.status, ""];
           const expired = j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
           return `<div class="item"><div class="row"><div><b>${esc(j.title)}</b> <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span>
             <div class="muted">${esc(j.location)} · ${esc(j.salary)} · ผู้สมัคร ${j.applicants} คน</div>
-            ${j.expires_at && j.status === "published" ? `<div class="muted">หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH")}</div>` : ""}</div></div>
+            ${j.expires_at && j.status === "published" ? `<div class="muted">หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div>` : ""}</div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
             <div class="actions">${j.status !== "closed" ? `<button class="btn" data-edit="${esc(j.id)}">แก้ไข</button><button class="btn danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>` : ""}
             <button class="btn" data-view="${esc(j.id)}">ดูผู้สมัคร</button></div></div>`;
@@ -220,10 +222,10 @@
       const panel = $("#panel");
       const { applications } = await api("applications.list", appsFilter ? { jobId: appsFilter } : {});
       const title = appsFilter ? jobs.find((j) => j.id === appsFilter)?.title : "";
-      panel.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0;font-size:17px">ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn" id="all">ดูทั้งหมด</button>` : ""}</div>` +
+      panel.innerHTML = `<div class="row" style="margin:0 2px 12px;align-items:center"><h2 style="margin:0;font-size:17px">ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn" id="all">ดูทั้งหมด</button>` : ""}</div>` +
         (applications.length ? applications.map((a) => `<div class="card">
           <div class="row"><div><b>${esc(a.applicant_name || "-")}</b> <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
-          <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH")}</div></div></div>
+          <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div></div></div>
           <div style="margin-top:8px;font-size:14px">📞 <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ✉️ ${esc(a.applicant_email)}` : ""}
           <br>เงินเดือนที่คาดหวัง: ${esc(a.expected_salary || "-")} · เริ่มงาน: ${esc(a.start_date_option || "-")}
           ${a.cover_letter ? `<br><span class="muted">“${esc(a.cover_letter)}”</span>` : ""}</div>

@@ -147,7 +147,7 @@ test('Property 11: applications screen shows title, company, date, status for ea
     assert.ok(html.includes(job.title),   `Missing title for status ${status}`);
     assert.ok(html.includes(job.company), `Missing company for status ${status}`);
     assert.ok(html.includes('5 มิ.ย. 2568'), `Missing date for status ${status}`);
-    assert.ok(html.includes('class="status"'), `Missing status badge for ${status}`);
+    assert.ok(/class="status status-(ok|info|bad|pending)"/.test(html), `Missing status badge for ${status}`);
   }
 });
 
