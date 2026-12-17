@@ -34,3 +34,31 @@ test('bestMatches returns only real matches, capped', () => {
   assert.deepEqual(bestMatches(jobs, { title: 'zzz' }), []);
   assert.deepEqual(bestMatches(jobs, { location: 'ยะลา' }, 1).map((j) => j.id), [3]);
 });
+
+import { areaFromZip, districtShort } from '../src/lib/geo.js';
+
+test('postal code fills province and district in the job-location format', () => {
+  assert.deepEqual(areaFromZip('96000'), { province: 'นราธิวาส', districts: ['เมืองนราธิวาส'], needsDistrict: false, district: 'เมืองนราธิวาส', location: 'เมือง, นราธิวาส' });
+  assert.equal(areaFromZip('96120').location, 'สุไหงโก-ลก, นราธิวาส');
+  assert.equal(areaFromZip('10200'), null);   // outside the service area
+  assert.equal(areaFromZip('9600'), null);    // incomplete
+  assert.equal(areaFromZip('abcde'), null);
+});
+
+test('a code covering two districts asks which one, then resolves', () => {
+  const a = areaFromZip('95000');
+  assert.equal(a.needsDistrict, true);
+  assert.equal(a.location, '');
+  assert.equal(areaFromZip('95000', 'กรงปินัง').location, 'กรงปินัง, ยะลา');
+  assert.equal(areaFromZip('95000', 'เมืองยะลา').location, 'เมือง, ยะลา');
+  assert.equal(districtShort('เมืองปัตตานี'), 'เมือง');
+});
+
+test('district match adds a bonus over province-only', () => {
+  const near = { title: 'x', category: '', tags: [], location: 'สุไหงโก-ลก, นราธิวาส' };
+  const far = { title: 'x', category: '', tags: [], location: 'ตากใบ, นราธิวาส' };
+  const p = { location: 'สุไหงโก-ลก, นราธิวาส' };
+  assert.equal(matchScore(near, p), 3);
+  assert.equal(matchScore(far, p), 2);
+  assert.equal(matchScore({ ...near, location: 'ยะลา' }, p), 0);
+});

@@ -114,7 +114,7 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
           <i style="width:${completionPct}%"></i>
         </div>
         <small>โปรไฟล์สมบูรณ์ ${completionPct}%${missing.length ? ` · ${esc(missing[0].benefit)}` : " · ครบแล้ว ใช้กรอกใบสมัครให้อัตโนมัติ"}</small>
-        ${missing.length ? `<div class="pf-todo">${missing.map((m) => `<button class="pf-chip" data-profile-edit="personal" data-focus="edit-${m.key === "location" ? "location" : m.key}">+ ${esc(m.label)}</button>`).join("")}</div>` : ""}
+        ${missing.length ? `<div class="pf-todo">${missing.map((m) => `<button class="pf-chip" data-profile-edit="personal" data-focus="edit-${m.key === "location" ? "zip" : m.key}">+ ${esc(m.label)}</button>`).join("")}</div>` : ""}
       </div>
     </section>
 

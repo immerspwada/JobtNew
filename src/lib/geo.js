@@ -66,3 +66,31 @@ export async function placeLabel(lat, lon, { timeoutMs = 6000 } = {}) {
     clearTimeout(timer);
   }
 }
+
+// ─── Postal code → province / district (all 3 provinces: นราธิวาส, ยะลา, ปัตตานี) ───────────────
+// Source: public Thai administrative dataset (kongvut/thai-province-data). A few codes cover 2+ districts.
+export const ZIP_AREAS = {"94000":["ปัตตานี",["เมืองปัตตานี"]],"94110":["ปัตตานี",["สายบุรี"]],"94120":["ปัตตานี",["โคกโพธิ์"]],"94130":["ปัตตานี",["ปะนาเระ"]],"94140":["ปัตตานี",["ทุ่งยางแดง","มายอ"]],"94150":["ปัตตานี",["ยะหริ่ง"]],"94160":["ปัตตานี",["ยะรัง"]],"94170":["ปัตตานี",["หนองจิก"]],"94180":["ปัตตานี",["แม่ลาน","โคกโพธิ์"]],"94190":["ปัตตานี",["ปะนาเระ","มายอ","ยะหริ่ง","สายบุรี"]],"94220":["ปัตตานี",["ไม้แก่น"]],"94230":["ปัตตานี",["กะพ้อ"]],"95000":["ยะลา",["กรงปินัง","เมืองยะลา"]],"95110":["ยะลา",["เบตง"]],"95120":["ยะลา",["กาบัง","ยะหา"]],"95130":["ยะลา",["บันนังสตา"]],"95140":["ยะลา",["รามัน"]],"95150":["ยะลา",["ธารโต"]],"95160":["ยะลา",["เมืองยะลา"]],"95170":["ยะลา",["ธารโต"]],"96000":["นราธิวาส",["เมืองนราธิวาส"]],"96110":["นราธิวาส",["ตากใบ"]],"96120":["นราธิวาส",["สุไหงโก-ลก"]],"96130":["นราธิวาส",["ระแงะ","เจาะไอร้อง"]],"96140":["นราธิวาส",["สุไหงปาดี"]],"96150":["นราธิวาส",["รือเสาะ"]],"96160":["นราธิวาส",["แว้ง"]],"96170":["นราธิวาส",["บาเจาะ"]],"96180":["นราธิวาส",["ยี่งอ"]],"96190":["นราธิวาส",["สุคิริน"]],"96210":["นราธิวาส",["ศรีสาคร"]],"96220":["นราธิวาส",["จะแนะ","ระแงะ"]]};
+
+/** Jobs store the town centre as just "เมือง" (e.g. "เมือง, ยะลา"), so "เมืองยะลา" is shortened the same way. */
+export const districtShort = (d) => (String(d).startsWith("เมือง") ? "เมือง" : String(d));
+
+/**
+ * Resolve a postal code. Returns null when it is not a 5-digit code in the service area, otherwise
+ * { province, districts, needsDistrict, district, location } — `location` ("อำเภอ, จังหวัด", same
+ * format as job locations) is set once exactly one district is known (or `chosen` picks one).
+ */
+export function areaFromZip(zip, chosen = "") {
+  const code = String(zip ?? "").trim();
+  if (!/^\d{5}$/.test(code)) return null;
+  const hit = ZIP_AREAS[code];
+  if (!hit) return null;
+  const [province, districts] = hit;
+  const district = districts.length === 1 ? districts[0] : districts.includes(chosen) ? chosen : "";
+  return {
+    province,
+    districts,
+    needsDistrict: districts.length > 1 && !district,
+    district,
+    location: district ? `${districtShort(district)}, ${province}` : "",
+  };
+}

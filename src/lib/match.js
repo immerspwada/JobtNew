@@ -3,11 +3,13 @@
  * Pure functions (no DOM, no storage) so they are easy to test.
  */
 
+import { PROVINCES } from "./geo.js";
+
 const FIELDS = [
   { key: "name", label: "ชื่อ-นามสกุล", benefit: "ใช้กรอกใบสมัครให้อัตโนมัติ" },
   { key: "phone", label: "เบอร์โทรศัพท์", benefit: "นายจ้างติดต่อกลับได้เร็วขึ้น" },
   { key: "title", label: "ตำแหน่งงานที่สนใจ", benefit: "เราจะจัดงานที่ตรงกับคุณขึ้นก่อน" },
-  { key: "location", label: "พื้นที่ที่อยู่", benefit: "เราจะแสดงงานใกล้คุณก่อน" },
+  { key: "location", label: "รหัสไปรษณีย์", benefit: "เราจะแสดงงานใกล้คุณก่อน" },
 ];
 
 /** Completion based on the fields the app actually uses (email is optional). */
@@ -41,7 +43,15 @@ export function matchScore(job, profile = {}) {
   }
   if (wantPlace) {
     const where = norm(job.location);
-    if (where && (where.includes(wantPlace) || wantPlace.includes(where))) score += 2;
+    const province = PROVINCES.find((pv) => wantPlace.includes(norm(pv)));
+    if (province) {
+      // "อำเภอ, จังหวัด": same province is the main signal, the same district is a bonus
+      if (where.includes(norm(province))) {
+        score += 2;
+        const district = wantPlace.split(",")[0].trim();
+        if (district && district !== norm(province) && where.includes(district)) score += 1;
+      }
+    } else if (where && (where.includes(wantPlace) || wantPlace.includes(where))) score += 2; // older free-text values
   }
   return score;
 }

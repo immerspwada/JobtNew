@@ -20,7 +20,7 @@ import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
 import { initSession, getSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile, resetSupabaseClient } from "./services/supabase.js";
-import { PROVINCES, nearestProvince, placeLabel } from "./lib/geo.js";
+import { PROVINCES, nearestProvince, placeLabel, areaFromZip } from "./lib/geo.js";
 import { profileCompletion, rankJobs, bestMatches } from "./lib/match.js";
 import { profileApi, compressImage } from "./services/identity.js";
 // Admin panel moved to standalone admin.html — no longer part of SPA
@@ -723,8 +723,9 @@ function showProfileEdit(focusId = "edit-name") {
       <input id="edit-phone" type="tel" value="${esc(p.phone || "")}" placeholder="0XX-XXX-XXXX">
     </div>
     <div class="field">
-      <label for="edit-location">ที่อยู่</label>
-      <input id="edit-location" type="text" value="${esc(p.location || "")}" placeholder="เช่น ยะลา">
+      <label for="edit-zip">รหัสไปรษณีย์</label>
+      <input id="edit-zip" type="text" inputmode="numeric" maxlength="5" autocomplete="postal-code" value="${esc(p.zip || "")}" placeholder="เช่น 96000">
+      <div id="zip-result" class="zip-result" aria-live="polite">${p.location ? `📍 ${esc(p.location)}` : ""}</div>
     </div>
     <button class="primary" id="save-profile">บันทึกข้อมูล</button>`;
   document.body.appendChild(editSheet);
@@ -733,13 +734,44 @@ function showProfileEdit(focusId = "edit-name") {
   document.body.style.overflow = "hidden";
   setTimeout(() => editSheet.querySelector(`#${focusId}`)?.focus(), 200);
 
+  // Postal code → province + district, filled in automatically.
+  const zipInput = document.getElementById("edit-zip");
+  const zipOut = document.getElementById("zip-result");
+  const refreshZip = () => {
+    const raw = zipInput.value.replace(/\D/g, "");
+    if (raw !== zipInput.value) zipInput.value = raw;
+    if (raw.length < 5) { zipOut.textContent = raw ? "" : (p.location ? `📍 ${p.location}` : ""); return; }
+    const chosen = document.getElementById("edit-district")?.value || p.district || "";
+    const a = areaFromZip(raw, chosen);
+    if (!a) { zipOut.textContent = "ไม่พบรหัสไปรษณีย์นี้ใน นราธิวาส ยะลา ปัตตานี"; zipOut.dataset.bad = "1"; return; }
+    delete zipOut.dataset.bad;
+    if (a.districts.length > 1) {
+      zipOut.innerHTML = `📍 จังหวัด${esc(a.province)} · เลือกอำเภอ <select id="edit-district" aria-label="อำเภอ"><option value="">— เลือก —</option>${a.districts.map((d) => `<option value="${esc(d)}" ${d === chosen ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>`;
+      document.getElementById("edit-district").addEventListener("change", refreshZip);
+    } else {
+      zipOut.textContent = `📍 อำเภอ${a.districts[0]} จังหวัด${a.province}`;
+    }
+  };
+  zipInput.addEventListener("input", refreshZip);
+  if (zipInput.value) refreshZip();
+
   document.getElementById("save-profile")?.addEventListener("click", () => {
+    let zip = "", district = "", location = p.location || "";
+    const rawZip = zipInput.value.replace(/\D/g, "");
+    if (rawZip) {
+      const a = areaFromZip(rawZip, document.getElementById("edit-district")?.value || "");
+      if (!a) { showToast("ไม่พบรหัสไปรษณีย์นี้ใน นราธิวาส ยะลา ปัตตานี"); return; }
+      if (a.needsDistrict) { showToast("รหัสนี้ครอบคลุมหลายอำเภอ กรุณาเลือกอำเภอ"); return; }
+      zip = rawZip; district = a.district; location = a.location;
+    } else if (p.zip) { location = ""; district = ""; } // cleared on purpose; older free-text addresses are kept
     const updates = {
       name: readInputValue("edit-name"),
       title: readInputValue("edit-title"),
       email: readInputValue("edit-email"),
       phone: readInputValue("edit-phone"),
-      location: readInputValue("edit-location"),
+      zip,
+      district,
+      location,
     };
     const validationError = validateProfileInput(updates);
     if (validationError) {
