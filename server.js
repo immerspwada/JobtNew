@@ -389,6 +389,10 @@ async function handleApi(request, response, url) {
     return runVercelHandler("./api/admin.js", request, response);
   }
 
+  if (url.pathname === "/api/employer") {
+    return runVercelHandler("./api/employer.js", request, response);
+  }
+
   if (url.pathname === "/api/dev-login") {
     if (!isLoopbackRequest(request)) return sendJson(response, 404, { error: "ไม่พบ API" });
     try {
@@ -407,7 +411,7 @@ const SPA_ROUTES = new Set(["/saved", "/applications", "/profile"]);
 
 // Standalone pages that have their own HTML file (separate from SPA)
 // /admin → admin.html: Configuration page for LINE credentials (no login required for initial setup)
-const STANDALONE_PAGES = { "/admin": "admin.html", "/admin-config": "admin-config.html" };
+const STANDALONE_PAGES = { "/admin": "admin.html", "/admin-config": "admin-config.html", "/employer": "employer.html" };
 
 async function serveStatic(response, pathname) {
   // Standalone page (e.g. /admin → admin.html)

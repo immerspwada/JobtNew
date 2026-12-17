@@ -75,6 +75,7 @@
     </header>
     <nav id="tabs">
       <button data-tab="overview" class="active">ภาพรวม</button>
+      <button data-tab="approvals">อนุมัติ</button>
       <button data-tab="jobs">งาน</button>
       <button data-tab="applications">ใบสมัคร</button>
       <button data-tab="users">ผู้ใช้</button>
@@ -253,6 +254,45 @@
       </div>`;
     };
 
+    // Approvals: employers + jobs waiting for review
+    views.approvals = async () => {
+      const [{ employers }, { jobs }] = await Promise.all([api("employers.list"), api("jobs.list")]);
+      jobsCache = jobs;
+      const pendingJobs = jobs.filter((j) => j.status === "pending");
+      const pendingEmp = employers.filter((e) => e.status === "pending");
+      const otherEmp = employers.filter((e) => e.status !== "pending");
+      const empRow = (e) => `
+        <div class="row">
+          <div class="info">
+            <div class="title">${esc(e.company_name)} <span class="badge ${e.status === "approved" ? "" : "admin"}">${esc({ pending: "รออนุมัติ", approved: "อนุมัติแล้ว", suspended: "ถูกระงับ" }[e.status])}</span></div>
+            <div class="meta">${esc(e.province)} · โทร ${esc(e.phone)} · ผู้ติดต่อ ${esc(e.contact_name || "-")} · LINE ${esc(e.line_name || "-")}</div>
+            ${e.description ? `<div class="meta">${esc(e.description)}</div>` : ""}
+          </div>
+          <div class="actions">
+            ${e.status !== "approved" ? `<button class="btn primary" data-emp="${esc(e.id)}" data-st="approved">อนุมัติ</button>` : ""}
+            ${e.status !== "suspended" ? `<button class="btn danger" data-emp="${esc(e.id)}" data-st="suspended">ระงับ</button>` : ""}
+          </div>
+        </div>`;
+      const jobRow = (j) => `
+        <div class="row">
+          <div class="info">
+            <div class="title">${esc(j.title)} <span class="badge">${esc(j.category)}</span></div>
+            <div class="meta">${esc(j.company)} · ${esc(j.location)} · ${esc(j.mode)} · ${esc(j.salary)}</div>
+            <div class="meta">${esc((j.description || "").slice(0, 160))}</div>
+          </div>
+          <div class="actions">
+            <button class="btn primary" data-jobreview="${esc(j.id)}" data-decision="approve">เผยแพร่</button>
+            <button class="btn danger" data-jobreview="${esc(j.id)}" data-decision="reject">ไม่ผ่าน</button>
+          </div>
+        </div>`;
+      view.innerHTML =
+        `<div class="bar"><h2>นายจ้างรออนุมัติ (${pendingEmp.length})</h2></div>` +
+        (pendingEmp.length ? pendingEmp.map(empRow).join("") : '<div class="empty">ไม่มีนายจ้างรออนุมัติ</div>') +
+        `<div class="bar"><h2>งานรออนุมัติ (${pendingJobs.length})</h2></div>` +
+        (pendingJobs.length ? pendingJobs.map(jobRow).join("") : '<div class="empty">ไม่มีงานรออนุมัติ</div>') +
+        (otherEmp.length ? `<div class="bar"><h2>นายจ้างทั้งหมด (${otherEmp.length})</h2></div>` + otherEmp.map(empRow).join("") : "");
+    };
+
     // Jobs
     let jobsCache = [];
     views.jobs = async () => {
@@ -262,7 +302,7 @@
         (jobs.length ? jobs.map((j) => `
           <div class="row">
             <div class="info">
-              <div class="title">${esc(j.title)} <span class="badge">${esc(j.category)}</span></div>
+              <div class="title">${esc(j.title)} <span class="badge">${esc(j.category)}</span> ${j.status !== "published" ? `<span class="badge admin">${esc({ pending: "รออนุมัติ", draft: "ฉบับร่าง", closed: "ปิดแล้ว" }[j.status] || j.status)}</span>` : ""}</div>
               <div class="meta">${esc(j.company)} · ${esc(j.location)} · ${esc(j.mode)} · ${esc(j.salary)}</div>
             </div>
             <div class="actions">
@@ -408,6 +448,28 @@
         const job = jobsCache.find((j) => j.id === del.dataset.del);
         if (!confirm(`ลบงาน “${job?.title}” ?\nใบสมัครและรายการบันทึกที่เกี่ยวข้องจะถูกลบด้วย`)) return;
         try { await api("jobs.delete", { id: del.dataset.del }); toast("ลบงานแล้ว"); await views.jobs(); }
+        catch (err) { toast(err.message); }
+        return;
+      }
+
+      const emp = e.target.closest("[data-emp]");
+      if (emp) {
+        const st = emp.dataset.st;
+        if (st === "suspended" && !confirm("ระงับนายจ้างนี้? งานที่เปิดอยู่ทั้งหมดของเขาจะถูกปิด")) return;
+        try { await api("employers.review", { id: emp.dataset.emp, status: st }); toast(st === "approved" ? "อนุมัติแล้ว" : "ระงับแล้ว"); await views.approvals(); }
+        catch (err) { toast(err.message); }
+        return;
+      }
+
+      const jr = e.target.closest("[data-jobreview]");
+      if (jr) {
+        const decision = jr.dataset.decision;
+        let note = "";
+        if (decision === "reject") {
+          note = prompt("เหตุผลที่ไม่ผ่าน (นายจ้างจะเห็น)") ;
+          if (note === null) return;
+        }
+        try { await api("jobs.review", { id: jr.dataset.jobreview, decision, note }); toast(decision === "approve" ? "เผยแพร่งานแล้ว (อายุ 30 วัน)" : "ส่งกลับให้นายจ้างแก้ไขแล้ว"); await views.approvals(); }
         catch (err) { toast(err.message); }
         return;
       }

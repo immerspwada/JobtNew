@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>สำหรับนายจ้าง | JobThai Go</title>
+  <style>
+    :root { --green:#10634b; --green-soft:#e4f3eb; --bg:#f4f6f4; --card:#fff; --ink:#17211d; --muted:#64756f; --line:#e3e8e4; --red:#c62828; --orange:#e8710a; --line-green:#06C755; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:"Noto Sans Thai","Sukhumvit Set",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--green); color:#fff; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    header h1 { margin:0; font-size:17px; }
+    header a, header button { color:#fff; font-size:13px; background:none; border:0; cursor:pointer; font-family:inherit; text-decoration:underline; }
+    main { max-width:760px; margin:0 auto; padding:18px 14px 70px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; }
+    .card h2 { margin:0 0 6px; font-size:18px; }
+    .muted { color:var(--muted); font-size:14px; }
+    .center { text-align:center; padding:30px 18px; }
+    label { display:block; font-size:14px; font-weight:600; margin:12px 0 4px; }
+    input, select, textarea { width:100%; font:inherit; font-size:16px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+    textarea { min-height:90px; resize:vertical; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .btn { font:inherit; font-size:15px; padding:10px 16px; border-radius:10px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+    .btn.primary { background:var(--green); border-color:var(--green); color:#fff; font-weight:700; }
+    .btn.line { background:var(--line-green); border-color:var(--line-green); color:#fff; font-weight:700; width:100%; padding:13px; font-size:16px; }
+    .btn.danger { color:var(--red); }
+    .btn:disabled { opacity:.55; }
+    .tabs { display:flex; gap:6px; margin-bottom:14px; }
+    .tabs button { flex:1; padding:10px; border:1px solid var(--line); background:#fff; border-radius:10px; font:inherit; cursor:pointer; }
+    .tabs button.active { background:var(--green); color:#fff; border-color:var(--green); font-weight:700; }
+    .row { display:flex; gap:10px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
+    .row + .row, .item + .item { margin-top:12px; }
+    .item { border-top:1px solid var(--line); padding-top:12px; }
+    .item:first-child { border:0; padding:0; }
+    .badge { display:inline-block; font-size:12px; padding:2px 9px; border-radius:99px; background:var(--green-soft); color:var(--green); font-weight:600; }
+    .badge.warn { background:#fff3e0; color:var(--orange); }
+    .badge.off { background:#eee; color:#666; }
+    .note { background:#fff3e0; border-radius:10px; padding:10px 12px; font-size:14px; margin-top:8px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .hidden { display:none !important; }
+    #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#17211d; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; }
+    #toast.show { opacity:1; }
+  </style>
+  <script type="importmap">
+  { "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" } }
+  </script>
+  <script>window.__JOBTHAI_CONFIG__ = {};</script>
+</head>
+<body>
+  <header>
+    <h1>🏢 สำหรับนายจ้าง · JobThai Go</h1>
+    <span><a href="/">หน้าหางาน</a> <button id="logout" class="hidden">ออกจากระบบ</button></span>
+  </header>
+  <main id="app"><div class="card center muted">กำลังโหลด…</div></main>
+  <div id="toast"></div>
+
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script type="module">
+    import { loadConfig } from "./src/config.js";
+    import { getSupabaseClient } from "./src/services/supabase.js";
+    import { loginWithLine, logout } from "./src/services/login.js";
+
+    const $ = (s) => document.querySelector(s);
+    const app = $("#app");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const PROVINCES = ["ปัตตานี", "ยะลา", "นราธิวาส"];
+    const CATEGORIES = ["เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน", "ขาย/บริการ", "ช่าง/โรงงาน", "อื่น ๆ"];
+    const MODES = ["On-site", "Hybrid", "Remote"];
+    const STATUS = { submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์", accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก" };
+    const JOB_BADGE = { pending: ["รออนุมัติ", "warn"], published: ["เผยแพร่อยู่", ""], draft: ["ต้องแก้ไข", "warn"], closed: ["ปิดแล้ว", "off"] };
+
+    let supabase, me = null, jobs = [], tab = "jobs";
+
+    function toast(msg) {
+      const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+      clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    async function api(action, params = {}) {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/employer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token || ""}` },
+        body: JSON.stringify({ action, ...params }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(data.message || data.error || `HTTP ${res.status}`), { status: res.status, code: data.error });
+      return data;
+    }
+
+    async function isRealUser() {
+      const { data: { session } } = await supabase.auth.getSession();
+      return Boolean(session && !session.user.is_anonymous);
+    }
+
+    // ── Screens ──
+    function showLogin(msg = "") {
+      $("#logout").classList.add("hidden");
+      app.innerHTML = `<div class="card center">
+        <h2>ลงประกาศหางานฟรี</h2>
+        <p class="muted">สำหรับร้านค้า/บริษัทในปัตตานี ยะลา นราธิวาส<br>เข้าสู่ระบบด้วย LINE เพื่อเริ่มต้น</p>
+        ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}
+        <button class="btn line" id="login">เข้าสู่ระบบด้วย LINE</button></div>`;
+      $("#login").onclick = async (e) => {
+        e.target.disabled = true; e.target.textContent = "กำลังเข้าสู่ระบบ…";
+        const r = await loginWithLine();
+        if (r) return start();
+        e.target.disabled = false; e.target.textContent = "เข้าสู่ระบบด้วย LINE";
+        // r === null: either redirecting to LINE or an error
+      };
+    }
+
+    function showRegister() {
+      $("#logout").classList.remove("hidden");
+      app.innerHTML = `<div class="card"><h2>ลงทะเบียนนายจ้าง</h2>
+        <p class="muted">กรอกข้อมูลร้าน/บริษัท แอดมินจะตรวจสอบและอนุมัติก่อนเริ่มลงประกาศ</p>
+        <form id="reg">
+          <label>ชื่อร้าน / บริษัท *</label><input name="company_name" required maxlength="120" autocomplete="organization">
+          <div class="grid2">
+            <div><label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" autocomplete="name"></div>
+            <div><label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" autocomplete="tel"></div>
+          </div>
+          <label>จังหวัด *</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>
+          <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>
+          <div class="actions"><button class="btn primary" type="submit">ส่งขออนุมัติ</button></div>
+        </form></div>`;
+      $("#reg").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector("button"); btn.disabled = true;
+        try { await api("register", Object.fromEntries(new FormData(e.target))); toast("ส่งข้อมูลแล้ว"); await start(); }
+        catch (err) { toast(err.message); btn.disabled = false; }
+      };
+    }
+
+    function showWaiting(emp) {
+      const suspended = emp.status === "suspended";
+      app.innerHTML = `<div class="card center">
+        <h2>${suspended ? "บัญชีถูกระงับ" : "รอแอดมินอนุมัติ"}</h2>
+        <p class="muted">${esc(emp.company_name)} · ${esc(emp.province)}</p>
+        <p>${suspended ? "ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล" : "เราจะตรวจสอบข้อมูลของคุณ เมื่ออนุมัติแล้วกลับมาที่หน้านี้เพื่อลงประกาศ"}</p>
+        ${emp.review_note ? `<div class="note">${esc(emp.review_note)}</div>` : ""}
+        <button class="btn" id="refresh">ตรวจสอบสถานะอีกครั้ง</button></div>`;
+      $("#refresh").onclick = start;
+    }
+
+    function showDashboard() {
+      $("#logout").classList.remove("hidden");
+      app.innerHTML = `<div class="card"><b>${esc(me.employer.company_name)}</b> <span class="badge">อนุมัติแล้ว</span>
+        <div class="muted">${esc(me.employer.province)} · ประกาศที่เปิดอยู่ได้สูงสุด 10 งาน · งานอยู่บนเว็บ 30 วันหลังอนุมัติ</div></div>
+        <div class="tabs"><button data-t="jobs">งานของฉัน</button><button data-t="apps">ผู้สมัคร</button></div>
+        <div id="panel"></div>`;
+      app.querySelectorAll(".tabs button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.t === tab);
+        b.onclick = () => { tab = b.dataset.t; showDashboard(); };
+      });
+      (tab === "jobs" ? renderJobs : renderApps)();
+    }
+
+    async function renderJobs() {
+      const panel = $("#panel");
+      ({ jobs } = await api("jobs.list"));
+      panel.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0;font-size:17px">งานของฉัน (${jobs.length})</h2><button class="btn primary" id="add">+ ลงประกาศงาน</button></div>` +
+        (jobs.length ? `<div class="card">${jobs.map((j) => {
+          const [label, cls] = JOB_BADGE[j.status] || [j.status, ""];
+          const expired = j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
+          return `<div class="item"><div class="row"><div><b>${esc(j.title)}</b> <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span>
+            <div class="muted">${esc(j.location)} · ${esc(j.salary)} · ผู้สมัคร ${j.applicants} คน</div>
+            ${j.expires_at && j.status === "published" ? `<div class="muted">หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH")}</div>` : ""}</div></div>
+            ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
+            <div class="actions">${j.status !== "closed" ? `<button class="btn" data-edit="${esc(j.id)}">แก้ไข</button><button class="btn danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>` : ""}
+            <button class="btn" data-view="${esc(j.id)}">ดูผู้สมัคร</button></div></div>`;
+        }).join("")}</div>` : `<div class="card center muted">ยังไม่มีประกาศ กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</div>`);
+      $("#add").onclick = () => showJobForm();
+      panel.onclick = async (e) => {
+        const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]");
+        if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
+        if (vw) { tab = "apps"; appsFilter = vw.dataset.view; return showDashboard(); }
+        if (cl && confirm("ปิดรับสมัครงานนี้? งานจะหายจากหน้าเว็บ")) {
+          try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); renderJobs(); } catch (err) { toast(err.message); }
+        }
+      };
+    }
+
+    function showJobForm(job) {
+      const v = (k) => esc(job?.[k] ?? "");
+      app.innerHTML = `<div class="card"><h2>${job ? "แก้ไขประกาศ" : "ลงประกาศงาน"}</h2>
+        ${job && job.status === "published" ? `<div class="note">เมื่อแก้ไข ประกาศจะกลับไปรอแอดมินอนุมัติอีกครั้ง</div>` : ""}
+        <form id="jf">
+          <label>ตำแหน่งงาน *</label><input name="title" required maxlength="120" value="${v("title")}">
+          <div class="grid2">
+            <div><label>หมวดหมู่ *</label><select name="category">${CATEGORIES.map((c) => `<option ${job?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+            <div><label>รูปแบบงาน *</label><select name="mode">${MODES.map((m) => `<option ${job?.mode === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+          </div>
+          <label>สถานที่ทำงาน * (เช่น เมือง, ยะลา)</label><input name="location" required maxlength="120" value="${v("location") || esc(me.employer.province)}">
+          <div class="grid2">
+            <div><label>เงินเดือนต่ำสุด *</label><input name="salary_min" type="number" min="0" required inputmode="numeric" value="${v("salary_min")}"></div>
+            <div><label>เงินเดือนสูงสุด *</label><input name="salary_max" type="number" min="0" required inputmode="numeric" value="${v("salary_max")}"></div>
+          </div>
+          <label>ข้อความแสดงเงินเดือน * (เช่น 12,000 - 15,000 บาท/เดือน)</label><input name="salary" required maxlength="80" value="${v("salary")}">
+          <label>รายละเอียดงาน *</label><textarea name="description" required maxlength="4000">${v("description")}</textarea>
+          <label>คุณสมบัติ (บรรทัดละข้อ)</label><textarea name="requirements">${esc((job?.requirements || []).join("\n"))}</textarea>
+          <label>แท็ก (บรรทัดละคำ เช่น ประจำ, มีประกัน)</label><textarea name="tags" style="min-height:60px">${esc((job?.tags || []).join("\n"))}</textarea>
+          <div class="actions"><button class="btn primary" type="submit">${job ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ"}</button><button class="btn" type="button" id="cancel">ยกเลิก</button></div>
+        </form></div>`;
+      $("#cancel").onclick = showDashboard;
+      $("#jf").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
+        try {
+          await api("jobs.save", { job: { ...Object.fromEntries(new FormData(e.target)), id: job?.id || "" } });
+          toast("ส่งให้แอดมินตรวจสอบแล้ว"); tab = "jobs"; showDashboard();
+        } catch (err) { toast(err.message); btn.disabled = false; }
+      };
+    }
+
+    let appsFilter = "";
+    async function renderApps() {
+      const panel = $("#panel");
+      const { applications } = await api("applications.list", appsFilter ? { jobId: appsFilter } : {});
+      const title = appsFilter ? jobs.find((j) => j.id === appsFilter)?.title : "";
+      panel.innerHTML = `<div class="row" style="margin-bottom:12px"><h2 style="margin:0;font-size:17px">ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn" id="all">ดูทั้งหมด</button>` : ""}</div>` +
+        (applications.length ? applications.map((a) => `<div class="card">
+          <div class="row"><div><b>${esc(a.applicant_name || "-")}</b> <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
+          <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH")}</div></div></div>
+          <div style="margin-top:8px;font-size:14px">📞 <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ✉️ ${esc(a.applicant_email)}` : ""}
+          <br>เงินเดือนที่คาดหวัง: ${esc(a.expected_salary || "-")} · เริ่มงาน: ${esc(a.start_date_option || "-")}
+          ${a.cover_letter ? `<br><span class="muted">“${esc(a.cover_letter)}”</span>` : ""}</div>
+          <label>เปลี่ยนสถานะ (ผู้สมัครจะได้รับแจ้งทาง LINE)</label>
+          <select data-app="${a.id}">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${a.status === k || (k === "submitted" && !STATUS[a.status]) ? "selected" : ""}>${l}</option>`).join("")}</select></div>`).join("")
+          : `<div class="card center muted">ยังไม่มีผู้สมัคร</div>`);
+      if (appsFilter) $("#all").onclick = () => { appsFilter = ""; renderApps(); };
+      panel.onchange = async (e) => {
+        const sel = e.target.closest("[data-app]"); if (!sel) return;
+        try {
+          const r = await api("applications.setStatus", { id: sel.dataset.app, status: sel.value });
+          const why = { no_line: "ผู้สมัครไม่ได้ผูก LINE", rejected: "ผู้สมัครยังไม่ได้เพิ่มเพื่อน LINE OA", quota: "โควตาข้อความเต็ม", no_token: "ยังไม่ได้ตั้งค่า LINE", network: "เชื่อมต่อ LINE ไม่ได้" };
+          toast("อัปเดตแล้ว" + (r.notify.sent ? " · แจ้งผู้สมัครทาง LINE แล้ว" : r.notify.reason === "unchanged" ? "" : ` · ไม่ได้ส่ง LINE (${why[r.notify.reason] || r.notify.reason})`));
+        } catch (err) { toast(err.message); renderApps(); }
+      };
+    }
+
+    // ── Boot ──
+    async function start() {
+      if (!(await isRealUser())) return showLogin();
+      try {
+        me = await api("me");
+        if (!me.employer) return showRegister();
+        $("#logout").classList.remove("hidden");
+        if (me.employer.status !== "approved") return showWaiting(me.employer);
+        showDashboard();
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) return showLogin("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+        app.innerHTML = `<div class="card center">โหลดไม่สำเร็จ: ${esc(err.message)}<br><br><button class="btn" onclick="location.reload()">ลองใหม่</button></div>`;
+      }
+    }
+
+    $("#logout").onclick = () => logout();
+    await loadConfig();
+    supabase = getSupabaseClient();
+    if (!supabase) app.innerHTML = '<div class="card center">ระบบยังไม่พร้อมใช้งาน</div>';
+    else start();
+  </script>
+</body>
+</html>

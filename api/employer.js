@@ -1,0 +1,229 @@
+/**
+ * /api/employer — Employer portal API (POST { action, ...params })
+ *
+ * Auth: Bearer <Supabase access token> of a real (non-anonymous) user.
+ * All data access uses the service-role client, so every query here is scoped to the caller.
+ *
+ * Actions: me, register, jobs.list, jobs.save, jobs.close,
+ *          applications.list, applications.setStatus
+ *
+ * Rules: an employer must be approved by an admin before posting; every new or edited job goes to
+ * "pending" until an admin publishes it; employers close jobs, they never delete them.
+ */
+
+const { getSupabase, sendJson } = require("./_db");
+const { APPLICATION_STATUSES, changeApplicationStatus } = require("./_line");
+
+const PROVINCES = ["นราธิวาส", "ยะลา", "ปัตตานี"];
+const MAX_ACTIVE_JOBS = 10;
+
+const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const list = (v) =>
+  (Array.isArray(v) ? v : typeof v === "string" ? v.split("\n") : [])
+    .map((x) => String(x).trim())
+    .filter(Boolean)
+    .slice(0, 30);
+const digits = (v) => String(v || "").replace(/\D/g, "");
+
+async function requireUser(req, supabase) {
+  const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!match) return { error: 401, code: "missing_token" };
+  const { data, error } = await supabase.auth.getUser(match[1]);
+  if (error || !data?.user) return { error: 401, code: "invalid_token" };
+  if (data.user.is_anonymous) return { error: 403, code: "login_required" };
+  return { user: data.user };
+}
+
+function parseJob(input, employer) {
+  const job = {
+    title: str(input.title, 120),
+    company: employer.company_name,
+    logo: employer.company_name.slice(0, 2).toUpperCase(),
+    salary: str(input.salary, 80),
+    salary_min: Number.parseInt(input.salary_min, 10),
+    salary_max: Number.parseInt(input.salary_max, 10),
+    location: str(input.location, 120),
+    mode: str(input.mode, 40),
+    category: str(input.category, 60),
+    tags: list(input.tags),
+    description: str(input.description, 4000),
+    requirements: list(input.requirements),
+  };
+  const missing = ["title", "salary", "location", "mode", "category", "description"].filter((k) => !job[k]);
+  if (missing.length) return { error: `กรอกข้อมูลไม่ครบ: ${missing.join(", ")}` };
+  if (!PROVINCES.some((p) => job.location.includes(p)))
+    return { error: "สถานที่ทำงานต้องอยู่ใน นราธิวาส ยะลา หรือปัตตานี" };
+  if (!Number.isInteger(job.salary_min) || job.salary_min < 0) return { error: "เงินเดือนต่ำสุดไม่ถูกต้อง" };
+  if (!Number.isInteger(job.salary_max) || job.salary_max < job.salary_min)
+    return { error: "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" };
+  return { job };
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "POST") return sendJson(res, 405, { error: "method_not_allowed" });
+
+  const supabase = getSupabase();
+  if (!supabase) return sendJson(res, 503, { error: "service_unavailable" });
+
+  const auth = await requireUser(req, supabase);
+  if (auth.error) return sendJson(res, auth.error, { error: auth.code });
+  const uid = auth.user.id;
+  const body = req.body || {};
+
+  try {
+    const { data: employer } = await supabase.from("employers").select("*").eq("owner_id", uid).maybeSingle();
+
+    if (body.action === "me") {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("line_display_name, full_name, line_picture_url")
+        .eq("id", uid)
+        .maybeSingle();
+      return sendJson(res, 200, { profile: profile || {}, employer: employer || null });
+    }
+
+    if (body.action === "register") {
+      if (employer) return sendJson(res, 409, { error: "already_registered", message: "คุณลงทะเบียนนายจ้างแล้ว" });
+      const row = {
+        owner_id: uid,
+        company_name: str(body.company_name, 120),
+        contact_name: str(body.contact_name, 120),
+        phone: digits(body.phone),
+        province: str(body.province, 40),
+        description: str(body.description, 1000),
+      };
+      if (row.company_name.length < 2) return sendJson(res, 400, { error: "invalid_input", message: "กรอกชื่อร้าน/บริษัท" });
+      if (!/^[0-9]{9,10}$/.test(row.phone)) return sendJson(res, 400, { error: "invalid_input", message: "เบอร์โทรไม่ถูกต้อง" });
+      if (!PROVINCES.includes(row.province)) return sendJson(res, 400, { error: "invalid_input", message: "เลือกจังหวัด" });
+
+      const { data, error } = await supabase.from("employers").insert(row).select().single();
+      if (error) throw error;
+      await supabase.from("profiles").update({ role: "employer" }).eq("id", uid);
+      return sendJson(res, 200, { employer: data });
+    }
+
+    // Everything below needs an approved employer.
+    if (!employer) return sendJson(res, 403, { error: "not_employer" });
+    if (employer.status !== "approved")
+      return sendJson(res, 403, {
+        error: employer.status === "suspended" ? "suspended" : "pending_approval",
+        message: employer.status === "suspended" ? "บัญชีนายจ้างถูกระงับ" : "บัญชีรอแอดมินอนุมัติ",
+      });
+
+    switch (body.action) {
+      case "jobs.list": {
+        const { data, error } = await supabase
+          .from("jobs")
+          .select("*")
+          .eq("owner_id", uid)
+          .order("created_at", { ascending: false });
+        if (error) throw error;
+        const ids = data.map((j) => j.id);
+        const counts = {};
+        if (ids.length) {
+          const { data: apps } = await supabase.from("applications").select("job_id").in("job_id", ids);
+          for (const a of apps || []) counts[a.job_id] = (counts[a.job_id] || 0) + 1;
+        }
+        return sendJson(res, 200, { jobs: data.map((j) => ({ ...j, applicants: counts[j.id] || 0 })) });
+      }
+
+      case "jobs.save": {
+        const { job, error: invalid } = parseJob(body.job || {}, employer);
+        if (invalid) return sendJson(res, 400, { error: "invalid_input", message: invalid });
+
+        const id = str(body.job?.id, 60);
+        if (id) {
+          const { data: existing } = await supabase.from("jobs").select("id, status").eq("id", id).eq("owner_id", uid).maybeSingle();
+          if (!existing) return sendJson(res, 404, { error: "not_found" });
+          // Any edit goes back to review so approved text can't be swapped afterwards.
+          const { data, error } = await supabase
+            .from("jobs")
+            .update({ ...job, status: "pending", review_note: "", published_at: null, expires_at: null })
+            .eq("id", id)
+            .eq("owner_id", uid)
+            .select()
+            .single();
+          if (error) throw error;
+          return sendJson(res, 200, { job: data });
+        }
+
+        const { count } = await supabase
+          .from("jobs")
+          .select("*", { count: "exact", head: true })
+          .eq("owner_id", uid)
+          .in("status", ["pending", "published"]);
+        if ((count || 0) >= MAX_ACTIVE_JOBS)
+          return sendJson(res, 400, { error: "limit", message: `ประกาศงานที่เปิดอยู่ได้สูงสุด ${MAX_ACTIVE_JOBS} งาน` });
+
+        const { data, error } = await supabase
+          .from("jobs")
+          .insert({ ...job, id: `job-${Date.now().toString(36)}`, owner_id: uid, employer_id: employer.id, status: "pending" })
+          .select()
+          .single();
+        if (error) throw error;
+        return sendJson(res, 200, { job: data });
+      }
+
+      case "jobs.close": {
+        const { data, error } = await supabase
+          .from("jobs")
+          .update({ status: "closed" })
+          .eq("id", str(body.id, 60))
+          .eq("owner_id", uid)
+          .select("id")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return sendJson(res, 404, { error: "not_found" });
+        return sendJson(res, 200, { ok: true });
+      }
+
+      case "applications.list": {
+        const { data: jobs } = await supabase.from("jobs").select("id, title").eq("owner_id", uid);
+        const jobMap = Object.fromEntries((jobs || []).map((j) => [j.id, j]));
+        const ids = Object.keys(jobMap);
+        if (!ids.length) return sendJson(res, 200, { applications: [] });
+        let q = supabase.from("applications").select("*").in("job_id", ids).order("created_at", { ascending: false }).limit(300);
+        if (body.jobId) q = q.eq("job_id", str(body.jobId, 60));
+        const { data, error } = await q;
+        if (error) throw error;
+        return sendJson(res, 200, {
+          applications: data.map((a) => ({
+            id: a.id,
+            job_id: a.job_id,
+            job_title: jobMap[a.job_id]?.title || "",
+            status: a.status,
+            created_at: a.created_at,
+            applicant_name: a.applicant_name,
+            applicant_phone: a.applicant_phone,
+            applicant_email: a.applicant_email,
+            expected_salary: a.expected_salary,
+            start_date_option: a.start_date_option,
+            cover_letter: a.cover_letter,
+          })),
+        });
+      }
+
+      case "applications.setStatus": {
+        if (!APPLICATION_STATUSES.includes(body.status))
+          return sendJson(res, 400, { error: "invalid_input", message: "สถานะไม่ถูกต้อง" });
+        const { data: app } = await supabase
+          .from("applications")
+          .select("id, status, user_id, job_id")
+          .eq("id", body.id)
+          .maybeSingle();
+        if (!app) return sendJson(res, 404, { error: "not_found" });
+        const { data: job } = await supabase.from("jobs").select("owner_id").eq("id", app.job_id).maybeSingle();
+        if (!job || job.owner_id !== uid) return sendJson(res, 404, { error: "not_found" }); // not your job
+        const notify = await changeApplicationStatus(supabase, app, body.status);
+        return sendJson(res, 200, { ok: true, notify });
+      }
+
+      default:
+        return sendJson(res, 400, { error: "unknown_action" });
+    }
+  } catch (err) {
+    console.error("[employer]", body.action, err.message);
+    return sendJson(res, 500, { error: "server_error" });
+  }
+};

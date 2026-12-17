@@ -17,7 +17,7 @@
       ]
     },
     {
-      "source": "/(|index.html|profile|saved|applications|admin|admin.html|admin-config.html)",
+      "source": "/(|index.html|profile|saved|applications|admin|admin.html|admin-config.html|employer|employer.html)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
     },
     {
@@ -46,6 +46,7 @@
     { "source": "/saved",              "destination": "/index.html" },
     { "source": "/applications",       "destination": "/index.html" },
     { "source": "/profile",            "destination": "/index.html" },
-    { "source": "/admin",              "destination": "/admin.html" }
+    { "source": "/admin",              "destination": "/admin.html" },
+    { "source": "/employer",           "destination": "/employer.html" }
   ]
 }
