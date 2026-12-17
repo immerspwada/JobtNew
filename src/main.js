@@ -26,7 +26,10 @@ import { PROVINCES, nearestProvince } from "./lib/geo.js";
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const STORAGE_PROFILE_KEY = "jobthai-profile";
-const CATEGORIES = ["ทั้งหมด", "เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน"];
+// Same list the employer posting form offers, so every posted job is reachable by a chip.
+const CATEGORIES = ["ทั้งหมด", "ขาย/บริการ", "ช่าง/โรงงาน", "เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน", "อื่น ๆ"];
+const WORK_MODES = ["ทั้งหมด", "Remote", "Hybrid", "On-site"];
+const SALARY_OPTIONS = ["ทั้งหมด", "10,000+", "15,000+", "25,000+", "50,000+"];
 // Service area: the three southern border provinces only.
 const ALL_PROVINCES = "ทั้ง 3 จังหวัด";
 const LOCATIONS = [...PROVINCES, ALL_PROVINCES];
@@ -210,9 +213,7 @@ function filteredJobs() {
     const salaryMin = job.salary_min || 0;
     const salaryMatch =
       state.filters.salary === "ทั้งหมด" ||
-      (state.filters.salary === "25,000+" && salaryMin >= 25000) ||
-      (state.filters.salary === "30,000+" && salaryMin >= 30000) ||
-      (state.filters.salary === "50,000+" && salaryMin >= 50000);
+      salaryMin >= Number.parseInt(String(state.filters.salary).replace(/\D/g, ""), 10);
     return textMatch && catMatch && modeMatch && locMatch && salaryMatch;
   });
 }
@@ -251,12 +252,13 @@ function renderSkeleton() {
 
 // ─── Empty State ──────────────────────────────────────────────────────────────
 
-function renderEmpty(title, subtitle, icon = "⌕") {
+function renderEmpty(title, subtitle, icon = "⌕", actionsHtml = "") {
   return `
     <div class="empty">
       <div class="circle">${icon}</div>
       <h2>${esc(title)}</h2>
       <p>${esc(subtitle)}</p>
+      ${actionsHtml ? `<div class="empty-actions">${actionsHtml}</div>` : ""}
     </div>`;
 }
 
@@ -335,7 +337,13 @@ function renderHome() {
           ? renderEmpty("ไม่สามารถเชื่อมต่อฐานข้อมูลได้", state._jobLoadError, "⚠️")
           : state.jobs.length === 0
             ? renderEmpty("ยังไม่มีตำแหน่งงาน", "ติดตามเพื่อรับงานใหม่เร็วๆ นี้", "📋")
-            : renderEmpty("ไม่พบงานที่ตรงกับการค้นหา", "ลองปรับตัวกรองหรือคำค้นหา")}
+            : renderEmpty(
+                "ไม่พบงานที่ตรงกับการค้นหา",
+                state.location !== ALL_PROVINCES ? `ยังไม่มีงานที่ตรงเงื่อนไขใน${state.location}` : "ลองปรับตัวกรองหรือคำค้นหา",
+                "⌕",
+                `${state.location !== ALL_PROVINCES ? `<button class="secondary" data-loc="${ALL_PROVINCES}">ดูทั้ง 3 จังหวัด</button>` : ""}
+                 <button class="secondary" data-clear-filters="1">ล้างตัวกรอง</button>`
+              )}
     </div>`;
 }
 
@@ -686,6 +694,11 @@ function renderApplyLoginGate(job) {
     <h2 class="sheet-title">เข้าสู่ระบบก่อนสมัครงาน</h2>
     <p class="field-hint">สมัครตำแหน่ง <strong>${escapeHtml(job.title)}</strong> ที่ ${escapeHtml(job.company)}<br>
       กรุณาเข้าสู่ระบบด้วย LINE เพื่อให้นายจ้างทราบว่าใครสมัครและติดต่อกลับได้</p>
+    <ul class="gate-steps">
+      <li>กดปุ่มสีเขียว แล้วอนุญาตใน LINE (ใช้เวลาไม่ถึงนาที)</li>
+      <li>กรอกชื่อและเบอร์โทร 1–2 ขั้นตอน ก็ส่งใบสมัครได้</li>
+      <li>แนะนำให้เพิ่มเพื่อนบัญชี <b>bearjob</b> เมื่อ LINE ถาม เราจะแจ้งผลการสมัครให้คุณทาง LINE (ไม่เพิ่มก็สมัครได้ แต่จะไม่ได้รับแจ้ง)</li>
+    </ul>
     <div class="apply-nav">
       <button class="secondary" id="apply-login-cancel">ยกเลิก</button>
       <button class="primary line-green" id="apply-login-btn">เข้าสู่ระบบด้วย LINE</button>
@@ -745,20 +758,20 @@ function renderApplyStep() {
     body = `
       <div class="field">
         <label for="app-name">ชื่อ-นามสกุล <span class="required-mark">*</span></label>
-        <input id="app-name" type="text" value="${esc(p.name || "")}"
+        <input id="app-name" type="text" autocomplete="name" value="${esc(p.name || "")}"
           placeholder="ชื่อ-นามสกุลของคุณ"
           ${hasProfile ? 'class="prefilled"' : ""}>
       </div>
       <div class="field">
-        <label for="app-email">อีเมล <span class="required-mark">*</span></label>
-        <input id="app-email" type="email" value="${esc(p.email || "")}"
+        <label for="app-email">อีเมล <span class="optional-mark">(ไม่บังคับ)</span></label>
+        <input id="app-email" type="email" autocomplete="email" value="${esc(p.email || "")}"
           placeholder="email@example.com"
           inputmode="email"
           ${hasProfile ? 'class="prefilled"' : ""}>
       </div>
       <div class="field">
         <label for="app-phone">เบอร์โทรศัพท์ <span class="required-mark">*</span></label>
-        <input id="app-phone" type="tel" value="${esc(p.phone || "")}"
+        <input id="app-phone" type="tel" autocomplete="tel" value="${esc(p.phone || "")}"
           placeholder="0XX-XXX-XXXX" inputmode="tel">
       </div>
       ${hasProfile ? `<p class="field-hint">ข้อมูลจากโปรไฟล์ — <button class="link-btn" data-profile-edit="personal">แก้ไข</button></p>` : ""}
@@ -767,7 +780,7 @@ function renderApplyStep() {
     // Step 2: Job details (salary + availability)
     body = `
       <div class="field">
-        <label for="expected">เงินเดือนที่คาดหวัง <span class="required-mark">*</span></label>
+        <label for="expected">เงินเดือนที่คาดหวัง <span class="optional-mark">(ไม่บังคับ)</span></label>
         <input id="expected" type="text" value="${esc(state.draft.expected)}" placeholder="เช่น 55,000 บาท" inputmode="numeric">
       </div>
       <div class="field">
@@ -791,7 +804,7 @@ function renderApplyStep() {
         <p><strong>${esc(job.title)}</strong></p>
         <p>👤 ${esc(p.name)}</p>
         <p>📞 ${esc(p.phone || "-")}</p>
-        <p>💰 เงินเดือนที่คาดหวัง: ${esc(state.draft.expected || "-")}</p>
+        <p>💰 เงินเดือนที่คาดหวัง: ${esc(state.draft.expected || "ไม่ระบุ")}</p>
         <p>📅 พร้อมเริ่มงาน: ${esc(state.draft.start)}</p>
         ${state.draft.cover ? `<p>✉️ มีจดหมายแนะนำตัว</p>` : ""}
       </div>`;
@@ -874,6 +887,15 @@ document.addEventListener("click", async (e) => {
 
     // Filter button
     if (target.id === "filters") { showFilters(); return; }
+
+    // Empty-state: reset search + filters (keeps the chosen province)
+    if (target.dataset.clearFilters) {
+      state.search = "";
+      state.category = "ทั้งหมด";
+      state.filters = { mode: "ทั้งหมด", salary: "ทั้งหมด" };
+      render();
+      return;
+    }
 
     // Category chip
     if (target.dataset.category) {
@@ -958,7 +980,7 @@ document.addEventListener("click", async (e) => {
         const phone = readInputValue("app-phone");
         const validationError = validateProfileInput(
           { name, email, phone },
-          { requireName: true, requireEmail: true, requirePhone: true }
+          { requireName: true, requireEmail: false, requirePhone: true }
         );
         if (validationError) { showToast(validationError); return; }
         // Update profile state so Step 3 summary shows correct info
@@ -970,8 +992,7 @@ document.addEventListener("click", async (e) => {
       }
       if (state.applyStep === 2) {
         const expected = readInputValue("expected");
-        if (!expected) { showToast("กรุณากรอกเงินเดือนที่คาดหวัง"); return; }
-        if (!validateSalary(expected)) { showToast("กรุณากรอกเงินเดือนที่ถูกต้อง"); return; }
+        if (expected && !validateSalary(expected)) { showToast("กรุณากรอกเงินเดือนที่ถูกต้อง หรือเว้นว่างไว้"); return; }
         state.draft.expected = expected;
         state.draft.start = document.getElementById("start")?.value || state.draft.start;
         state.draft.cover = cleanText(document.getElementById("cover")?.value).slice(0, 1000);
@@ -988,7 +1009,7 @@ document.addEventListener("click", async (e) => {
         try {
           result = await applicationService.createApplication({
             jobId: state.selectedJob.id,
-            expectedSalary: state.draft.expected,
+            expectedSalary: state.draft.expected || "ไม่ระบุ",
             startDateOption: state.draft.start,
             coverLetter: state.draft.cover,
             applicantName: state.profile.name,

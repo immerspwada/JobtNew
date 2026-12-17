@@ -152,3 +152,10 @@ test('job card renders all tags', () => {
   const html = renderCard(job, false, false);
   job.tags.forEach((tag) => assert.ok(html.includes(tag)));
 });
+
+test('main.js defines the filter-sheet option lists (regression: filter button once threw ReferenceError)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(src, /const WORK_MODES\s*=/);
+  assert.match(src, /const SALARY_OPTIONS\s*=/);
+});

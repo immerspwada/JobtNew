@@ -84,6 +84,13 @@
     <main id="view"></main>
   </div>
 
+  <dialog id="ask-dialog">
+    <form id="ask-form" method="dialog">
+      <h3 id="ask-title"></h3>
+      <label><span id="ask-hint"></span><input id="ask-input" style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px"></label>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="ask-cancel">ยกเลิก</button><button class="btn primary" value="ok">ตกลง</button></div>
+    </form>
+  </dialog>
   <dialog id="job-dialog">
     <form id="job-form" method="dialog">
       <h3 id="job-dialog-title">เพิ่มงาน</h3>
@@ -228,8 +235,24 @@
     $("#gate").classList.add("hidden");
     $("#app").classList.remove("hidden");
     $("#logout-btn").onclick = async () => { await supabase.auth.signOut(); location.reload(); };
+    // Replacement for window.prompt(), which some in-app browsers do not support.
+    const ask = (title, hint, { password = false } = {}) => new Promise((resolve) => {
+      const dlg = $("#ask-dialog"), input = $("#ask-input");
+      $("#ask-title").textContent = title;
+      $("#ask-hint").textContent = hint;
+      input.type = password ? "password" : "text";
+      input.autocomplete = password ? "new-password" : "off";
+      input.value = "";
+      let result = null;
+      $("#ask-form").onsubmit = () => { result = input.value; };
+      $("#ask-cancel").onclick = () => dlg.close();
+      dlg.onclose = () => resolve(result);
+      dlg.showModal();
+      input.focus();
+    });
+
     $("#pw-btn").onclick = async () => {
-      const pw = prompt("ตั้งรหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)");
+      const pw = await ask("เปลี่ยนรหัสผ่าน", "ตั้งรหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)", { password: true });
       if (pw === null) return;
       if (pw.length < 10) return toast("รหัสผ่านต้องมีอย่างน้อย 10 ตัวอักษร");
       const { error } = await supabase.auth.updateUser({ password: pw });
@@ -491,7 +514,7 @@
         const decision = jr.dataset.decision;
         let note = "";
         if (decision === "reject") {
-          note = prompt("เหตุผลที่ไม่ผ่าน (นายจ้างจะเห็น)") ;
+          note = await ask("ส่งกลับให้นายจ้างแก้ไข", "เหตุผลที่ไม่ผ่าน (นายจ้างจะเห็น)");
           if (note === null) return;
         }
         try { await api("jobs.review", { id: jr.dataset.jobreview, decision, note }); toast(decision === "approve" ? "เผยแพร่งานแล้ว (อายุ 30 วัน)" : "ส่งกลับให้นายจ้างแก้ไขแล้ว"); await views.approvals(); }
