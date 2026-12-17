@@ -236,6 +236,11 @@
       toast(error ? error.message : "เปลี่ยนรหัสผ่านแล้ว");
     };
     $("#who").textContent = `เข้าสู่ระบบเป็น ${stats.me}`;
+    const updateBadge = () => {
+      const n = (stats.employersPending || 0) + (stats.jobsPending || 0);
+      document.querySelector('#tabs [data-tab="approvals"]').textContent = n ? `อนุมัติ (${n})` : "อนุมัติ";
+    };
+    updateBadge();
 
     // ── Views ──
     const view = $("#view");
@@ -243,9 +248,13 @@
 
     views.overview = async () => {
       stats = await api("stats");
+      updateBadge();
       const card = (n, label) => `<div class="stat"><b>${esc(n)}</b><span>${esc(label)}</span></div>`;
       view.innerHTML = `<div class="cards">
-        ${card(stats.jobs, "งานทั้งหมด")}
+        ${card(stats.jobs, "งานที่เปิดอยู่")}
+        ${card(stats.jobsPending, "งานรออนุมัติ")}
+        ${card(stats.employersApproved, "นายจ้างที่อนุมัติแล้ว")}
+        ${card(stats.employersPending, "นายจ้างรออนุมัติ")}
         ${card(stats.applications, "ใบสมัครทั้งหมด")}
         ${card(stats.pending, "รอพิจารณา")}
         ${card(stats.users, "ผู้ใช้ทั้งหมด")}
@@ -258,6 +267,9 @@
     views.approvals = async () => {
       const [{ employers }, { jobs }] = await Promise.all([api("employers.list"), api("jobs.list")]);
       jobsCache = jobs;
+      stats.employersPending = employers.filter((e) => e.status === "pending").length;
+      stats.jobsPending = jobs.filter((j) => j.status === "pending").length;
+      updateBadge();
       const pendingJobs = jobs.filter((j) => j.status === "pending");
       const pendingEmp = employers.filter((e) => e.status === "pending");
       const otherEmp = employers.filter((e) => e.status !== "pending");
@@ -295,10 +307,13 @@
 
     // Jobs
     let jobsCache = [];
+    let jobFilter = "all";
     views.jobs = async () => {
-      const { jobs } = await api("jobs.list");
-      jobsCache = jobs;
-      view.innerHTML = `<div class="bar"><h2>งาน (${jobs.length})</h2><button class="btn primary" id="job-add">+ เพิ่มงาน</button></div>` +
+      const { jobs: all } = await api("jobs.list");
+      jobsCache = all;
+      const jobs = jobFilter === "all" ? all : all.filter((j) => j.status === jobFilter);
+      const opt = (v, l) => `<option value="${v}" ${jobFilter === v ? "selected" : ""}>${l} (${v === "all" ? all.length : all.filter((j) => j.status === v).length})</option>`;
+      view.innerHTML = `<div class="bar"><h2>งาน</h2><span><select id="job-filter">${opt("all", "ทั้งหมด")}${opt("published", "เผยแพร่อยู่")}${opt("pending", "รออนุมัติ")}${opt("draft", "ต้องแก้ไข")}${opt("closed", "ปิดแล้ว")}</select> <button class="btn primary" id="job-add">+ เพิ่มงาน</button></span></div>` +
         (jobs.length ? jobs.map((j) => `
           <div class="row">
             <div class="info">
@@ -307,10 +322,12 @@
             </div>
             <div class="actions">
               <button class="btn" data-edit="${esc(j.id)}">แก้ไข</button>
+              ${j.status === "published" ? `<button class="btn" data-jobclose="${esc(j.id)}">ปิดงาน</button>` : ""}
               <button class="btn danger" data-del="${esc(j.id)}">ลบ</button>
             </div>
           </div>`).join("") : '<div class="empty">ยังไม่มีงาน กด “เพิ่มงาน” เพื่อเริ่มต้น</div>');
       $("#job-add").onclick = () => openJob();
+      $("#job-filter").onchange = (e) => { jobFilter = e.target.value; views.jobs(); };
     };
 
     const dialog = $("#job-dialog");
@@ -457,6 +474,14 @@
         const st = emp.dataset.st;
         if (st === "suspended" && !confirm("ระงับนายจ้างนี้? งานที่เปิดอยู่ทั้งหมดของเขาจะถูกปิด")) return;
         try { await api("employers.review", { id: emp.dataset.emp, status: st }); toast(st === "approved" ? "อนุมัติแล้ว" : "ระงับแล้ว"); await views.approvals(); }
+        catch (err) { toast(err.message); }
+        return;
+      }
+
+      const jc = e.target.closest("[data-jobclose]");
+      if (jc) {
+        if (!confirm("ปิดงานนี้? งานจะหายจากหน้าเว็บ (ผู้ที่สมัครไว้ยังเห็นในใบสมัครของตัวเอง)")) return;
+        try { await api("jobs.review", { id: jc.dataset.jobclose, decision: "close" }); toast("ปิดงานแล้ว"); await views.jobs(); }
         catch (err) { toast(err.message); }
         return;
       }

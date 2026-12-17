@@ -86,12 +86,15 @@ module.exports = async function handler(req, res) {
           if (error) throw error;
           return n || 0;
         };
-        const [jobs, applications, users, lineUsers, pending] = await Promise.all([
-          count("jobs"),
+        const [jobs, applications, users, lineUsers, pending, employersPending, employersApproved, jobsPending] = await Promise.all([
+          count("jobs", (q) => q.eq("status", "published")),
           count("applications"),
           count("profiles"),
           count("profiles", (q) => q.not("line_id", "is", null)),
           count("applications", (q) => q.in("status", ["submitted", "กำลังพิจารณา"])),
+          count("employers", (q) => q.eq("status", "pending")),
+          count("employers", (q) => q.eq("status", "approved")),
+          count("jobs", (q) => q.eq("status", "pending")),
         ]);
         return sendJson(res, 200, {
           me: auth.profile.line_display_name || auth.profile.full_name || "Admin",
@@ -100,6 +103,9 @@ module.exports = async function handler(req, res) {
           users,
           lineUsers,
           pending,
+          employersPending,
+          employersApproved,
+          jobsPending,
           lineQuota: await lineQuota(supabase),
         });
       }
@@ -266,6 +272,8 @@ module.exports = async function handler(req, res) {
           };
         } else if (body.decision === "reject") {
           patch = { status: "draft", review_note: str(body.note, 500) || "ไม่ผ่านการตรวจสอบ" };
+        } else if (body.decision === "close") {
+          patch = { status: "closed" };
         } else {
           return sendJson(res, 400, { error: "invalid_input" });
         }
