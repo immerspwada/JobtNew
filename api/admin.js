@@ -292,13 +292,17 @@ module.exports = async function handler(req, res) {
       }
 
       case "users.list": {
-        const { data, error } = await supabase
+        const PAGE_SIZE = 10;
+        const page = Math.max(0, Number.parseInt(body.page, 10) || 0);
+        let q = supabase
           .from("profiles")
-          .select("id, full_name, line_display_name, line_picture_url, phone, email, is_admin, line_id, created_at")
+          .select("id, full_name, line_display_name, line_picture_url, phone, email, is_admin, line_id, created_at", { count: "exact" })
           .order("created_at", { ascending: false })
-          .limit(500);
+          .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+        if (body.lineOnly) q = q.not("line_id", "is", null); // hide anonymous visitors
+        const { data, error, count } = await q;
         if (error) throw error;
-        return sendJson(res, 200, { users: data });
+        return sendJson(res, 200, { users: data, total: count || 0, page, pageSize: PAGE_SIZE });
       }
 
       case "users.setAdmin": {

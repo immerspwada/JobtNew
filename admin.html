@@ -419,9 +419,18 @@
     };
 
     // Users
+    let usersPage = 0, usersLineOnly = true;
     views.users = async () => {
-      const { users } = await api("users.list");
-      view.innerHTML = `<div class="bar"><h2>ผู้ใช้ (${users.length})</h2></div>` +
+      const { users, total, pageSize } = await api("users.list", { page: usersPage, lineOnly: usersLineOnly });
+      const pages = Math.max(1, Math.ceil(total / pageSize));
+      if (usersPage >= pages) { usersPage = pages - 1; return views.users(); }
+      const pager = `<div class="bar" style="justify-content:center">
+        <button class="btn" data-upage="${usersPage - 1}" ${usersPage === 0 ? "disabled" : ""}>‹ ก่อนหน้า</button>
+        <span>หน้า ${usersPage + 1} / ${pages}</span>
+        <button class="btn" data-upage="${usersPage + 1}" ${usersPage >= pages - 1 ? "disabled" : ""}>ถัดไป ›</button></div>`;
+      view.innerHTML = `<div class="bar"><h2>ผู้ใช้ (${total})</h2>
+        <label style="font-size:13px"><input type="checkbox" id="users-line-only" ${usersLineOnly ? "checked" : ""}> แสดงเฉพาะผู้ใช้ที่ล็อกอิน LINE</label></div>` +
+        (users.length ? "" : '<div class="empty">ไม่พบผู้ใช้</div>') +
         users.map((u) => {
           const name = u.line_display_name || u.full_name || (u.line_id ? "ผู้ใช้ LINE" : u.is_admin ? "บัญชีผู้ดูแล" : "ผู้เยี่ยมชม (ไม่ได้ล็อกอิน)");
           const pic = u.line_picture_url
@@ -438,7 +447,8 @@
               ${u.line_id && !isMe ? `<button class="btn" data-admin="${esc(u.id)}" data-make="${u.is_admin ? 0 : 1}">${u.is_admin ? "ถอนสิทธิ์ Admin" : "ตั้งเป็น Admin"}</button>` : ""}
             </div>
           </div>`;
-        }).join("");
+        }).join("") + (pages > 1 ? pager : "");
+      $("#users-line-only").onchange = (e) => { usersLineOnly = e.target.checked; usersPage = 0; views.users(); };
     };
 
     views.settings = async () => {
@@ -491,6 +501,9 @@
         catch (err) { toast(err.message); }
         return;
       }
+
+      const up = e.target.closest("[data-upage]");
+      if (up && !up.disabled) { usersPage = Number(up.dataset.upage); await views.users(); return; }
 
       const emp = e.target.closest("[data-emp]");
       if (emp) {
