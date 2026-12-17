@@ -429,6 +429,12 @@ function renderProfile() {
   const sessionState = getSession();
   const isAuthenticated = isRealUser(sessionState);
 
+  // Session may have become ready after bootstrap: fetch verification once per render pass if missing.
+  if (isAuthenticated && !state.verification.loaded && !verifyLoading && !state._verifyTried) {
+    state._verifyTried = true;
+    loadVerification();
+  }
+
   const p = state.profile;
   const fields = [p.name, p.email, p.phone, p.resume, p.title].filter(Boolean);
   const completionPct = Math.round((fields.length / 5) * 100);
@@ -1183,7 +1189,16 @@ async function handleLineLogout() {
  */
 // ─── Identity verification (selfie + ID card) ────────────────────────────────
 
+let verifyLoading = false;
+
 async function loadVerification() {
+  if (verifyLoading) return;
+  verifyLoading = true;
+  try { await loadVerificationInner(); } finally { verifyLoading = false; }
+  if (state.view === "profile") renderProfile();
+}
+
+async function loadVerificationInner() {
   if (!isRealUser(getSession())) {
     state.verification = { loaded: false, status: "none", note: "", selfieUrl: null };
     return;
@@ -1194,7 +1209,6 @@ async function loadVerification() {
   } catch (err) {
     console.warn("[verify] load failed:", err.message);
   }
-  if (state.view === "profile") renderProfile();
 }
 
 /** Bottom sheet with the verification form. `afterJob`: the job the user wanted to apply to. */
