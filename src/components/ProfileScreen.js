@@ -71,7 +71,7 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
 
     <section class="profile-card">
       <h2>${esc(p.name || displayName || 'ชื่อของคุณ')}</h2>
-      <small>${esc(p.title || 'ตำแหน่งงาน')} · ${esc(p.location || 'กรุงเทพฯ')}</small>
+      <small>${esc(p.title || 'ตำแหน่งงาน')} · ${esc(p.location || 'ชายแดนใต้')}</small>
       <div class="completion"
            role="progressbar"
            aria-valuenow="${completionPct}"

@@ -20,22 +20,26 @@ import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured
 import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./services/login.js";
 import { initSession, getSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile, resetSupabaseClient } from "./services/supabase.js";
+import { PROVINCES, nearestProvince } from "./lib/geo.js";
 // Admin panel moved to standalone admin.html — no longer part of SPA
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const STORAGE_PROFILE_KEY = "jobthai-profile";
 const CATEGORIES = ["ทั้งหมด", "เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน"];
-const LOCATIONS = [
-  "กรุงเทพฯ และปริมณฑล",
-  "เชียงใหม่",
-  "ภูเก็ต",
-  "ชลบุรี",
-  "ขอนแก่น",
-  "ทั้งหมด",
-];
-const WORK_MODES = ["ทั้งหมด", "Remote", "Hybrid", "On-site"];
-const SALARY_OPTIONS = ["ทั้งหมด", "25,000+", "30,000+", "50,000+"];
+// Service area: the three southern border provinces only.
+const ALL_PROVINCES = "ทั้ง 3 จังหวัด";
+const LOCATIONS = [...PROVINCES, ALL_PROVINCES];
+const STORAGE_LOCATION_KEY = "jobthai-location";
+
+function loadSavedLocation() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_LOCATION_KEY) || "null");
+    return LOCATIONS.includes(saved?.value) ? saved.value : null;
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_PROFILE = {
   name: "",
@@ -54,7 +58,7 @@ const state = {
   view: "home",
   search: "",
   category: "ทั้งหมด",
-  location: "กรุงเทพฯ และปริมณฑล",
+  location: loadSavedLocation() || ALL_PROVINCES,
   filters: { mode: "ทั้งหมด", salary: "ทั้งหมด" },
   jobs: [],
   saved: [],
@@ -189,7 +193,9 @@ function filteredJobs() {
     const modeMatch =
       state.filters.mode === "ทั้งหมด" || job.mode === state.filters.mode;
     const locMatch =
-      state.location === "ทั้งหมด" || job.location?.includes(state.location.replace(" และปริมณฑล", ""));
+      state.location === ALL_PROVINCES
+        ? PROVINCES.some((p) => job.location?.includes(p))
+        : job.location?.includes(state.location);
     const salaryMin = job.salary_min || 0;
     const salaryMatch =
       state.filters.salary === "ทั้งหมด" ||
@@ -498,6 +504,30 @@ function showFilters() {
   openLayer(filterSheet);
 }
 
+// ─── GPS default area ─────────────────────────────────────────────────────────
+
+/**
+ * Use the visitor's GPS as the default area. Skipped when they already picked an area
+ * themselves. Coordinates are never stored or sent anywhere — only the resulting province name is used.
+ */
+function applyGpsDefaultLocation() {
+  if (loadSavedLocation() || !("geolocation" in navigator)) return;
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      if (loadSavedLocation()) return; // user chose manually while we were waiting
+      const province = nearestProvince(coords.latitude, coords.longitude);
+      if (!province || province === state.location) return;
+      state.location = province;
+      if (locationBtn) locationBtn.textContent = `${state.location}⌄`;
+      render();
+      showToast(`ใช้ตำแหน่งของคุณ: ${province}`);
+      track("location_gps", { province });
+    },
+    () => { /* denied or unavailable: stay on "ทั้ง 3 จังหวัด" */ },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 }
+  );
+}
+
 // ─── Location Sheet ───────────────────────────────────────────────────────────
 
 function showLocationPicker() {
@@ -528,6 +558,7 @@ function showLocationPicker() {
     const btn = e.target.closest("[data-loc]");
     if (!btn) return;
     state.location = btn.dataset.loc;
+    try { localStorage.setItem(STORAGE_LOCATION_KEY, JSON.stringify({ value: state.location })); } catch { /* private mode */ }
     if (locationBtn) locationBtn.textContent = `${state.location}⌄`;
     backdrop.classList.add("hidden");
     document.body.style.overflow = "";
@@ -568,7 +599,7 @@ function showProfileEdit() {
     </div>
     <div class="field">
       <label for="edit-location">ที่อยู่</label>
-      <input id="edit-location" type="text" value="${esc(p.location || "")}" placeholder="กรุงเทพฯ">
+      <input id="edit-location" type="text" value="${esc(p.location || "")}" placeholder="เช่น ยะลา">
     </div>
     <button class="primary" id="save-profile">บันทึกข้อมูล</button>`;
   document.body.appendChild(editSheet);
@@ -1178,6 +1209,7 @@ async function bootstrap() {
 
   state.loading = false;
   render();
+  applyGpsDefaultLocation();
 }
 
 // Route tables must be initialized before bootstrap() reads them.
