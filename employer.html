@@ -112,7 +112,7 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const PROVINCES = ["ปัตตานี", "ยะลา", "นราธิวาส"];
     const CATEGORIES = ["เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน", "ขาย/บริการ", "ช่าง/โรงงาน", "อื่น ๆ"];
-    const MODES = ["On-site", "Hybrid", "Remote"];
+    const MODES = [["On-site", "ทำที่สถานที่ทำงาน"], ["Hybrid", "ผสม (ที่ทำงาน + ที่บ้าน)"], ["Remote", "ทำงานทางไกล / ที่บ้าน"]]; // [stored value, Thai label]
     const STATUS = { submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์", accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก" };
     const JOB_BADGE = { pending: ["รออนุมัติ", "warn"], published: ["เผยแพร่อยู่", ""], draft: ["ต้องแก้ไข", "warn"], closed: ["ปิดแล้ว", "off"] };
 
@@ -241,7 +241,7 @@
           <label>ตำแหน่งงาน *</label><input name="title" required maxlength="120" value="${v("title")}">
           <div class="grid2">
             <div><label>หมวดหมู่ *</label><select name="category">${CATEGORIES.map((c) => `<option ${job?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-            <div><label>รูปแบบงาน *</label><select name="mode">${MODES.map((m) => `<option ${job?.mode === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+            <div><label>รูปแบบงาน *</label><select name="mode">${MODES.map(([v, l]) => `<option value="${v}" ${job?.mode === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
           </div>
           <label>สถานที่ทำงาน * (เช่น เมือง, ยะลา)</label><input name="location" required maxlength="120" value="${v("location") || esc(me.employer.province)}">
           <div class="grid2 keep">

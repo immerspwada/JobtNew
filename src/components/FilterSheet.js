@@ -40,12 +40,13 @@ export function renderFilterSheet(filters, options) {
     ? `<button class="clear-filters-btn" id="clear-filters">ล้างตัวกรอง</button>`
     : "";
 
+  const MODE_TH = { "On-site": "ที่ทำงาน", Hybrid: "ผสม", Remote: "ทางไกล" };
   const modeButtons = workModes
     .map(
       (m) =>
         `<button class="option ${mode === m ? "selected" : ""}"
           data-mode="${esc(m)}"
-          aria-pressed="${mode === m}">${esc(m)}</button>`
+          aria-pressed="${mode === m}">${esc(MODE_TH[m] || m)}</button>`
     )
     .join("");
 
