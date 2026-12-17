@@ -8,6 +8,7 @@
  */
 
 import { isSupabaseEnabled, config, loadConfig } from "../config.js";
+import { fetchTimeout } from "../lib/http.js";
 import { jobsSeed } from "../data/jobs.js";
 import { loadLocalState, persistLocalState } from "../lib/safe-storage.js";
 import { getSupabaseClient, requireSupabaseUser } from "./supabase.js";
@@ -22,7 +23,7 @@ function getToday() {
 }
 
 async function api(path, options) {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetchTimeout(`/api${path}`, {
     ...options,
     headers: { "Content-Type": "application/json", ...options?.headers },
   });

@@ -13,6 +13,7 @@
  */
 
 import { config } from "../config.js";
+import { fetchTimeout } from "../lib/http.js";
 
 let _initialized = false;
 let _initPromise = null;
@@ -96,7 +97,7 @@ export async function lineLogin() {
   }
 
   // แลก token กับ Supabase session
-  const response = await fetch("/api/line-auth", {
+  const response = await fetchTimeout("/api/line-auth", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken }),

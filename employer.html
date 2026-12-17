@@ -215,6 +215,7 @@
     import { loadConfig } from "./src/config.js";
     import { getSupabaseClient } from "./src/services/supabase.js";
     import { loginWithLine, logout } from "./src/services/login.js";
+    import { fetchTimeout } from "./src/lib/http.js";
 
     const $ = (s) => document.querySelector(s);
     const app = $("#app");
@@ -236,7 +237,7 @@
 
     async function api(action, params = {}) {
       const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch("/api/employer", {
+      const res = await fetchTimeout("/api/employer", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token || ""}` },
         body: JSON.stringify({ action, ...params }),

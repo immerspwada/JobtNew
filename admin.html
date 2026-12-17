@@ -286,9 +286,17 @@
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return showLogin();
 
+    // Hard timeout so a dead network shows a message instead of an endless spinner.
+    async function fetchTimeout(url, opts = {}, ms = 20000) {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+      try { return await fetch(url, { ...opts, signal: ctl.signal }); }
+      catch (e) { throw e.name === "AbortError" ? new Error("เครือข่ายช้าหรือไม่เสถียร กรุณาลองใหม่อีกครั้ง") : e; }
+      finally { clearTimeout(t); }
+    }
+
     async function api(action, params = {}) {
       const { data: { session: s } } = await supabase.auth.getSession();
-      const res = await fetch("/api/admin", {
+      const res = await fetchTimeout("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${s?.access_token || ""}` },
         body: JSON.stringify({ action, ...params }),

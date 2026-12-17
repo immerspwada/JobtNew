@@ -3,11 +3,12 @@
  * Images are shrunk in the browser and sent to /api/profile, which stores them in a private bucket.
  */
 import { getSupabaseClient } from "./supabase.js";
+import { fetchTimeout } from "../lib/http.js";
 
 export async function profileApi(action, params = {}) {
   const supabase = getSupabaseClient();
   const { data: { session } = {} } = supabase ? await supabase.auth.getSession() : {};
-  const res = await fetch("/api/profile", {
+  const res = await fetchTimeout("/api/profile", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token || ""}` },
     body: JSON.stringify({ action, ...params }),

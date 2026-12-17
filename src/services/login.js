@@ -19,6 +19,7 @@ import { config, isLiffEnabled } from "../config.js";
 import { clearSession, establishSession } from "./session-manager.js";
 import { getSupabaseClient } from "./supabase.js";
 import { logInfo, logWarn, logError } from "../utils/logger.js";
+import { fetchTimeout } from "../lib/http.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -189,7 +190,7 @@ async function exchangeToken({ idToken, accessToken }) {
       ? { "Authorization": `Bearer ${currentSession.access_token}` }
       : {};
 
-    const response = await fetch("/api/line-auth", {
+    const response = await fetchTimeout("/api/line-auth", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeader },
       body: JSON.stringify({ idToken, accessToken }),

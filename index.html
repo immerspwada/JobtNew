@@ -83,6 +83,33 @@
     }
     </script>
 
+    <!-- Resolve the whole module graph and the data request up front instead of discovering them one import at a time -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://static.line-scdn.net" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" crossorigin />
+    <link rel="modulepreload" href="/src/main.js" />
+    <link rel="modulepreload" href="/src/services/backend.js" />
+    <link rel="modulepreload" href="/src/config.js" />
+    <link rel="modulepreload" href="/src/data/jobs.js" />
+    <link rel="modulepreload" href="/src/lib/safe-storage.js" />
+    <link rel="modulepreload" href="/src/managers/StorageManager.js" />
+    <link rel="modulepreload" href="/src/utils/logger.js" />
+    <link rel="modulepreload" href="/src/services/supabase.js" />
+    <link rel="modulepreload" href="/src/services/analytics.js" />
+    <link rel="modulepreload" href="/src/utils/helpers.js" />
+    <link rel="modulepreload" href="/src/components/FilterSheet.js" />
+    <link rel="modulepreload" href="/src/components/JobCard.js" />
+    <link rel="modulepreload" href="/src/components/JobDetailSheet.js" />
+    <link rel="modulepreload" href="/src/components/BottomSheet.js" />
+    <link rel="modulepreload" href="/src/components/SavedJobsScreen.js" />
+    <link rel="modulepreload" href="/src/components/ApplicationsScreen.js" />
+    <link rel="modulepreload" href="/src/components/ProfileScreen.js" />
+    <link rel="modulepreload" href="/src/utils/validation.js" />
+    <link rel="modulepreload" href="/src/services/liff.js" />
+    <link rel="modulepreload" href="/src/services/login.js" />
+    <link rel="modulepreload" href="/src/services/session-manager.js" />
+    <link rel="modulepreload" href="/src/lib/geo.js" />
+    <link rel="modulepreload" href="/src/services/identity.js" />
     <!-- Inline placeholder — main.js will fetch /api/runtime-config.js via loadConfig() -->
     <script>
     (function(){
@@ -153,7 +180,7 @@
 
     <!-- Supabase JS is imported from npm package via ES module (no CDN needed) -->
     <!-- LINE LIFF SDK — loaded conditionally; liff.js checks window.liff before use -->
-    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+    <script defer src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <!-- main.js fetches /api/runtime-config.js itself in loadConfig() -->
     <script>
       /* Local dev only: quick test logins (hidden on any non-localhost host) */

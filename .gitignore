@@ -9,3 +9,4 @@ data/*.db-wal
 
 .vercel
 .env*.local
+server.log
