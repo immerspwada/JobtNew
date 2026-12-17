@@ -93,9 +93,24 @@ test('profile screen renders completion bar correctly', () => {
     title: 'Dev',
     location: 'BKK',
   };
-  const html = renderProfileScreen(profile, 100);
+  const html = renderProfileScreen(profile, 100, { linked: true, displayName: 'Test' });
   assert.ok(html.includes('โปรไฟล์สมบูรณ์ 100%'));
   assert.ok(html.includes('width:100%'));
+});
+
+test('profile screen shows only the login card when logged out', () => {
+  reset();
+  const html = renderProfileScreen({ name: '', email: '', phone: '', resume: '', title: '', location: '' }, 0, { linked: false });
+  assert.ok(html.includes('line-login-btn'));
+  assert.ok(!html.includes('โปรไฟล์สมบูรณ์'));
+  assert.ok(!html.includes('profile-card'));
+});
+
+test('profile menu has no dead entries', () => {
+  reset();
+  const html = renderProfileScreen({ name: 'T', email: '', phone: '', resume: '', title: '', location: '' }, 20, { linked: true });
+  assert.ok(!html.includes('ความเป็นส่วนตัว'));
+  assert.ok(!html.includes('ตั้งค่าการแจ้งเตือนงาน'));
 });
 
 test('job card renders all required fields', () => {

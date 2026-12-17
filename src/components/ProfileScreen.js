@@ -45,7 +45,7 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
       <section class="menu-card line-login-card">
         <div class="line-login-prompt">
           <div class="line-login-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="#06C755"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="#fff"><path d="M19.952 11.062C19.952 7.148 16.023 4 11.178 4c-4.845 0-8.774 3.148-8.774 7.062 0 3.49 3.095 6.416 7.277 6.972.283.062.668.19.765.435.088.222.058.57.028.796l-.124.743c-.038.221-.175.866.76.472.934-.394 5.039-2.966 6.875-5.078 1.268-1.39 1.946-2.906 1.946-4.34z"/></svg>
           </div>
           <div>
             <strong>เข้าสู่ระบบด้วย LINE</strong>
@@ -63,6 +63,14 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
               เข้าสู่ระบบด้วย LINE`}
         </button>
       </section>`;
+
+  // Logged out: nothing to show yet except the login card (no empty "0%" profile).
+  if (!linked) {
+    return `
+    <h1 class="page-title">โปรไฟล์</h1>
+
+    ${lineSection}`;
+  }
 
   return `
     <h1 class="page-title">โปรไฟล์</h1>
@@ -88,11 +96,5 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
         <span>ประวัติส่วนตัว</span>
         <button class="menu-arrow" data-profile-edit="personal">แก้ไข ›</button>
       </div>
-      <div>
-        <span>เรซูเม่และ Portfolio</span>
-        <span>${p.resume ? `${esc(p.resume)} ›` : 'เพิ่มไฟล์ ›'}</span>
-      </div>
-      <div><span>ตั้งค่าการแจ้งเตือนงาน</span><span>›</span></div>
-      <div><span>ความเป็นส่วนตัว</span><span>›</span></div>
     </section>`;
 }

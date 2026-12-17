@@ -32,6 +32,10 @@ const ALL_PROVINCES = "ทั้ง 3 จังหวัด";
 const LOCATIONS = [...PROVINCES, ALL_PROVINCES];
 const STORAGE_LOCATION_KEY = "jobthai-location";
 
+// Resolves once the background auth/user-data load of bootstrap() has finished.
+let authReadyResolve = () => {};
+const authReadyPromise = new Promise((resolve) => { authReadyResolve = resolve; });
+
 function loadSavedLocation() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_LOCATION_KEY) || "null");
@@ -648,7 +652,7 @@ function renderApplyLoginGate(job) {
       กรุณาเข้าสู่ระบบด้วย LINE เพื่อให้นายจ้างทราบว่าใครสมัครและติดต่อกลับได้</p>
     <div class="apply-nav">
       <button class="secondary" id="apply-login-cancel">ยกเลิก</button>
-      <button class="primary" id="apply-login-btn">เข้าสู่ระบบด้วย LINE</button>
+      <button class="primary line-green" id="apply-login-btn">เข้าสู่ระบบด้วย LINE</button>
     </div>`;
   openLayer(applySheet);
 }
@@ -662,8 +666,10 @@ function resumePendingApply() {
   if (job && isRealUser(getSession())) startApply(job);
 }
 
-function startApply(job) {
+async function startApply(job) {
   if (!job) return;
+  // Don't mistake "login still loading" for "not logged in".
+  await Promise.race([authReadyPromise, new Promise((r) => setTimeout(r, 6000))]);
   if (!isRealUser(getSession())) {
     state.selectedJob = job;
     jobSheet.classList.add("hidden");
@@ -719,10 +725,6 @@ function renderApplyStep() {
         <input id="app-phone" type="tel" value="${esc(p.phone || "")}"
           placeholder="0XX-XXX-XXXX" inputmode="tel">
       </div>
-      <div class="field">
-        <label>เรซูเม่</label>
-        <div class="upload">${p.resume ? `✓ ${esc(p.resume)}` : "ยังไม่มีเรซูเม่"} &nbsp;<span style="color:var(--muted);font-size:12px">เปลี่ยนไฟล์</span></div>
-      </div>
       ${hasProfile ? `<p class="field-hint">ข้อมูลจากโปรไฟล์ — <button class="link-btn" data-profile-edit="personal">แก้ไข</button></p>` : ""}
     `;
   } else if (state.applyStep === 2) {
@@ -752,7 +754,7 @@ function renderApplyStep() {
       <div class="summary">
         <p><strong>${esc(job.title)}</strong></p>
         <p>👤 ${esc(p.name)}</p>
-        <p>📄 ${esc(p.resume || "-")}</p>
+        <p>📞 ${esc(p.phone || "-")}</p>
         <p>💰 เงินเดือนที่คาดหวัง: ${esc(state.draft.expected || "-")}</p>
         <p>📅 พร้อมเริ่มงาน: ${esc(state.draft.start)}</p>
         ${state.draft.cover ? `<p>✉️ มีจดหมายแนะนำตัว</p>` : ""}
@@ -1175,6 +1177,12 @@ async function bootstrap() {
     state._jobLoadError = err.message;
   }
 
+  // Show the jobs right away; auth / saved / applications / LINE load in the background
+  // so the visitor is not stuck on the skeleton while the LINE SDK initialises.
+  state.loading = false;
+  render();
+  applyGpsDefaultLocation();
+
   // 6. Auth + user data (graceful fallback)
   try {
     await authService.getSession();
@@ -1207,9 +1215,8 @@ async function bootstrap() {
     state.applications = [];
   }
 
-  state.loading = false;
+  authReadyResolve();
   render();
-  applyGpsDefaultLocation();
 }
 
 // Route tables must be initialized before bootstrap() reads them.
@@ -1232,6 +1239,7 @@ const PATH_TO_VIEW = {
 bootstrap().catch((err) => {
   // Only reaches here if bootstrap() throws outside all inner try/catch
   trackError(err, { scope: "bootstrap_fatal" });
+  authReadyResolve();
   console.error("[bootstrap] FATAL:", err.message, err.stack);
   state.loading = false;
   if (state.jobs.length > 0) {

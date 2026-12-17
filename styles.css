@@ -1271,3 +1271,33 @@ select {
   max-width: 280px;
   text-align: center;
 }
+
+/* Spacing between the LINE card and the profile card below it */
+.line-login-card,
+.line-linked-card { margin-bottom: 16px; }
+
+/* LINE brand green for the login button inside the apply sheet */
+.apply-nav .primary.line-green { background: #06C755; }
+.apply-nav .primary.line-green:hover { background: #05b34c; }
+
+/* The generic ".menu-card div" row style must not turn the login text block into a two-column row */
+.line-login-prompt > div:not(.line-login-icon) {
+  display: block;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+}
+
+/* Same reason: the prompt row and its icon are <div>s inside .menu-card
+   (selectors need to out-rank ".menu-card div") */
+.menu-card .line-login-prompt {
+  justify-content: flex-start;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+}
+.menu-card .line-login-prompt .line-login-icon {
+  padding: 0;
+  border: 0;
+  min-height: 0;
+}
