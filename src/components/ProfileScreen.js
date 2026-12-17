@@ -15,6 +15,14 @@ const esc = (v) =>
  * @param {Object} lineState       - { linked: bool, displayName, pictureUrl, loading }
  * @returns {string} HTML string
  */
+function employerCta(v) {
+  const isEmployer = v && v.role === "employer";
+  return `<a class="employer-cta" href="/employer">
+      <span class="employer-cta-text"><strong>${isEmployer ? "จัดการประกาศงานของคุณ" : "เป็นนายจ้าง? ลงประกาศหางานฟรี"}</strong><small>${isEmployer ? "ดูผู้สมัครและแก้ไขประกาศ" : "หาคนทำงานในชายแดนใต้ได้ทันที"}</small></span>
+      <span class="employer-cta-go" aria-hidden="true">›</span>
+    </a>`;
+}
+
 function verificationCard(v) {
   if (!v || !v.loaded) return "";
   const status = v.status || "none";
@@ -90,11 +98,7 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
 
     ${lineSection}
 
-    <a class="employer-cta" href="/employer">
-      <span class="employer-cta-icon" aria-hidden="true">🏪</span>
-      <span class="employer-cta-text"><strong>เป็นนายจ้าง? ลงประกาศหางานฟรี</strong><small>หาคนทำงานในชายแดนใต้ได้ทันที</small></span>
-      <span class="employer-cta-go" aria-hidden="true">›</span>
-    </a>
+    ${employerCta(lineState.verification)}
     <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
   }
 
@@ -126,10 +130,6 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
       </div>
     </section>
 
-    <a class="employer-cta" href="/employer">
-      <span class="employer-cta-icon" aria-hidden="true">🏪</span>
-      <span class="employer-cta-text"><strong>เป็นนายจ้าง? ลงประกาศหางานฟรี</strong><small>หาคนทำงานในชายแดนใต้ได้ทันที</small></span>
-      <span class="employer-cta-go" aria-hidden="true">›</span>
-    </a>
+    ${employerCta(lineState.verification)}
     <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
 }

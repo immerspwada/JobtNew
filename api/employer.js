@@ -40,23 +40,37 @@ function parseJob(input, employer) {
     title: str(input.title, 120),
     company: employer.company_name,
     logo: employer.company_name.slice(0, 2).toUpperCase(),
-    salary: str(input.salary, 80),
+    salary: "",
     salary_min: Number.parseInt(input.salary_min, 10),
     salary_max: Number.parseInt(input.salary_max, 10),
-    location: str(input.location, 120),
+    location: "",
     mode: str(input.mode, 40),
     category: str(input.category, 60),
     tags: list(input.tags),
     description: str(input.description, 4000),
     requirements: list(input.requirements),
   };
-  const missing = ["title", "salary", "location", "mode", "category", "description"].filter((k) => !job[k]);
+  const province = str(input.province, 40);
+  const district = str(input.district, 80);
+  if (!PROVINCES.includes(province)) return { error: "เลือกจังหวัดที่ทำงาน (นราธิวาส ยะลา หรือปัตตานี)" };
+  job.location = district ? `${district}, ${province}` : province;
+
+  const EMPLOYMENT = ["ประจำ", "พาร์ทไทม์", "สัญญาจ้าง"];
+  const employment = str(input.employment, 20);
+  if (employment && !EMPLOYMENT.includes(employment)) return { error: "ประเภทการจ้างไม่ถูกต้อง" };
+  job.tags = [employment, ...job.tags.filter((t) => !EMPLOYMENT.includes(t))].filter(Boolean).slice(0, 10);
+
+  const missing = [["title", "ตำแหน่งงาน"], ["mode", "รูปแบบงาน"], ["category", "หมวดหมู่"], ["description", "รายละเอียดงาน"]]
+    .filter(([k]) => !job[k])
+    .map(([, label]) => label);
   if (missing.length) return { error: `กรอกข้อมูลไม่ครบ: ${missing.join(", ")}` };
-  if (!PROVINCES.some((p) => job.location.includes(p)))
-    return { error: "สถานที่ทำงานต้องอยู่ใน นราธิวาส ยะลา หรือปัตตานี" };
   if (!Number.isInteger(job.salary_min) || job.salary_min < 0) return { error: "เงินเดือนต่ำสุดไม่ถูกต้อง" };
   if (!Number.isInteger(job.salary_max) || job.salary_max < job.salary_min)
     return { error: "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" };
+
+  // The display text is generated so it can never disagree with the numbers used by the salary filter.
+  const fmt = (n) => n.toLocaleString("en-US");
+  job.salary = job.salary_max === job.salary_min ? `${fmt(job.salary_min)} บาท/เดือน` : `${fmt(job.salary_min)} - ${fmt(job.salary_max)} บาท/เดือน`;
   return { job };
 }
 

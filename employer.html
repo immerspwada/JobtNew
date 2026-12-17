@@ -78,6 +78,8 @@
     .contact { margin-top:10px; padding:10px 12px; background:#f6f8f6; border-radius:12px; font-size:14px; line-height:1.7; }
     .formbar { display:flex; gap:10px; margin-top:18px; }
     .formbar .btn { flex:1; }
+    .foot { text-align:center; font-size:12.5px; color:var(--muted); padding:0 14px 40px; }
+    .foot a { color:var(--muted); }
     .hidden { display:none !important; }
     #toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,10px); background:#17211d; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:92vw; z-index:50; }
     #toast.show { opacity:1; transform:translate(-50%,0); }
@@ -94,6 +96,7 @@
     <nav class="top-links"><a class="pill" href="/">หน้าหางาน</a><button id="logout" class="hidden">ออกจากระบบ</button></nav>
   </header>
   <main id="app"><div class="card center muted">กำลังโหลด…</div></main>
+  <footer class="foot"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></footer>
   <div id="toast"></div>
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -107,6 +110,7 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const PROVINCES = ["ปัตตานี", "ยะลา", "นราธิวาส"];
     const CATEGORIES = ["เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน", "ขาย/บริการ", "ช่าง/โรงงาน", "อื่น ๆ"];
+    const EMPLOYMENT = ["ประจำ", "พาร์ทไทม์", "สัญญาจ้าง"];
     const MODES = [["On-site", "ทำที่สถานที่ทำงาน"], ["Hybrid", "ผสม (ที่ทำงาน + ที่บ้าน)"], ["Remote", "ทำงานทางไกล / ที่บ้าน"]]; // [stored value, Thai label]
     const STATUS = { submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์", accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก" };
     const JOB_BADGE = { pending: ["รออนุมัติ", "warn"], published: ["เผยแพร่อยู่", ""], draft: ["ต้องแก้ไข", "warn"], closed: ["ปิดแล้ว", "off"] };
@@ -145,6 +149,7 @@
         <button class="btn line" id="login">เข้าสู่ระบบด้วย LINE</button></div>`;
       $("#login").onclick = async (e) => {
         e.target.disabled = true; e.target.textContent = "กำลังเข้าสู่ระบบ…";
+        sessionStorage.setItem("employer-login", "1"); // we come back here after the LINE redirect
         const r = await loginWithLine();
         if (r) return start();
         e.target.disabled = false; e.target.textContent = "เข้าสู่ระบบด้วย LINE";
@@ -180,7 +185,7 @@
       app.innerHTML = `<div class="card center">
         <h2>${suspended ? "บัญชีถูกระงับ" : "รอแอดมินอนุมัติ"}</h2>
         <p class="muted">${esc(emp.company_name)} · ${esc(emp.province)}</p>
-        <p>${suspended ? "ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล" : "เราจะตรวจสอบข้อมูลของคุณ เมื่ออนุมัติแล้วกลับมาที่หน้านี้เพื่อลงประกาศ"}</p>
+        <p>${suspended ? "ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล" : "เราจะตรวจสอบข้อมูลของคุณและแจ้งผลทาง LINE เมื่ออนุมัติแล้วกลับมาที่หน้านี้เพื่อลงประกาศ"}</p>
         ${emp.review_note ? `<div class="note">${esc(emp.review_note)}</div>` : ""}
         <div class="actions" style="justify-content:center"><button class="btn" id="refresh">ตรวจสอบสถานะอีกครั้ง</button></div></div>`;
       $("#refresh").onclick = start;
@@ -193,7 +198,7 @@
       const pend = jobs.filter((j) => j.status === "pending").length;
       const total = jobs.reduce((n, j) => n + (j.applicants || 0), 0);
       app.innerHTML = `<div class="hero"><div class="hero-top">
-        <div><b>${esc(me.employer.company_name)}</b><small>${esc(me.employer.province)} · อนุมัติแล้ว</small></div></div>
+        <div><b>${esc(me.employer.company_name)}</b><small>${esc(me.employer.province)} · อนุมัติแล้ว · สรุปผู้สมัครใหม่ส่งทาง LINE ทุกเช้า</small></div></div>
         <div class="stats"><div class="stat"><strong>${open}</strong><span>เผยแพร่อยู่</span></div><div class="stat"><strong>${pend}</strong><span>รออนุมัติ</span></div><div class="stat"><strong>${total}</strong><span>ผู้สมัคร</span></div></div></div>
         <div class="tabs"><button data-t="jobs">งานของฉัน</button><button data-t="apps">ผู้สมัคร</button><button data-t="shop">ข้อมูลร้าน</button></div>
         <div id="panel"></div>`;
@@ -213,12 +218,13 @@
           return `<div class="card job ${expired ? "expired" : j.status}"><div class="row"><div><h3>${esc(j.title)} <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span></h3>
             <div class="meta"><span>${esc(j.location)}</span><span>${esc(j.salary)}</span><span>ผู้สมัคร ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
-            <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status !== "closed" ? `<button class="btn sm" data-edit="${esc(j.id)}">แก้ไข</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>` : ""}</div></div>`;
+            <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;
         }).join("")}` : `<div class="card center"><h2>ยังไม่มีประกาศ</h2><p class="muted">กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p></div>`);
       $("#add").onclick = () => showJobForm();
       panel.onclick = async (e) => {
-        const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]");
+        const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]"), rp = e.target.closest("[data-repost]");
         if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
+        if (rp) return showJobForm({ ...jobs.find((j) => j.id === rp.dataset.repost), id: "", status: "new" });
         if (vw) { tab = "apps"; appsFilter = vw.dataset.view; return showDashboard(); }
         if (cl && confirm("ปิดรับสมัครงานนี้? งานจะหายจากหน้าเว็บ")) {
           try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); showDashboard(); } catch (err) { toast(err.message); }
@@ -228,24 +234,32 @@
 
     function showJobForm(job) {
       const v = (k) => esc(job?.[k] ?? "");
-      app.innerHTML = `<div class="card"><h2>${job ? "แก้ไขประกาศ" : "ลงประกาศงาน"}</h2>
-        ${job && job.status === "published" ? `<div class="note">เมื่อแก้ไข ประกาศจะกลับไปรอแอดมินอนุมัติอีกครั้ง</div>` : ""}
+      const loc = String(job?.location || "");
+      const prov = PROVINCES.find((p) => loc.includes(p)) || me.employer.province;
+      const district = loc.replace(prov, "").replace(/[,\s]+$/, "").trim();
+      const emp = (job?.tags || []).find((t) => EMPLOYMENT.includes(t)) || "";
+      const edited = job?.id && job.status === "published";
+      app.innerHTML = `<div class="card"><h2>${job?.id ? "แก้ไขประกาศ" : "ลงประกาศงาน"}</h2>
+        ${edited ? `<div class="note">เมื่อแก้ไข ประกาศจะกลับไปรอแอดมินอนุมัติอีกครั้ง</div>` : ""}
         <form id="jf">
-          <label>ตำแหน่งงาน *</label><input name="title" required maxlength="120" value="${v("title")}">
+          <label>ตำแหน่งงาน *</label><input name="title" required maxlength="120" value="${v("title")}" placeholder="เช่น พนักงานเสิร์ฟ">
           <div class="grid2">
             <div><label>หมวดหมู่ *</label><select name="category">${CATEGORIES.map((c) => `<option ${job?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-            <div><label>รูปแบบงาน *</label><select name="mode">${MODES.map(([v, l]) => `<option value="${v}" ${job?.mode === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+            <div><label>ประเภทการจ้าง</label><select name="employment">${EMPLOYMENT.map((x) => `<option ${emp === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
           </div>
-          <label>สถานที่ทำงาน * (เช่น เมือง, ยะลา)</label><input name="location" required maxlength="120" value="${v("location") || esc(me.employer.province)}">
+          <label>รูปแบบงาน *</label><select name="mode">${MODES.map(([val, l]) => `<option value="${val}" ${job?.mode === val ? "selected" : ""}>${l}</option>`).join("")}</select>
           <div class="grid2 keep">
-            <div><label>เงินเดือนต่ำสุด *</label><input name="salary_min" type="number" min="0" required inputmode="numeric" value="${v("salary_min")}"></div>
-            <div><label>เงินเดือนสูงสุด *</label><input name="salary_max" type="number" min="0" required inputmode="numeric" value="${v("salary_max")}"></div>
+            <div><label>จังหวัด *</label><select name="province">${PROVINCES.map((x) => `<option ${prov === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+            <div><label>อำเภอ / ตำบล</label><input name="district" maxlength="80" value="${esc(district)}" placeholder="เช่น เมือง"></div>
           </div>
-          <label>ข้อความแสดงเงินเดือน * (เช่น 12,000 - 15,000 บาท/เดือน)</label><input name="salary" required maxlength="80" value="${v("salary")}">
-          <label>รายละเอียดงาน *</label><textarea name="description" required maxlength="4000">${v("description")}</textarea>
+          <div class="grid2 keep">
+            <div><label>เงินเดือนต่ำสุด (บาท) *</label><input name="salary_min" type="number" min="0" required inputmode="numeric" value="${v("salary_min")}"></div>
+            <div><label>เงินเดือนสูงสุด (บาท) *</label><input name="salary_max" type="number" min="0" required inputmode="numeric" value="${v("salary_max")}"></div>
+          </div>
+          <label>รายละเอียดงาน *</label><textarea name="description" required maxlength="4000" placeholder="หน้าที่ เวลาทำงาน สวัสดิการ">${v("description")}</textarea>
           <label>คุณสมบัติ (บรรทัดละข้อ)</label><textarea name="requirements">${esc((job?.requirements || []).join("\n"))}</textarea>
-          <label>แท็ก (บรรทัดละคำ เช่น ประจำ, มีประกัน)</label><textarea name="tags" style="min-height:60px">${esc((job?.tags || []).join("\n"))}</textarea>
-          <div class="formbar"><button class="btn" type="button" id="cancel">ยกเลิก</button><button class="btn primary" type="submit">${job ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ"}</button></div>
+          <input type="hidden" name="tags" value="${esc((job?.tags || []).filter((t) => !EMPLOYMENT.includes(t)).join("\n"))}">
+          <div class="formbar"><button class="btn" type="button" id="cancel">ยกเลิก</button><button class="btn primary" type="submit">${job?.id ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ"}</button></div>
         </form></div>`;
       $("#cancel").onclick = showDashboard;
       $("#jf").onsubmit = async (e) => {
@@ -307,7 +321,17 @@
 
     // ── Boot ──
     async function start() {
-      if (!(await isRealUser())) return showLogin();
+      if (!(await isRealUser())) {
+        // Returned from the LINE login page: finish signing in automatically.
+        if (sessionStorage.getItem("employer-login") === "1") {
+          sessionStorage.removeItem("employer-login");
+          app.innerHTML = '<div class="card center muted">กำลังเข้าสู่ระบบด้วย LINE…</div>';
+          const r = await loginWithLine();
+          if (r && (await isRealUser())) return start();
+          return showLogin(r === null && !window.liff?.isLoggedIn?.() ? "" : "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง");
+        }
+        return showLogin();
+      }
       try {
         me = await api("me");
         if (!me.employer) return showRegister();
