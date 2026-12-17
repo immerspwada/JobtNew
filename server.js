@@ -148,12 +148,12 @@ function serveRuntimeConfig(response) {
   response.end(`window.__JOBTHAI_CONFIG__ = ${JSON.stringify(config)};`);
 }
 
-async function readJson(request) {
+async function readJson(request, limit = 100_000) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 100_000) throw new Error("Request body is too large");
+    if (size > limit) throw new Error("Request body is too large");
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
@@ -244,7 +244,7 @@ async function devLogin(role) {
 
 async function runVercelHandler(handlerPath, request, response) {
   const handler = cjsRequire(handlerPath);
-  request.body = request.method === "POST" ? await readJson(request) : {};
+  request.body = request.method === "POST" ? await readJson(request, handlerPath.endsWith("profile.js") ? 4_000_000 : 100_000) : {};
   response.status = (code) => { response.statusCode = code; return response; };
   response.json = (data) => {
     response.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -391,6 +391,10 @@ async function handleApi(request, response, url) {
 
   if (url.pathname === "/api/digest") {
     return runVercelHandler("./api/digest.js", request, response);
+  }
+
+  if (url.pathname === "/api/profile") {
+    return runVercelHandler("./api/profile.js", request, response);
   }
 
   if (url.pathname === "/api/employer") {

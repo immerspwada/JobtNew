@@ -1330,3 +1330,19 @@ select {
 :focus-visible{outline:3px solid #2a7a5c;outline-offset:2px}
 button,[role=button],a,.chip{touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Identity verification */
+.verify-card{margin-bottom:16px}
+.verify-row{display:flex;gap:12px;align-items:center}
+.verify-row p{margin:2px 0 0;font-size:13px;color:#64756f}
+.verify-icon{font-size:28px;width:56px;text-align:center}
+.verify-photo{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #06C755}
+.verify-actions{margin-top:10px}
+.verify-actions .primary{width:100%}
+.verify-rejected{border:1px solid #f1c0c0}
+.verify-none{border:1px solid #f2d9b5}
+.verify-prev{display:block;max-width:100%;max-height:160px;border-radius:12px;margin-top:8px}
+.verify-prev.hidden{display:none}
+.consent-check{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;color:#4a5a54;margin:10px 2px}
+.consent-check input{margin-top:3px;width:auto}
+#apply-sheet input[type=file]{font-size:14px;width:100%}

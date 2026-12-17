@@ -21,6 +21,7 @@ import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./serv
 import { initSession, getSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile, resetSupabaseClient } from "./services/supabase.js";
 import { PROVINCES, nearestProvince } from "./lib/geo.js";
+import { profileApi, compressImage } from "./services/identity.js";
 // Admin panel moved to standalone admin.html — no longer part of SPA
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -75,6 +76,7 @@ const state = {
   applyStep: 1,
   draft: { cover: "", start: "ภายใน 30 วัน", expected: "" },
   loading: true,
+  verification: { loaded: false, status: "none", note: "", selfieUrl: null },
   _jobLoadError: null,
   // LINE auth state
   line: {
@@ -442,6 +444,7 @@ function renderProfile() {
     loading: state.line.loading,
     displayName: state.line.displayName || p.name,
     pictureUrl: state.line.pictureUrl,
+    verification: state.verification,
   });
 
   // If config missing: hide login button and show setup message (Req 1.11, 9.5)
@@ -725,6 +728,14 @@ async function startApply(job) {
     renderApplyLoginGate(job);
     return;
   }
+  // Applying needs a submitted identity verification (also enforced by the database).
+  if (!state.verification.loaded) await loadVerification();
+  if (!["pending", "approved"].includes(state.verification.status)) {
+    state.selectedJob = job;
+    jobSheet.classList.add("hidden");
+    openVerifySheet(job);
+    return;
+  }
   state.selectedJob = job;
   state.applyStep = 1;
   state.draft = {
@@ -964,6 +975,10 @@ document.addEventListener("click", async (e) => {
       return;
     }
 
+    // Identity verification
+    if (target.id === "verify-open") { openVerifySheet(); return; }
+    if (target.id === "verify-delete") { await deleteVerification(); return; }
+
     // Apply flow: back
     if (target.id === "back-apply") {
       state.applyStep--;
@@ -1124,6 +1139,7 @@ async function handleLineLogin() {
     ]);
     state.saved = saved;
     state.applications = applications;
+    loadVerification();
 
     refreshProfileIfVisible();
     showToast(`ยินดีต้อนรับ ${state.line.displayName || "คุณ"} 🎉`);
@@ -1148,6 +1164,7 @@ async function handleLineLogout() {
     state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
     state.saved = [];
     state.applications = [];
+    state.verification = { loaded: false, status: "none", note: "", selfieUrl: null };
     state.profile = { ...DEFAULT_PROFILE };
     renderProfile();
     track("line_logout");
@@ -1164,6 +1181,105 @@ async function handleLineLogout() {
  * โหลด LINE state จาก Supabase profile เมื่อเปิดแอป
  * ถ้า user เคย login with LINE ไว้แล้ว จะแสดงสถานะ linked ทันที
  */
+// ─── Identity verification (selfie + ID card) ────────────────────────────────
+
+async function loadVerification() {
+  if (!isRealUser(getSession())) {
+    state.verification = { loaded: false, status: "none", note: "", selfieUrl: null };
+    return;
+  }
+  try {
+    const { verification } = await profileApi("me");
+    state.verification = { loaded: true, status: verification.status, note: verification.note, selfieUrl: verification.selfieUrl };
+  } catch (err) {
+    console.warn("[verify] load failed:", err.message);
+  }
+  if (state.view === "profile") renderProfile();
+}
+
+/** Bottom sheet with the verification form. `afterJob`: the job the user wanted to apply to. */
+function openVerifySheet(afterJob = null) {
+  const p = state.profile;
+  const draft = { selfie: null, idCard: null };
+  const reason = afterJob ? `<p class="field-hint">ต้องยืนยันตัวตนก่อนสมัคร <strong>${escapeHtml(afterJob.title)}</strong></p>` : "";
+  applySheet.innerHTML = `
+    <div class="handle" role="presentation"></div>
+    <h2 class="sheet-title">ยืนยันตัวตน</h2>
+    ${reason}
+    <p class="field-hint">เพื่อให้แพลตฟอร์มคัดกรองผู้สมัคร และให้นายจ้างมั่นใจว่าเป็นตัวจริง</p>
+    <div class="field"><label for="vf-name">ชื่อ-นามสกุล (ตามบัตรประชาชน) <span class="required-mark">*</span></label>
+      <input id="vf-name" type="text" autocomplete="name" value="${escapeHtml(p.name || "")}"></div>
+    <div class="field"><label for="vf-phone">เบอร์โทรศัพท์ <span class="required-mark">*</span></label>
+      <input id="vf-phone" type="tel" autocomplete="tel" inputmode="tel" value="${escapeHtml(p.phone || "")}" placeholder="0XX-XXX-XXXX"></div>
+    <div class="field"><label for="vf-selfie">1. รูปถ่ายหน้าตรงของคุณ <span class="required-mark">*</span></label>
+      <input id="vf-selfie" type="file" accept="image/*" capture="user"><img id="vf-selfie-prev" class="verify-prev hidden" alt="ตัวอย่างรูปถ่าย"></div>
+    <div class="field"><label for="vf-id">2. รูปบัตรประชาชน (ด้านหน้า) <span class="required-mark">*</span></label>
+      <input id="vf-id" type="file" accept="image/*" capture="environment"><img id="vf-id-prev" class="verify-prev hidden" alt="ตัวอย่างบัตร">
+      <small class="field-hint">เห็นชื่อและรูปชัดเจน ไม่สะท้อนแสง</small></div>
+    <label class="consent-check"><input type="checkbox" id="vf-consent">
+      <span>ฉันยินยอมให้เก็บรูปถ่ายและบัตรประชาชนเพื่อตรวจสอบตัวตน ตาม<a href="/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a>
+      (ผู้ดูแลระบบเท่านั้นที่เห็นบัตร และบัตรจะถูกลบทันทีหลังตรวจ นายจ้างเห็นเฉพาะรูปถ่ายเมื่อผ่านการยืนยัน)</span></label>
+    <div class="apply-nav"><button class="secondary" id="vf-cancel">ยกเลิก</button>
+      <button class="primary" id="vf-submit">ส่งตรวจสอบ</button></div>`;
+  openLayer(applySheet);
+
+  const bind = (inputId, prevId, key) => {
+    document.getElementById(inputId).addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        draft[key] = await compressImage(file);
+        const img = document.getElementById(prevId);
+        img.src = draft[key];
+        img.classList.remove("hidden");
+      } catch (err) {
+        draft[key] = null;
+        e.target.value = "";
+        showToast(err.message);
+      }
+    });
+  };
+  bind("vf-selfie", "vf-selfie-prev", "selfie");
+  bind("vf-id", "vf-id-prev", "idCard");
+
+  document.getElementById("vf-cancel").onclick = closeLayers;
+  document.getElementById("vf-submit").onclick = async (e) => {
+    const fullName = readInputValue("vf-name");
+    const phone = readInputValue("vf-phone");
+    if (!fullName || fullName.length < 2) return showToast("กรอกชื่อ-นามสกุลตามบัตรประชาชน");
+    if (!validatePhone(phone)) return showToast("เบอร์โทรไม่ถูกต้อง");
+    if (!draft.selfie) return showToast("กรุณาถ่ายหรือเลือกรูปถ่ายของคุณ");
+    if (!draft.idCard) return showToast("กรุณาถ่ายหรือเลือกรูปบัตรประชาชน");
+    if (!document.getElementById("vf-consent").checked) return showToast("กรุณาติ๊กยินยอมก่อนส่ง");
+    e.target.disabled = true;
+    e.target.textContent = "กำลังส่ง…";
+    try {
+      await profileApi("verification.submit", { fullName, phone, selfie: draft.selfie, idCard: draft.idCard, consent: true });
+      persistProfile({ name: fullName, phone });
+      await loadVerification();
+      closeLayers();
+      showToast("ส่งแล้ว รอแอดมินตรวจสอบ");
+      track("verify_submit");
+      if (afterJob) startApply(afterJob);
+    } catch (err) {
+      showToast(err.message || "ส่งไม่สำเร็จ กรุณาลองอีกครั้ง");
+      e.target.disabled = false;
+      e.target.textContent = "ส่งตรวจสอบ";
+    }
+  };
+}
+
+async function deleteVerification() {
+  if (!confirm("ลบรูปและข้อมูลยืนยันตัวตนของคุณ? หลังลบจะสมัครงานไม่ได้จนกว่าจะส่งใหม่")) return;
+  try {
+    await profileApi("verification.delete");
+    await loadVerification();
+    showToast("ลบข้อมูลแล้ว");
+  } catch (err) {
+    showToast(err.message || "ลบไม่สำเร็จ");
+  }
+}
+
 async function loadLineState() {
   if (!isLiffConfigured()) return;
   try {
@@ -1281,6 +1397,7 @@ async function bootstrap() {
 
   authReadyResolve();
   render();
+  loadVerification();
 }
 
 // Route tables must be initialized before bootstrap() reads them.

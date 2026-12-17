@@ -77,6 +77,7 @@
     <nav id="tabs">
       <button data-tab="overview" class="active">ภาพรวม</button>
       <button data-tab="approvals">อนุมัติ</button>
+      <button data-tab="verify">ยืนยันตัวตน</button>
       <button data-tab="jobs">งาน</button>
       <button data-tab="applications">ใบสมัคร</button>
       <button data-tab="users">ผู้ใช้</button>
@@ -85,6 +86,18 @@
     <main id="view"></main>
   </div>
 
+  <dialog id="verify-dialog">
+    <div style="padding:20px;display:grid;gap:12px">
+      <h3 id="vd-title" style="margin:0"></h3>
+      <div id="vd-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"></div>
+      <small style="color:var(--muted)">ลิงก์รูปหมดอายุใน 5 นาที · การเปิดดูถูกบันทึกไว้ · บัตรจะถูกลบอัตโนมัติหลังกดตัดสิน</small>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+        <button class="btn" id="vd-close">ปิด</button>
+        <button class="btn danger" id="vd-reject">ไม่ผ่าน</button>
+        <button class="btn primary" id="vd-approve">ผ่านการยืนยัน</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="ask-dialog">
     <form id="ask-form" method="dialog">
       <h3 id="ask-title"></h3>
@@ -262,6 +275,8 @@
     $("#who").textContent = `เข้าสู่ระบบเป็น ${stats.me}`;
     const updateBadge = () => {
       const n = (stats.employersPending || 0) + (stats.jobsPending || 0);
+      const vn = stats.verificationsPending || 0;
+      document.querySelector('#tabs [data-tab="verify"]').textContent = vn ? `ยืนยันตัวตน (${vn})` : "ยืนยันตัวตน";
       document.querySelector('#tabs [data-tab="approvals"]').textContent = n ? `อนุมัติ (${n})` : "อนุมัติ";
     };
     updateBadge();
@@ -279,6 +294,7 @@
         ${card(stats.jobsPending, "งานรออนุมัติ")}
         ${card(stats.employersApproved, "นายจ้างที่อนุมัติแล้ว")}
         ${card(stats.employersPending, "นายจ้างรออนุมัติ")}
+        ${card(stats.verificationsPending, "ผู้สมัครรอยืนยันตัวตน")}
         ${card(stats.applications, "ใบสมัครทั้งหมด")}
         ${card(stats.pending, "รอพิจารณา")}
         ${card(stats.users, "ผู้ใช้ทั้งหมด")}
@@ -328,6 +344,45 @@
         (pendingJobs.length ? pendingJobs.map(jobRow).join("") : '<div class="empty">ไม่มีงานรออนุมัติ</div>') +
         (otherEmp.length ? `<div class="bar"><h2>นายจ้างทั้งหมด (${otherEmp.length})</h2></div>` + otherEmp.map(empRow).join("") : "");
     };
+
+    // Identity verification queue
+    let verifyFilter = "pending";
+    views.verify = async () => {
+      const { verifications } = await api("verifications.list", { status: verifyFilter });
+      if (verifyFilter === "pending") { stats.verificationsPending = verifications.length; updateBadge(); }
+      const opt = (v, l) => `<option value="${v}" ${verifyFilter === v ? "selected" : ""}>${l}</option>`;
+      view.innerHTML = `<div class="bar"><h2>ยืนยันตัวตนผู้สมัคร (${verifications.length})</h2>
+        <select id="verify-filter">${opt("pending", "รอตรวจ")}${opt("approved", "ผ่านแล้ว")}${opt("rejected", "ไม่ผ่าน")}</select></div>` +
+        (verifications.length ? verifications.map((v) => `
+          <div class="row"><div class="info">
+            <div class="title">${esc(v.full_name || v.line_display_name || "-")}</div>
+            <div class="meta">โทร ${esc(v.phone || "-")} · ส่งเมื่อ ${esc(v.verification_submitted_at ? new Date(v.verification_submitted_at).toLocaleString("th-TH") : "-")}${v.verification_note ? " · " + esc(v.verification_note) : ""}</div></div>
+            <div class="actions">${v.verification_status === "pending" ? `<button class="btn primary" data-vopen="${esc(v.id)}">ตรวจสอบ</button>` : ""}</div></div>`).join("")
+          : '<div class="empty">ไม่มีรายการ</div>');
+      $("#verify-filter").onchange = (e) => { verifyFilter = e.target.value; views.verify(); };
+    };
+
+    async function openVerify(id) {
+      const d = await api("verifications.get", { id });
+      const dlg = $("#verify-dialog");
+      $("#vd-title").textContent = `${d.name || "-"} · ${d.phone || "-"}`;
+      const img = (label, url) => `<figure style="margin:0"><figcaption style="font-size:13px;font-weight:600;margin-bottom:4px">${label}</figcaption>${url ? `<img src="${esc(url)}" alt="${label}" style="width:100%;border-radius:10px;border:1px solid var(--line)">` : '<div class="empty">ไม่มีรูป</div>'}</figure>`;
+      $("#vd-body").innerHTML = img("รูปถ่าย", d.selfieUrl) + img("บัตรประชาชน", d.idCardUrl);
+      const finish = async (decision) => {
+        let note = "";
+        if (decision === "reject") { note = await ask("ไม่ผ่านการยืนยัน", "เหตุผล (ผู้สมัครจะเห็น เช่น รูปไม่ชัด ชื่อไม่ตรงกับบัตร)"); if (note === null) return; }
+        try {
+          const r = await api("verifications.review", { id, decision, note });
+          dlg.close();
+          toast(decision === "approve" ? "อนุมัติแล้ว" : "ส่งกลับแล้ว" + (r.notify?.sent ? " · แจ้ง LINE แล้ว" : ""));
+          await views.verify();
+        } catch (err) { toast(err.message); }
+      };
+      $("#vd-approve").onclick = () => finish("approve");
+      $("#vd-reject").onclick = () => finish("reject");
+      $("#vd-close").onclick = () => dlg.close();
+      dlg.showModal();
+    }
 
     // Jobs
     let jobsCache = [];
@@ -441,7 +496,7 @@
           return `<div class="row">
             ${pic}
             <div class="info">
-              <div class="title">${esc(name)} ${u.is_admin ? '<span class="badge admin">Admin</span>' : ""} ${u.line_id ? '<span class="badge">LINE</span>' : ""}</div>
+              <div class="title">${esc(name)} ${u.is_admin ? '<span class="badge admin">Admin</span>' : ""} ${u.line_id ? '<span class="badge">LINE</span>' : ""} ${u.verification_status === "approved" ? '<span class="badge">ยืนยันตัวตนแล้ว</span>' : u.verification_status === "pending" ? '<span class="badge admin">รอตรวจตัวตน</span>' : ""} ${u.role === "employer" ? '<span class="badge admin">นายจ้าง</span>' : ""}</div>
               <div class="meta">สมัครสมาชิก ${esc(new Date(u.created_at).toLocaleString("th-TH"))}</div>
             </div>
             <div class="actions">
@@ -502,6 +557,9 @@
         catch (err) { toast(err.message); }
         return;
       }
+
+      const vo = e.target.closest("[data-vopen]");
+      if (vo) { try { await openVerify(vo.dataset.vopen); } catch (err) { toast(err.message); } return; }
 
       const up = e.target.closest("[data-upage]");
       if (up && !up.disabled) { usersPage = Number(up.dataset.upage); await views.users(); return; }

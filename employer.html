@@ -151,13 +151,13 @@
       $("#logout").classList.remove("hidden");
       app.innerHTML = `<div class="card"><b>${esc(me.employer.company_name)}</b> <span class="badge">อนุมัติแล้ว</span>
         <div class="muted">${esc(me.employer.province)} · ประกาศที่เปิดอยู่ได้สูงสุด 10 งาน · งานอยู่บนเว็บ 30 วันหลังอนุมัติ</div></div>
-        <div class="tabs"><button data-t="jobs">งานของฉัน</button><button data-t="apps">ผู้สมัคร</button></div>
+        <div class="tabs"><button data-t="jobs">งานของฉัน</button><button data-t="apps">ผู้สมัคร</button><button data-t="shop">ข้อมูลร้าน</button></div>
         <div id="panel"></div>`;
       app.querySelectorAll(".tabs button").forEach((b) => {
         b.classList.toggle("active", b.dataset.t === tab);
         b.onclick = () => { tab = b.dataset.t; showDashboard(); };
       });
-      (tab === "jobs" ? renderJobs : renderApps)();
+      ({ jobs: renderJobs, apps: renderApps, shop: renderShop }[tab] || renderJobs)();
     }
 
     async function renderJobs() {
@@ -217,6 +217,27 @@
       };
     }
 
+    function renderShop() {
+      const em = me.employer;
+      $("#panel").innerHTML = `<div class="card"><h2>ข้อมูลร้าน / บริษัท</h2>
+        <p class="muted">ชื่อร้านและจังหวัดเปลี่ยนได้ผ่านผู้ดูแลระบบ (ติดต่อทาง LINE bearjob)</p>
+        <label>ชื่อร้าน / บริษัท</label><input value="${esc(em.company_name)}" disabled>
+        <label>จังหวัด</label><input value="${esc(em.province)}" disabled>
+        <form id="shop">
+          <label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" value="${esc(em.contact_name)}" autocomplete="name">
+          <label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" value="${esc(em.phone)}" autocomplete="tel">
+          <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000">${esc(em.description)}</textarea>
+          <div class="actions"><button class="btn primary" type="submit">บันทึก</button></div>
+        </form></div>`;
+      $("#shop").onsubmit = async (ev) => {
+        ev.preventDefault();
+        const btn = ev.target.querySelector("button"); btn.disabled = true;
+        try { const r = await api("employer.update", Object.fromEntries(new FormData(ev.target))); me.employer = r.employer; toast("บันทึกแล้ว"); }
+        catch (err) { toast(err.message); }
+        btn.disabled = false;
+      };
+    }
+
     let appsFilter = "";
     async function renderApps() {
       const panel = $("#panel");
@@ -224,8 +245,8 @@
       const title = appsFilter ? jobs.find((j) => j.id === appsFilter)?.title : "";
       panel.innerHTML = `<div class="row" style="margin:0 2px 12px;align-items:center"><h2 style="margin:0;font-size:17px">ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn" id="all">ดูทั้งหมด</button>` : ""}</div>` +
         (applications.length ? applications.map((a) => `<div class="card">
-          <div class="row"><div><b>${esc(a.applicant_name || "-")}</b> <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
-          <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div></div></div>
+          <div class="row" style="align-items:center"><div style="display:flex;gap:10px;align-items:center">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover">` : ""}<div><b>${esc(a.applicant_name || "-")}</b> ${a.verified ? '<span class="badge">✓ ยืนยันตัวตนแล้ว</span>' : '<span class="badge warn">รอยืนยันตัวตน</span>'} <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
+          <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div></div></div></div>
           <div style="margin-top:8px;font-size:14px">📞 <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ✉️ ${esc(a.applicant_email)}` : ""}
           <br>เงินเดือนที่คาดหวัง: ${esc(a.expected_salary || "-")} · เริ่มงาน: ${esc(a.start_date_option || "-")}
           ${a.cover_letter ? `<br><span class="muted">“${esc(a.cover_letter)}”</span>` : ""}</div>

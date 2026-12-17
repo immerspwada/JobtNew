@@ -15,6 +15,25 @@ const esc = (v) =>
  * @param {Object} lineState       - { linked: bool, displayName, pictureUrl, loading }
  * @returns {string} HTML string
  */
+function verificationCard(v) {
+  if (!v || !v.loaded) return "";
+  const status = v.status || "none";
+  const photo = v.selfieUrl ? `<img class="verify-photo" src="${esc(v.selfieUrl)}" alt="รูปถ่ายของคุณ" width="56" height="56">` : "";
+  const map = {
+    none: ["🪪", "ยังไม่ได้ยืนยันตัวตน", "ต้องส่งรูปถ่ายและบัตรประชาชนก่อนจึงจะสมัครงานได้", `<button class="primary" id="verify-open">ยืนยันตัวตน</button>`],
+    pending: ["⏳", "รอแอดมินตรวจสอบ", "ส่งข้อมูลแล้ว สมัครงานได้ระหว่างรอ เราจะแจ้งผลทาง LINE", `<button class="link-btn" id="verify-delete">ลบข้อมูลที่ส่ง</button>`],
+    approved: ["✅", "ยืนยันตัวตนแล้ว", "นายจ้างจะเห็นรูปถ่ายและเครื่องหมายยืนยันของคุณ ไม่เห็นบัตรประชาชน", `<button class="link-btn" id="verify-delete">ลบรูปและยกเลิกการยืนยัน</button>`],
+    rejected: ["⚠️", "ยืนยันตัวตนไม่ผ่าน", v.note ? `เหตุผล: ${v.note}` : "กรุณาส่งรูปใหม่", `<button class="primary" id="verify-open">ส่งใหม่</button>`],
+  };
+  const [icon, title, text, action] = map[status] || map.none;
+  return `
+    <section class="menu-card verify-card verify-${status}">
+      <div class="verify-row">${photo || `<span class="verify-icon" aria-hidden="true">${icon}</span>`}
+        <div><strong>${esc(title)}</strong><p>${esc(text)}</p></div></div>
+      <div class="verify-actions">${action}</div>
+    </section>`;
+}
+
 export function renderProfileScreen(profile, completionPct, lineState = {}) {
   const p = profile;
   const { linked = false, displayName = "", pictureUrl = "", loading = false } = lineState;
@@ -84,6 +103,8 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
     <h1 class="page-title">โปรไฟล์</h1>
 
     ${lineSection}
+
+    ${verificationCard(lineState.verification)}
 
     <section class="profile-card">
       <h2>${esc(p.name || displayName || 'ชื่อของคุณ')}</h2>

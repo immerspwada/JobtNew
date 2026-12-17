@@ -7,11 +7,13 @@
  * Actions: stats, jobs.list, jobs.save, jobs.delete,
  *          applications.list, applications.setStatus,
  *          users.list, users.setAdmin,
- *          employers.list, employers.review, jobs.review
+ *          employers.list, employers.review, jobs.review,
+ *          verifications.list, verifications.get, verifications.review
  */
 
 const { getSupabase, sendJson } = require("./_db");
 
+const { signedUrl, remove: removeImages } = require("./_identity");
 const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, notifyUser } = require("./_line");
 
 async function requireAdmin(req, supabase) {
@@ -86,7 +88,7 @@ module.exports = async function handler(req, res) {
           if (error) throw error;
           return n || 0;
         };
-        const [jobs, applications, users, lineUsers, pending, employersPending, employersApproved, jobsPending] = await Promise.all([
+        const [jobs, applications, users, lineUsers, pending, employersPending, employersApproved, jobsPending, verificationsPending] = await Promise.all([
           count("jobs", (q) => q.eq("status", "published")),
           count("applications"),
           count("profiles"),
@@ -95,6 +97,7 @@ module.exports = async function handler(req, res) {
           count("employers", (q) => q.eq("status", "pending")),
           count("employers", (q) => q.eq("status", "approved")),
           count("jobs", (q) => q.eq("status", "pending")),
+          count("profiles", (q) => q.eq("verification_status", "pending")),
         ]);
         return sendJson(res, 200, {
           me: auth.profile.line_display_name || auth.profile.full_name || "Admin",
@@ -106,6 +109,7 @@ module.exports = async function handler(req, res) {
           employersPending,
           employersApproved,
           jobsPending,
+          verificationsPending,
           lineQuota: await lineQuota(supabase),
         });
       }
@@ -291,12 +295,84 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 200, { job: data });
       }
 
+      case "verifications.list": {
+        const status = ["pending", "approved", "rejected"].includes(body.status) ? body.status : "pending";
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("id, full_name, line_display_name, phone, verification_status, verification_submitted_at, verified_at, verification_note")
+          .eq("verification_status", status)
+          .order("verification_submitted_at", { ascending: status === "pending" })
+          .limit(100);
+        if (error) throw error;
+        return sendJson(res, 200, { verifications: data });
+      }
+
+      case "verifications.get": {
+        // Short-lived links so the admin can look at both photos. Every view is logged.
+        const { data: p, error } = await supabase
+          .from("profiles")
+          .select("id, full_name, phone, selfie_path, id_card_path, verification_status")
+          .eq("id", str(body.id, 60))
+          .maybeSingle();
+        if (error) throw error;
+        if (!p) return sendJson(res, 404, { error: "not_found" });
+        console.log(`[audit] admin ${auth.user.id} viewed verification of ${p.id}`);
+        return sendJson(res, 200, {
+          name: p.full_name,
+          phone: p.phone,
+          status: p.verification_status,
+          selfieUrl: await signedUrl(supabase, p.selfie_path, 300),
+          idCardUrl: await signedUrl(supabase, p.id_card_path, 300),
+        });
+      }
+
+      case "verifications.review": {
+        const id = str(body.id, 60);
+        const { data: p, error: findErr } = await supabase
+          .from("profiles")
+          .select("id, verification_status, selfie_path, id_card_path")
+          .eq("id", id)
+          .maybeSingle();
+        if (findErr) throw findErr;
+        if (!p) return sendJson(res, 404, { error: "not_found" });
+        if (p.verification_status !== "pending") return sendJson(res, 409, { error: "not_pending", message: "รายการนี้ถูกตรวจไปแล้ว" });
+
+        const approve = body.decision === "approve";
+        if (!approve && body.decision !== "reject") return sendJson(res, 400, { error: "invalid_input" });
+        const note = approve ? "" : str(body.note, 500) || "ข้อมูลไม่ชัดเจน กรุณาส่งใหม่";
+
+        // Data minimisation: the ID card image is erased as soon as it has been checked.
+        // A rejected applicant also loses the selfie so they re-submit a fresh set.
+        await removeImages(supabase, approve ? [p.id_card_path] : [p.id_card_path, p.selfie_path]);
+        const { error } = await supabase
+          .from("profiles")
+          .update({
+            verification_status: approve ? "approved" : "rejected",
+            verification_note: note,
+            verified_at: approve ? new Date().toISOString() : null,
+            verified_by: auth.user.id,
+            id_card_path: null,
+            selfie_path: approve ? p.selfie_path : null,
+          })
+          .eq("id", id);
+        if (error) throw error;
+
+        const notify = await notifyUser(
+          supabase,
+          id,
+          approve
+            ? "✅ ยืนยันตัวตนสำเร็จ\nคุณสมัครงานบน JobThai Go ได้เต็มรูปแบบแล้ว"
+            : `⚠️ ยืนยันตัวตนไม่ผ่าน\nเหตุผล: ${note}\nส่งรูปใหม่ได้ที่หน้าโปรไฟล์ ${SITE_URL}/profile`
+        );
+        return sendJson(res, 200, { ok: true, notify });
+      }
+
       case "users.list": {
         const PAGE_SIZE = 10;
         const page = Math.max(0, Number.parseInt(body.page, 10) || 0);
         let q = supabase
           .from("profiles")
-          .select("id, full_name, line_display_name, line_picture_url, phone, email, is_admin, line_id, created_at", { count: "exact" })
+          .select("id, full_name, line_display_name, line_picture_url, phone, email, is_admin, line_id, created_at, role, verification_status", { count: "exact" })
           .order("created_at", { ascending: false })
           .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
         if (body.lineOnly) q = q.not("line_id", "is", null); // hide anonymous visitors

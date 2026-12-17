@@ -4,7 +4,7 @@
  * Auth: Bearer <Supabase access token> of a real (non-anonymous) user.
  * All data access uses the service-role client, so every query here is scoped to the caller.
  *
- * Actions: me, register, jobs.list, jobs.save, jobs.close,
+ * Actions: me, register, employer.update, jobs.list, jobs.save, jobs.close,
  *          applications.list, applications.setStatus
  *
  * Rules: an employer must be approved by an admin before posting; every new or edited job goes to
@@ -13,6 +13,7 @@
 
 const { getSupabase, sendJson } = require("./_db");
 const { APPLICATION_STATUSES, changeApplicationStatus } = require("./_line");
+const { signedUrls } = require("./_identity");
 
 const PROVINCES = ["นราธิวาส", "ยะลา", "ปัตตานี"];
 const MAX_ACTIVE_JOBS = 10;
@@ -103,6 +104,16 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, { employer: data });
     }
 
+    if (body.action === "employer.update") {
+      if (!employer) return sendJson(res, 403, { error: "not_employer" });
+      // Name and province are fixed after approval (admin changes them); contact details are free to edit.
+      const patch = { contact_name: str(body.contact_name, 120), phone: digits(body.phone), description: str(body.description, 1000) };
+      if (!/^[0-9]{9,10}$/.test(patch.phone)) return sendJson(res, 400, { error: "invalid_input", message: "เบอร์โทรไม่ถูกต้อง" });
+      const { data, error } = await supabase.from("employers").update(patch).eq("owner_id", uid).select().single();
+      if (error) throw error;
+      return sendJson(res, 200, { employer: data });
+    }
+
     // Everything below needs an approved employer.
     if (!employer) return sendJson(res, 403, { error: "not_employer" });
     if (employer.status !== "approved")
@@ -187,8 +198,20 @@ module.exports = async function handler(req, res) {
         if (body.jobId) q = q.eq("job_id", str(body.jobId, 60));
         const { data, error } = await q;
         if (error) throw error;
+
+        // Identity status of each applicant. Employers only ever get the selfie, and only when the
+        // platform has approved the person; the ID card is never exposed to employers.
+        const applicantIds = [...new Set(data.map((a) => a.user_id))];
+        const { data: profs } = applicantIds.length
+          ? await supabase.from("profiles").select("id, verification_status, selfie_path").in("id", applicantIds)
+          : { data: [] };
+        const profMap = Object.fromEntries((profs || []).map((p) => [p.id, p]));
+        const urls = await signedUrls(supabase, (profs || []).filter((p) => p.verification_status === "approved").map((p) => p.selfie_path), 3600);
+
         return sendJson(res, 200, {
           applications: data.map((a) => ({
+            verified: profMap[a.user_id]?.verification_status === "approved",
+            photo_url: profMap[a.user_id]?.verification_status === "approved" ? urls[profMap[a.user_id].selfie_path] || null : null,
             id: a.id,
             job_id: a.job_id,
             job_title: jobMap[a.job_id]?.title || "",
