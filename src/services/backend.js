@@ -269,31 +269,31 @@ export const applicationService = {
 
   async createApplication(payload) {
     if (isSupabaseEnabled()) {
+      // Supabase mode: never fall back to a local-only save — that would show a fake "success"
+      // while the employer never receives the application.
+      const fail = (message) => Object.assign(new Error(message), { expose: true });
       let user;
-      try { user = await requireSupabaseUser(); } catch { /* no auth */ }
-      if (user) {
-        const { error } = await getSupabaseClient().from("applications").insert({
-          user_id: user.id,
-          job_id: payload.jobId,
-          expected_salary: payload.expectedSalary,
-          start_date_option: payload.startDateOption,
-          cover_letter: payload.coverLetter ?? "",
-          applicant_name: payload.applicantName ?? "",
-          applicant_phone: payload.applicantPhone ?? "",
-          applicant_email: payload.applicantEmail ?? "",
-        });
-        if (error?.code === "23505") return { alreadyApplied: true };
-        throwIfError(error);
-        return { alreadyApplied: false };
+      try {
+        user = await requireSupabaseUser();
+      } catch {
+        throw fail("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");
       }
-      const already = localState.applications.some((a) => a.jobId === payload.jobId);
-      if (already) return { alreadyApplied: true };
-      localState.applications.unshift({
-        ...payload,
-        date: getToday(),
-        status: "กำลังพิจารณา",
+      const { error } = await getSupabaseClient().from("applications").insert({
+        user_id: user.id,
+        job_id: payload.jobId,
+        expected_salary: payload.expectedSalary,
+        start_date_option: payload.startDateOption,
+        cover_letter: payload.coverLetter ?? "",
+        applicant_name: payload.applicantName ?? "",
+        applicant_phone: payload.applicantPhone ?? "",
+        applicant_email: payload.applicantEmail ?? "",
       });
-      persistLocalState(localState.saved, localState.applications);
+      if (error?.code === "23505") return { alreadyApplied: true };
+      if (error?.code === "42501")
+        throw fail("เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง แล้วกดส่งใบสมัครอีกรอบ");
+      if (error && !error.code)
+        throw fail("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");
+      throwIfError(error);
       return { alreadyApplied: false };
     }
 

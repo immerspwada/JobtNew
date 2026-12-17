@@ -907,16 +907,27 @@ document.addEventListener("click", async (e) => {
       } else {
         // Submit
         if (!isRealUser(getSession())) { renderApplyLoginGate(state.selectedJob); return; }
-        const result = await applicationService.createApplication({
-          jobId: state.selectedJob.id,
-          expectedSalary: state.draft.expected,
-          startDateOption: state.draft.start,
-          coverLetter: state.draft.cover,
-          applicantName: state.profile.name,
-          applicantPhone: state.profile.phone,
-          applicantEmail: state.profile.email,
-        });
-        state.applications = await applicationService.listApplications();
+        if (state._submittingApplication) return; // ignore double taps while a submit is in flight
+        state._submittingApplication = true;
+        let result;
+        try {
+          result = await applicationService.createApplication({
+            jobId: state.selectedJob.id,
+            expectedSalary: state.draft.expected,
+            startDateOption: state.draft.start,
+            coverLetter: state.draft.cover,
+            applicantName: state.profile.name,
+            applicantPhone: state.profile.phone,
+            applicantEmail: state.profile.email,
+          });
+        } catch (err) {
+          trackError(err, { scope: "apply_submit" });
+          showToast(err.expose ? err.message : "ส่งใบสมัครไม่สำเร็จ กรุณาลองอีกครั้ง");
+          return; // keep the form open so nothing the user typed is lost
+        } finally {
+          state._submittingApplication = false;
+        }
+        state.applications = await applicationService.listApplications().catch(() => state.applications);
         closeLayers();
         state.view = "applications";
         render();
