@@ -6,43 +6,87 @@
   <meta name="robots" content="noindex">
   <title>สำหรับนายจ้าง | JobThai Go</title>
   <style>
-    :root { --green:#10634b; --green-soft:#e4f3eb; --bg:#f4f6f4; --card:#fff; --ink:#17211d; --muted:#64756f; --line:#e3e8e4; --red:#c62828; --orange:#e8710a; --line-green:#06C755; }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:"Noto Sans Thai","Sukhumvit Set",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-    header { background:var(--green); color:#fff; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-    header { flex-wrap:wrap; }
-    header h1 { margin:0; font-size:17px; }
-    .top-links { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
-    header a, header button { color:#fff; font-size:13px; background:none; border:0; cursor:pointer; font-family:inherit; text-decoration:underline; }
-    main { max-width:760px; margin:0 auto; padding:18px 14px 70px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; }
+    :root { --green:#10634b; --green-2:#19845f; --green-soft:#e4f3eb; --bg:#f5f7f5; --card:#fff; --ink:#17211d; --muted:#64756f; --line:#e7ebe7; --red:#c62828; --orange:#e8710a; --orange-soft:#fff3e6; --line-green:#06C755; --shadow:0 6px 20px rgba(23,33,29,.06); }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Noto Sans Thai","Sukhumvit Set",system-ui,sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
+    a { color:var(--green); }
+    header { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; color:var(--ink); text-decoration:none; }
+    .brand i { font-style:normal; width:30px; height:30px; border-radius:9px; background:var(--green); color:#fff; display:grid; place-items:center; font-size:16px; }
+    .brand small { font-weight:500; color:var(--muted); font-size:12px; }
+    .top-links { display:flex; align-items:center; gap:4px; }
+    header a.pill, header button { color:var(--muted); font-size:13px; background:none; border:0; cursor:pointer; font-family:inherit; text-decoration:none; padding:7px 10px; border-radius:99px; }
+    header a.pill:hover, header button:hover { background:var(--green-soft); color:var(--green); }
+    main { max-width:720px; margin:0 auto; padding:16px 14px 80px; }
+
+    .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:12px; box-shadow:var(--shadow); }
     .card h2 { margin:0 0 6px; font-size:18px; }
-    .muted { color:var(--muted); font-size:14px; }
-    .center { text-align:center; padding:30px 18px; }
-    label { display:block; font-size:14px; font-weight:600; margin:12px 0 4px; }
-    input, select, textarea { width:100%; font:inherit; font-size:16px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
-    textarea { min-height:90px; resize:vertical; }
-    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-    .btn { font:inherit; font-size:15px; padding:10px 16px; border-radius:10px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+    .muted { color:var(--muted); font-size:13.5px; line-height:1.55; }
+    .center { text-align:center; padding:32px 20px; }
+    .center .emoji { width:64px; height:64px; margin:0 auto 12px; border-radius:20px; display:grid; place-items:center; font-size:32px; background:var(--green-soft); }
+    .center .emoji.warn { background:var(--orange-soft); }
+
+    label { display:block; font-size:13px; font-weight:600; margin:14px 0 5px; color:#33423c; }
+    input, select, textarea { width:100%; font:inherit; font-size:16px; padding:11px 13px; border:1.5px solid var(--line); border-radius:12px; background:#fafbfa; color:var(--ink); transition:border-color .15s, box-shadow .15s, background .15s; }
+    input:focus, select:focus, textarea:focus { outline:0; border-color:var(--green-2); background:#fff; box-shadow:0 0 0 3px rgba(25,132,95,.15); }
+    input:disabled { background:#f0f2f0; color:#7b8782; }
+    textarea { min-height:96px; resize:vertical; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media (max-width:480px) { .grid2:not(.keep) { grid-template-columns:1fr; gap:0; } }
+    .check { display:flex !important; gap:10px; align-items:flex-start; font-weight:400 !important; font-size:13px !important; line-height:1.55; margin-top:16px !important; }
+    .check input { width:20px; height:20px; margin-top:1px; flex:none; accent-color:var(--green); }
+
+    .btn { font:inherit; font-size:15px; padding:11px 18px; border-radius:12px; border:1.5px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; transition:transform .1s, background .15s; }
+    .btn:active { transform:scale(.98); }
     .btn.primary { background:var(--green); border-color:var(--green); color:#fff; font-weight:700; }
-    .btn.line { background:var(--line-green); border-color:var(--line-green); color:#fff; font-weight:700; width:100%; padding:13px; font-size:16px; }
-    .btn.danger { color:var(--red); }
-    .btn:disabled { opacity:.55; }
-    .tabs { display:flex; gap:6px; margin-bottom:14px; }
-    .tabs button { flex:1; padding:10px; border:1px solid var(--line); background:#fff; border-radius:10px; font:inherit; cursor:pointer; }
-    .tabs button.active { background:var(--green); color:#fff; border-color:var(--green); font-weight:700; }
+    .btn.primary:hover { background:#0c5240; }
+    .btn.line { background:var(--line-green); border-color:var(--line-green); color:#fff; font-weight:700; width:100%; padding:14px; font-size:16px; border-radius:14px; }
+    .btn.sm { font-size:13px; padding:7px 13px; border-radius:99px; }
+    .btn.danger { color:var(--red); border-color:#f0c9c9; }
+    .btn:disabled { opacity:.55; cursor:default; }
+
+    /* company hero */
+    .hero { background:linear-gradient(135deg,#10634b,#1b8a63); color:#fff; border-radius:20px; padding:16px; margin-bottom:12px; box-shadow:0 10px 24px rgba(16,99,75,.25); }
+    .hero-top { display:flex; align-items:center; gap:12px; }
+    .avatar { width:46px; height:46px; border-radius:14px; background:rgba(255,255,255,.2); display:grid; place-items:center; font-size:20px; font-weight:700; flex:none; }
+    .hero b { font-size:17px; display:block; }
+    .hero small { opacity:.85; font-size:12.5px; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
+    .stat { background:rgba(255,255,255,.14); border-radius:12px; padding:9px 6px; text-align:center; }
+    .stat strong { display:block; font-size:20px; line-height:1.1; }
+    .stat span { font-size:11.5px; opacity:.88; }
+
+    .tabs { display:flex; gap:4px; padding:4px; background:#e9eeea; border-radius:14px; margin-bottom:14px; }
+    .tabs button { flex:1; padding:9px 6px; border:0; background:transparent; border-radius:11px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer; }
+    .tabs button.active { background:#fff; color:var(--green); font-weight:700; box-shadow:0 2px 8px rgba(23,33,29,.08); }
+
+    .section-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:2px 2px 12px; }
+    .section-head h2 { margin:0; font-size:16px; }
+
+    .job { position:relative; padding-left:20px; overflow:hidden; }
+    .job::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--green-2); }
+    .job.pending::before, .job.draft::before { background:var(--orange); }
+    .job.closed::before, .job.expired::before { background:#b8c0bc; }
+    .job h3 { margin:0 0 4px; font-size:16px; }
+    .meta { display:flex; flex-wrap:wrap; gap:4px 12px; color:var(--muted); font-size:13px; margin-top:4px; }
+
     .row { display:flex; gap:10px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
-    .row + .row, .item + .item { margin-top:12px; }
-    .item { border-top:1px solid var(--line); padding-top:12px; }
-    .item:first-child { border:0; padding:0; }
-    .badge { display:inline-block; font-size:12px; padding:2px 9px; border-radius:99px; background:var(--green-soft); color:var(--green); font-weight:600; }
-    .badge.warn { background:#fff3e0; color:var(--orange); }
-    .badge.off { background:#eee; color:#666; }
-    .note { background:#fff3e0; border-radius:10px; padding:10px 12px; font-size:14px; margin-top:8px; }
-    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .badge { display:inline-block; font-size:11.5px; padding:2px 9px; border-radius:99px; background:var(--green-soft); color:var(--green); font-weight:600; vertical-align:middle; }
+    .badge.warn { background:var(--orange-soft); color:var(--orange); }
+    .badge.off { background:#eceeed; color:#66706c; }
+    .note { background:var(--orange-soft); border-radius:12px; padding:10px 12px; font-size:13.5px; margin-top:10px; line-height:1.5; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+
+    .applicant { display:flex; gap:12px; align-items:center; }
+    .applicant img, .applicant .ph { width:48px; height:48px; border-radius:50%; object-fit:cover; flex:none; }
+    .applicant .ph { background:var(--green-soft); color:var(--green); display:grid; place-items:center; font-weight:700; font-size:18px; }
+    .contact { margin-top:10px; padding:10px 12px; background:#f6f8f6; border-radius:12px; font-size:14px; line-height:1.7; }
+    .formbar { display:flex; gap:10px; margin-top:18px; }
+    .formbar .btn { flex:1; }
     .hidden { display:none !important; }
-    #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#17211d; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; }
-    #toast.show { opacity:1; }
+    #toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,10px); background:#17211d; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:92vw; z-index:50; }
+    #toast.show { opacity:1; transform:translate(-50%,0); }
+    @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
   </style>
   <script type="importmap">
   { "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" } }
@@ -51,8 +95,8 @@
 </head>
 <body>
   <header>
-    <h1>🏢 สำหรับนายจ้าง</h1>
-    <nav class="top-links"><a href="/">หน้าหางาน</a><a href="/terms">ข้อกำหนด</a><a href="/privacy">ความเป็นส่วนตัว</a><button id="logout" class="hidden">ออกจากระบบ</button></nav>
+    <a class="brand" href="/employer"><i>🏢</i><span>JobThai Go <small>นายจ้าง</small></span></a>
+    <nav class="top-links"><a class="pill" href="/">หน้าหางาน</a><button id="logout" class="hidden">ออกจากระบบ</button></nav>
   </header>
   <main id="app"><div class="card center muted">กำลังโหลด…</div></main>
   <div id="toast"></div>
@@ -100,6 +144,7 @@
     function showLogin(msg = "") {
       $("#logout").classList.add("hidden");
       app.innerHTML = `<div class="card center">
+        <div class="emoji">🏪</div>
         <h2>ลงประกาศหางานฟรี</h2>
         <p class="muted">สำหรับร้านค้า/บริษัทในปัตตานี ยะลา นราธิวาส<br>เข้าสู่ระบบด้วย LINE เพื่อเริ่มต้น</p>
         ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}
@@ -125,8 +170,8 @@
           </div>
           <label>จังหวัด *</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>
-          <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:13px"><input type="checkbox" name="consent" required style="width:auto;margin-top:3px"><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลที่กรอกเป็นความจริง รวมถึงจะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>
-          <div class="actions"><button class="btn primary" type="submit">ส่งขออนุมัติ</button></div>
+          <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลที่กรอกเป็นความจริง รวมถึงจะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>
+          <div class="formbar"><button class="btn primary" type="submit">ส่งขออนุมัติ</button></div>
         </form></div>`;
       $("#reg").onsubmit = async (e) => {
         e.preventDefault();
@@ -139,48 +184,51 @@
     function showWaiting(emp) {
       const suspended = emp.status === "suspended";
       app.innerHTML = `<div class="card center">
+        <div class="emoji warn">${suspended ? "⛔" : "⏳"}</div>
         <h2>${suspended ? "บัญชีถูกระงับ" : "รอแอดมินอนุมัติ"}</h2>
         <p class="muted">${esc(emp.company_name)} · ${esc(emp.province)}</p>
         <p>${suspended ? "ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล" : "เราจะตรวจสอบข้อมูลของคุณ เมื่ออนุมัติแล้วกลับมาที่หน้านี้เพื่อลงประกาศ"}</p>
         ${emp.review_note ? `<div class="note">${esc(emp.review_note)}</div>` : ""}
-        <button class="btn" id="refresh">ตรวจสอบสถานะอีกครั้ง</button></div>`;
+        <div class="actions" style="justify-content:center"><button class="btn" id="refresh">ตรวจสอบสถานะอีกครั้ง</button></div></div>`;
       $("#refresh").onclick = start;
     }
 
-    function showDashboard() {
+    async function showDashboard() {
       $("#logout").classList.remove("hidden");
-      app.innerHTML = `<div class="card"><b>${esc(me.employer.company_name)}</b> <span class="badge">อนุมัติแล้ว</span>
-        <div class="muted">${esc(me.employer.province)} · ประกาศที่เปิดอยู่ได้สูงสุด 10 งาน · งานอยู่บนเว็บ 30 วันหลังอนุมัติ</div></div>
+      try { ({ jobs } = await api("jobs.list")); } catch (err) { toast(err.message); }
+      const open = jobs.filter((j) => j.status === "published").length;
+      const pend = jobs.filter((j) => j.status === "pending").length;
+      const total = jobs.reduce((n, j) => n + (j.applicants || 0), 0);
+      app.innerHTML = `<div class="hero"><div class="hero-top"><div class="avatar">🏪</div>
+        <div><b>${esc(me.employer.company_name)}</b><small>${esc(me.employer.province)} · ✓ อนุมัติแล้ว</small></div></div>
+        <div class="stats"><div class="stat"><strong>${open}</strong><span>เผยแพร่อยู่</span></div><div class="stat"><strong>${pend}</strong><span>รออนุมัติ</span></div><div class="stat"><strong>${total}</strong><span>ผู้สมัคร</span></div></div></div>
         <div class="tabs"><button data-t="jobs">งานของฉัน</button><button data-t="apps">ผู้สมัคร</button><button data-t="shop">ข้อมูลร้าน</button></div>
         <div id="panel"></div>`;
       app.querySelectorAll(".tabs button").forEach((b) => {
         b.classList.toggle("active", b.dataset.t === tab);
         b.onclick = () => { tab = b.dataset.t; showDashboard(); };
       });
-      ({ jobs: renderJobs, apps: renderApps, shop: renderShop }[tab] || renderJobs)();
+      await ({ jobs: renderJobs, apps: renderApps, shop: renderShop }[tab] || renderJobs)();
     }
 
     async function renderJobs() {
       const panel = $("#panel");
-      ({ jobs } = await api("jobs.list"));
-      panel.innerHTML = `<div class="row" style="margin:0 2px 12px;align-items:center"><h2 style="margin:0;font-size:17px">งานของฉัน (${jobs.length})</h2><button class="btn primary" id="add">+ ลงประกาศงาน</button></div>` +
-        (jobs.length ? `<div class="card">${jobs.map((j) => {
+      panel.innerHTML = `<div class="section-head"><h2>งานของฉัน (${jobs.length})</h2><button class="btn primary sm" id="add">+ ลงประกาศงาน</button></div>` +
+        (jobs.length ? `${jobs.map((j) => {
           const [label, cls] = JOB_BADGE[j.status] || [j.status, ""];
           const expired = j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
-          return `<div class="item"><div class="row"><div><b>${esc(j.title)}</b> <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span>
-            <div class="muted">${esc(j.location)} · ${esc(j.salary)} · ผู้สมัคร ${j.applicants} คน</div>
-            ${j.expires_at && j.status === "published" ? `<div class="muted">หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div>` : ""}</div></div>
+          return `<div class="card job ${expired ? "expired" : j.status}"><div class="row"><div><h3>${esc(j.title)} <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span></h3>
+            <div class="meta"><span>📍 ${esc(j.location)}</span><span>💰 ${esc(j.salary)}</span><span>👥 ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>⏰ ถึง ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
-            <div class="actions">${j.status !== "closed" ? `<button class="btn" data-edit="${esc(j.id)}">แก้ไข</button><button class="btn danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>` : ""}
-            <button class="btn" data-view="${esc(j.id)}">ดูผู้สมัคร</button></div></div>`;
-        }).join("")}</div>` : `<div class="card center muted">ยังไม่มีประกาศ กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</div>`);
+            <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status !== "closed" ? `<button class="btn sm" data-edit="${esc(j.id)}">แก้ไข</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>` : ""}</div></div>`;
+        }).join("")}` : `<div class="card center"><div class="emoji">📝</div><h2>ยังไม่มีประกาศ</h2><p class="muted">กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p></div>`);
       $("#add").onclick = () => showJobForm();
       panel.onclick = async (e) => {
         const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]");
         if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
         if (vw) { tab = "apps"; appsFilter = vw.dataset.view; return showDashboard(); }
         if (cl && confirm("ปิดรับสมัครงานนี้? งานจะหายจากหน้าเว็บ")) {
-          try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); renderJobs(); } catch (err) { toast(err.message); }
+          try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); showDashboard(); } catch (err) { toast(err.message); }
         }
       };
     }
@@ -196,7 +244,7 @@
             <div><label>รูปแบบงาน *</label><select name="mode">${MODES.map((m) => `<option ${job?.mode === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
           </div>
           <label>สถานที่ทำงาน * (เช่น เมือง, ยะลา)</label><input name="location" required maxlength="120" value="${v("location") || esc(me.employer.province)}">
-          <div class="grid2">
+          <div class="grid2 keep">
             <div><label>เงินเดือนต่ำสุด *</label><input name="salary_min" type="number" min="0" required inputmode="numeric" value="${v("salary_min")}"></div>
             <div><label>เงินเดือนสูงสุด *</label><input name="salary_max" type="number" min="0" required inputmode="numeric" value="${v("salary_max")}"></div>
           </div>
@@ -204,7 +252,7 @@
           <label>รายละเอียดงาน *</label><textarea name="description" required maxlength="4000">${v("description")}</textarea>
           <label>คุณสมบัติ (บรรทัดละข้อ)</label><textarea name="requirements">${esc((job?.requirements || []).join("\n"))}</textarea>
           <label>แท็ก (บรรทัดละคำ เช่น ประจำ, มีประกัน)</label><textarea name="tags" style="min-height:60px">${esc((job?.tags || []).join("\n"))}</textarea>
-          <div class="actions"><button class="btn primary" type="submit">${job ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ"}</button><button class="btn" type="button" id="cancel">ยกเลิก</button></div>
+          <div class="formbar"><button class="btn" type="button" id="cancel">ยกเลิก</button><button class="btn primary" type="submit">${job ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ"}</button></div>
         </form></div>`;
       $("#cancel").onclick = showDashboard;
       $("#jf").onsubmit = async (e) => {
@@ -227,7 +275,7 @@
           <label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" value="${esc(em.contact_name)}" autocomplete="name">
           <label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" value="${esc(em.phone)}" autocomplete="tel">
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000">${esc(em.description)}</textarea>
-          <div class="actions"><button class="btn primary" type="submit">บันทึก</button></div>
+          <div class="formbar"><button class="btn primary" type="submit">บันทึก</button></div>
         </form></div>`;
       $("#shop").onsubmit = async (ev) => {
         ev.preventDefault();
@@ -243,16 +291,16 @@
       const panel = $("#panel");
       const { applications } = await api("applications.list", appsFilter ? { jobId: appsFilter } : {});
       const title = appsFilter ? jobs.find((j) => j.id === appsFilter)?.title : "";
-      panel.innerHTML = `<div class="row" style="margin:0 2px 12px;align-items:center"><h2 style="margin:0;font-size:17px">ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn" id="all">ดูทั้งหมด</button>` : ""}</div>` +
+      panel.innerHTML = `<div class="section-head"><h2>ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn sm" id="all">ดูทั้งหมด</button>` : ""}</div>` +
         (applications.length ? applications.map((a) => `<div class="card">
-          <div class="row" style="align-items:center"><div style="display:flex;gap:10px;align-items:center">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover">` : ""}<div><b>${esc(a.applicant_name || "-")}</b> ${a.verified ? '<span class="badge">✓ ยืนยันตัวตนแล้ว</span>' : '<span class="badge warn">รอยืนยันตัวตน</span>'} <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
-          <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div></div></div></div>
-          <div style="margin-top:8px;font-size:14px">📞 <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ✉️ ${esc(a.applicant_email)}` : ""}
+          <div class="applicant">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="">` : `<div class="ph">${esc([...(a.applicant_name || "?")][0])}</div>`}<div><b>${esc(a.applicant_name || "-")}</b> ${a.verified ? '<span class="badge">✓ ยืนยันตัวตนแล้ว</span>' : '<span class="badge warn">รอยืนยันตัวตน</span>'} <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
+          <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div></div></div>
+          <div class="contact">📞 <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ✉️ ${esc(a.applicant_email)}` : ""}
           <br>เงินเดือนที่คาดหวัง: ${esc(a.expected_salary || "-")} · เริ่มงาน: ${esc(a.start_date_option || "-")}
           ${a.cover_letter ? `<br><span class="muted">“${esc(a.cover_letter)}”</span>` : ""}</div>
           <label>เปลี่ยนสถานะ (ผู้สมัครจะได้รับแจ้งทาง LINE)</label>
           <select data-app="${a.id}">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${a.status === k || (k === "submitted" && !STATUS[a.status]) ? "selected" : ""}>${l}</option>`).join("")}</select></div>`).join("")
-          : `<div class="card center muted">ยังไม่มีผู้สมัคร</div>`);
+          : `<div class="card center"><div class="emoji">👥</div><h2>ยังไม่มีผู้สมัคร</h2><p class="muted">เมื่อมีคนสมัครงานของคุณ จะแสดงที่นี่</p></div>`);
       if (appsFilter) $("#all").onclick = () => { appsFilter = ""; renderApps(); };
       panel.onchange = async (e) => {
         const sel = e.target.closest("[data-app]"); if (!sel) return;
