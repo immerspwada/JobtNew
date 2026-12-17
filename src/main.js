@@ -13,7 +13,7 @@ import { renderJobDetailSheet } from "./components/JobDetailSheet.js";
 import { initSwipeToClose } from "./components/BottomSheet.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
-import { renderProfileScreen } from "./components/ProfileScreen.js";
+import { renderProfileScreen, renderMatchRow } from "./components/ProfileScreen.js";
 import { escapeHtml, sanitizeInput, validateEmail, validatePhone, validateSalary } from "./utils/validation.js";
 import { isLiffEnabled, isSupabaseEnabled, config, loadConfig } from "./config.js";
 import { lineLogin, lineLogout, isLoggedInLine, getLineProfile, isLiffConfigured, initLiff } from "./services/liff.js";
@@ -27,6 +27,8 @@ import { profileApi, compressImage } from "./services/identity.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
+const MATCH_PAGE = 3;
+const MATCH_MAX = 12;
 const STORAGE_PROFILE_KEY = "jobthai-profile";
 // Same list the employer posting form offers, so every posted job is reachable by a chip.
 const CATEGORIES = ["ทั้งหมด", "ขาย/บริการ", "ช่าง/โรงงาน", "เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน", "อื่น ๆ"];
@@ -448,6 +450,8 @@ function renderProfile() {
   const p = state.profile;
   const { pct: completionPct, missing } = profileCompletion(p);
   const openJobs = state.jobs.filter(isOpenJob);
+  // Best matches only (not already applied); 3 are shown, "show more" reveals the rest in pages of 3.
+  state._matchPool = bestMatches(openJobs.filter((j) => !state.applications.some((a) => a.jobId === j.id)), p, MATCH_MAX);
   const stats = {
     applied: state.applications.length,
     waiting: state.applications.filter((a) => !a.status || a.status === "submitted").length,
@@ -468,9 +472,10 @@ function renderProfile() {
     verification: state.verification,
     missing,
     stats,
-    matches: bestMatches(openJobs.filter((j) => !state.applications.some((a) => a.jobId === j.id)), p, 3)
-      .map((j) => cardHtml(j)),
+    matches: state._matchPool.slice(0, MATCH_PAGE),
+    moreMatches: Math.max(0, state._matchPool.length - MATCH_PAGE),
   });
+  state._matchShown = MATCH_PAGE;
 
   // If config missing: hide login button and show setup message (Req 1.11, 9.5)
   if (isConfigMissing && !isAuthenticated) {
@@ -970,6 +975,17 @@ document.addEventListener("click", async (e) => {
       "button, article[data-detail], a"
     );
     if (!target) return;
+
+    // Profile: reveal the next page of matched jobs (rendered only when asked, so the page stays light)
+    if (target.dataset.moreMatches) {
+      const next = state._matchPool.slice(state._matchShown, state._matchShown + MATCH_PAGE);
+      document.getElementById("pf-jobs")?.insertAdjacentHTML("beforeend", next.map(renderMatchRow).join(""));
+      state._matchShown += next.length;
+      const left = state._matchPool.length - state._matchShown;
+      if (left > 0) target.querySelector("span").textContent = `(${left})`;
+      else target.remove();
+      return;
+    }
 
     // Shortcut tiles (e.g. profile stats) jump to another tab
     if (target.dataset.goto) {

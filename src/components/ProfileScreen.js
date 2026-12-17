@@ -34,6 +34,16 @@ function linkList(v) {
   </nav>`;
 }
 
+/** Compact row for a matched job (the whole row opens the job detail via data-detail). */
+export function renderMatchRow(job) {
+  const logo = job.logo_url ? `<img src="${esc(job.logo_url)}" alt="" loading="lazy">` : esc(job.logo || "");
+  return `<article class="pf-job" data-detail="${esc(job.id)}" tabindex="0">
+    <div class="company-logo">${logo}</div>
+    <div class="pf-job-t"><strong>${esc(job.title)}</strong><small>${esc(job.company)} · ${esc(job.location)}</small><span>${esc(job.salary)}</span></div>
+    ${ICON.chev}
+  </article>`;
+}
+
 const legal = '<p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>';
 
 function verificationCard(v) {
@@ -57,7 +67,7 @@ function verificationCard(v) {
 
 export function renderProfileScreen(profile, completionPct, lineState = {}) {
   const p = profile;
-  const { linked = false, displayName = "", pictureUrl = "", loading = false, missing = [], matches = [], stats = { applied: 0, waiting: 0, saved: 0 } } = lineState;
+  const { linked = false, displayName = "", pictureUrl = "", loading = false, missing = [], matches = [], moreMatches = 0, stats = { applied: 0, waiting: 0, saved: 0 } } = lineState;
 
   // ── LINE Login Section (logged out only) ───────────────────────────────────
   const lineSection = `
@@ -126,7 +136,7 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
 
     ${verificationCard(lineState.verification)}
 
-    ${matches.length ? `<section class="pf-matches"><h3>งานที่ตรงกับคุณ</h3><p class="pf-sub">คัดจากตำแหน่งและพื้นที่ที่คุณกรอก</p><div class="job-list">${matches.join("")}</div></section>` : ""}
+    ${matches.length ? `<section class="pf-matches"><h3>งานที่ตรงกับคุณ</h3><p class="pf-sub">คัดจากตำแหน่งและพื้นที่ที่คุณกรอก</p><div class="pf-jobs" id="pf-jobs">${matches.map(renderMatchRow).join("")}</div>${moreMatches > 0 ? `<button class="pf-more" id="pf-more" data-more-matches="1">ดูงานที่ตรงกับคุณเพิ่ม <span>(${moreMatches})</span></button>` : ""}</section>` : ""}
 
     ${linkList(lineState.verification)}
 
