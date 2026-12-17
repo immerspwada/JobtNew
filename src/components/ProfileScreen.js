@@ -57,7 +57,7 @@ function verificationCard(v) {
 
 export function renderProfileScreen(profile, completionPct, lineState = {}) {
   const p = profile;
-  const { linked = false, displayName = "", pictureUrl = "", loading = false } = lineState;
+  const { linked = false, displayName = "", pictureUrl = "", loading = false, missing = [], matches = [], stats = { applied: 0, waiting: 0, saved: 0 } } = lineState;
 
   // ── LINE Login Section (logged out only) ───────────────────────────────────
   const lineSection = `
@@ -113,11 +113,20 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
         <div class="completion" role="progressbar" aria-valuenow="${completionPct}" aria-valuemin="0" aria-valuemax="100" aria-label="โปรไฟล์สมบูรณ์ ${completionPct}%">
           <i style="width:${completionPct}%"></i>
         </div>
-        <small>โปรไฟล์สมบูรณ์ ${completionPct}%${completionPct < 100 ? " · เพิ่มข้อมูลให้โดดเด่นขึ้น" : ""}</small>
+        <small>โปรไฟล์สมบูรณ์ ${completionPct}%${missing.length ? ` · ${esc(missing[0].benefit)}` : " · ครบแล้ว ใช้กรอกใบสมัครให้อัตโนมัติ"}</small>
+        ${missing.length ? `<div class="pf-todo">${missing.map((m) => `<button class="pf-chip" data-profile-edit="personal" data-focus="edit-${m.key === "location" ? "location" : m.key}">+ ${esc(m.label)}</button>`).join("")}</div>` : ""}
       </div>
     </section>
 
+    <div class="pf-stats" role="group" aria-label="สรุปของคุณ">
+      <button class="pf-stat" data-goto="applications"><strong>${stats.applied}</strong><span>ใบสมัคร</span></button>
+      <button class="pf-stat ${stats.waiting ? "hot" : ""}" data-goto="applications"><strong>${stats.waiting}</strong><span>รอตอบ</span></button>
+      <button class="pf-stat" data-goto="saved"><strong>${stats.saved}</strong><span>งานที่บันทึก</span></button>
+    </div>
+
     ${verificationCard(lineState.verification)}
+
+    ${matches.length ? `<section class="pf-matches"><h3>งานที่ตรงกับคุณ</h3><p class="pf-sub">คัดจากตำแหน่งและพื้นที่ที่คุณกรอก</p><div class="job-list">${matches.join("")}</div></section>` : ""}
 
     ${linkList(lineState.verification)}
 

@@ -21,6 +21,7 @@ import { loginWithLine, logout, getLoginState, onLoginStateChange } from "./serv
 import { initSession, getSession } from "./services/session-manager.js";
 import { setLineSession, getLineLinkedProfile, resetSupabaseClient } from "./services/supabase.js";
 import { PROVINCES, nearestProvince, placeLabel } from "./lib/geo.js";
+import { profileCompletion, rankJobs, bestMatches } from "./lib/match.js";
 import { profileApi, compressImage } from "./services/identity.js";
 // Admin panel moved to standalone admin.html — no longer part of SPA
 
@@ -313,7 +314,9 @@ function cardHtml(job) {
 // ─── Screen: Home ─────────────────────────────────────────────────────────────
 
 function renderHome() {
-  const list = filteredJobs();
+  const found = filteredJobs();
+  // No search typed: put the jobs that fit the user's profile (position / area) first.
+  const list = state.search.trim() ? found : rankJobs(found, state.profile);
   content.innerHTML = `
     <section class="hero">
       <h1 class="sr-only">ค้นหางานที่ใช่ เริ่มอนาคตใหม่วันนี้</h1>
@@ -443,8 +446,13 @@ function renderProfile() {
   }
 
   const p = state.profile;
-  const fields = [p.name, p.email, p.phone, p.resume, p.title].filter(Boolean);
-  const completionPct = Math.round((fields.length / 5) * 100);
+  const { pct: completionPct, missing } = profileCompletion(p);
+  const openJobs = state.jobs.filter(isOpenJob);
+  const stats = {
+    applied: state.applications.length,
+    waiting: state.applications.filter((a) => !a.status || a.status === "submitted").length,
+    saved: state.saved.length,
+  };
 
   // Check Login_Service state for error feedback (Req 9.1, 9.2, 9.3, 9.5)
   const loginStateNow = getLoginState();
@@ -458,6 +466,10 @@ function renderProfile() {
     displayName: state.line.displayName || p.name,
     pictureUrl: state.line.pictureUrl,
     verification: state.verification,
+    missing,
+    stats,
+    matches: bestMatches(openJobs.filter((j) => !state.applications.some((a) => a.jobId === j.id)), p, 3)
+      .map((j) => cardHtml(j)),
   });
 
   // If config missing: hide login button and show setup message (Req 1.11, 9.5)
@@ -683,7 +695,7 @@ function showLocationPicker() {
 
 // ─── Profile Edit Sheet ────────────────────────────────────────────────────────
 
-function showProfileEdit() {
+function showProfileEdit(focusId = "edit-name") {
   const p = state.profile;
   const editSheet = document.createElement("section");
   editSheet.className = "sheet";
@@ -719,7 +731,7 @@ function showProfileEdit() {
   backdrop.classList.remove("hidden");
   editSheet.classList.remove("hidden");
   document.body.style.overflow = "hidden";
-  setTimeout(() => editSheet.querySelector("#edit-name")?.focus(), 200);
+  setTimeout(() => editSheet.querySelector(`#${focusId}`)?.focus(), 200);
 
   document.getElementById("save-profile")?.addEventListener("click", () => {
     const updates = {
@@ -920,6 +932,14 @@ document.addEventListener("click", async (e) => {
     );
     if (!target) return;
 
+    // Shortcut tiles (e.g. profile stats) jump to another tab
+    if (target.dataset.goto) {
+      state.view = target.dataset.goto;
+      syncUrl(state.view);
+      render();
+      return;
+    }
+
     // Navigation
     if (target.matches(".nav-item")) {
       state.view = target.dataset.view;
@@ -1009,7 +1029,7 @@ document.addEventListener("click", async (e) => {
 
     // Profile edit
     if (target.dataset.profileEdit || target.id === "edit-profile-btn") {
-      showProfileEdit();
+      showProfileEdit(target.dataset.focus || "edit-name");
       return;
     }
 

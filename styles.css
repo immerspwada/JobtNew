@@ -1475,3 +1475,17 @@ body[data-view="profile"] .topbar { display: none; }
 .pf-logout { display: block; width: 100%; min-height: 46px; margin: 4px 0 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: #c0392b; font-size: 14.5px; font-weight: 600; cursor: pointer; }
 .pf-logout:active { background: #fff0f0; }
 .legal-links { margin: 16px 0 8px; }
+
+/* Profile: missing-field chips, stats tiles, matched jobs */
+.pf-todo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pf-chip { border: 1px dashed var(--brand); background: var(--brand-softer); color: var(--brand-text); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.pf-stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 6px; text-align: center; cursor: pointer; color: var(--ink); }
+.pf-stat strong { display: block; font-size: 22px; line-height: 1.2; }
+.pf-stat span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.pf-stat.hot { border-color: var(--brand); background: var(--brand-softer); }
+.pf-stat.hot strong { color: var(--brand-text); }
+.pf-stat:active { background: var(--bg); }
+.pf-matches { margin-bottom: 14px; }
+.pf-matches h3 { margin: 4px 0 0; font-size: 16px; }
+.pf-sub { margin: 2px 0 10px; font-size: 12.5px; color: var(--muted); }
