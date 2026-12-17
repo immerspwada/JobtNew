@@ -34,6 +34,10 @@
     .check { display:flex !important; gap:10px; align-items:flex-start; font-weight:400 !important; font-size:13px !important; line-height:1.55; margin-top:16px !important; }
     .check input { width:20px; height:20px; margin-top:1px; flex:none; accent-color:var(--brand); }
 
+    .intro h2 { margin:0 0 6px; font-size:20px; }
+    .steps { list-style:none; margin:14px 0 0; padding:0; display:grid; gap:10px; }
+    .steps li { display:grid; gap:2px; padding:10px 12px; border-radius:12px; background:var(--brand-softer); border-left:4px solid var(--brand); }
+    .steps b { font-size:14px; } .steps span { font-size:13px; color:var(--muted); }
     .gallery { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
     .gimg { position:relative; width:96px; height:96px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#f4f6f8; }
     .gimg img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -169,8 +173,12 @@
 
     function showRegister() {
       $("#logout").classList.remove("hidden");
-      app.innerHTML = `<div class="card"><h2>ลงทะเบียนนายจ้าง</h2>
-        <p class="muted">กรอกข้อมูลร้าน/บริษัท แอดมินจะตรวจสอบและอนุมัติก่อนเริ่มลงประกาศ</p>
+      app.innerHTML = `<div class="card intro"><h2>ลงประกาศหางานฟรี ถึงคนหางานในชายแดนใต้</h2>
+        <p class="muted">เว็บหางาน JobThai Go สำหรับ ปัตตานี ยะลา นราธิวาส ผู้สมัครกดสมัครผ่าน LINE แล้วเราสรุปให้คุณทุกเช้า</p>
+        <ol class="steps"><li><b>1. ลงทะเบียนร้าน</b><span>กรอกข้อมูลด้านล่าง ใช้เวลาไม่ถึง 2 นาที</span></li>
+          <li><b>2. รอแอดมินอนุมัติ</b><span>ตรวจสอบภายใน 1 วันทำการ แจ้งผลทาง LINE</span></li>
+          <li><b>3. ลงประกาศงาน</b><span>ประกาศขึ้นหน้าเว็บหลังแอดมินตรวจ รับผู้สมัครทาง LINE</span></li></ol></div>
+      <div class="card"><h2>ข้อมูลร้าน / บริษัท</h2>
         <form id="reg">
           <label>ชื่อร้าน / บริษัท *</label><input name="company_name" required maxlength="120" autocomplete="organization">
           <div class="grid2">
@@ -179,13 +187,23 @@
           </div>
           <label>จังหวัด *</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>
+          <label>โลโก้หรือรูปร้าน (ไม่บังคับ สูงสุด 3 รูป)</label>
+          <input type="file" id="reg-imgs" accept="image/*" multiple>
+          <p class="muted" style="margin:4px 0 0">รูปแรกจะเป็นโลโก้ที่แสดงบนประกาศงาน เพิ่มหรือเปลี่ยนทีหลังได้</p>
           <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลที่กรอกเป็นความจริง รวมถึงจะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>
           <div class="formbar"><button class="btn primary" type="submit">ส่งขออนุมัติ</button></div>
         </form></div>`;
       $("#reg").onsubmit = async (e) => {
         e.preventDefault();
         const btn = e.target.querySelector("button"); btn.disabled = true;
-        try { await api("register", Object.fromEntries(new FormData(e.target))); toast("ส่งข้อมูลแล้ว"); await start(); }
+        try {
+          const fd = new FormData(e.target); fd.delete("consent");
+          const files = [...$("#reg-imgs").files].slice(0, 3);
+          const imgs = []; for (const f of files) imgs.push(await compressJpeg(f));
+          await api("register", Object.fromEntries(fd));
+          for (const image of imgs) { try { await api("employer.image.add", { image }); } catch { /* optional */ } }
+          toast("ส่งข้อมูลแล้ว"); await start();
+        }
         catch (err) { toast(err.message); btn.disabled = false; }
       };
     }
