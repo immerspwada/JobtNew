@@ -59,6 +59,21 @@
     .login .btn { width:100%; }
     .login .err { color:var(--red); font-size:13px; min-height:18px; margin-bottom:8px; }
     .hidden { display:none !important; }
+
+    .row .meta a { color:var(--brand-text); text-decoration:none; font-weight:600; }
+    /* mobile */
+    @media (max-width:560px) {
+      header { padding:12px 14px; }
+      header .who { flex-basis:100%; order:3; }
+      main { padding:12px 12px 60px; }
+      .row { flex-direction:column; align-items:stretch; gap:10px; padding:14px; }
+      .row .info { flex-basis:auto; }
+      .row .actions { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
+      .row .actions .btn { width:100%; padding:12px 10px; }
+      .grid2 { grid-template-columns:1fr; }
+      nav { padding:6px 8px 0; scrollbar-width:none; }
+      nav button { padding:10px 12px; }
+    }
   </style>
 </head>
 <body>
@@ -318,7 +333,7 @@
         <div class="row">
           <div class="info">
             <div class="title">${esc(e.company_name)} <span class="badge ${e.status === "approved" ? "" : "admin"}">${esc({ pending: "รออนุมัติ", approved: "อนุมัติแล้ว", suspended: "ถูกระงับ" }[e.status])}</span></div>
-            <div class="meta">${esc(e.province)} · โทร ${esc(e.phone)} · ผู้ติดต่อ ${esc(e.contact_name || "-")} · LINE ${esc(e.line_name || "-")}</div>
+            <div class="meta">${esc(e.province)} · <a href="tel:${esc(e.phone)}">โทร ${esc(e.phone)}</a>${e.contact_name ? ` · ผู้ติดต่อ ${esc(e.contact_name)}` : ""}${e.line_name ? ` · LINE ${esc(e.line_name)}` : ""}</div>
             ${e.description ? `<div class="meta">${esc(e.description)}</div>` : ""}
           </div>
           <div class="actions">
