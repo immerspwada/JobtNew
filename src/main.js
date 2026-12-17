@@ -532,9 +532,28 @@ async function shareJob(job) {
   track("job_share", { jobId: job.id });
 }
 
+/** Send a job to a LINE chat. The link is a LIFF URL, so it opens inside the LINE app with login ready. */
+function shareToLine(job) {
+  if (!job) return;
+  const link = config.liffId
+    ? `https://liff.line.me/${config.liffId}?job=${encodeURIComponent(job.id)}`
+    : `${location.origin}/?job=${encodeURIComponent(job.id)}`;
+  const text = `${job.title} · ${job.company} (${job.location})\n${job.salary}\n${link}`;
+  window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  track("job_share_line", { jobId: job.id });
+}
+
+/** Job id from a shared link: ?job=... directly, or wrapped by LIFF as ?liff.state=?job=... */
+function sharedJobId() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("job")) return q.get("job");
+  const wrapped = q.get("liff.state");
+  return wrapped ? new URLSearchParams(wrapped.replace(/^[^?]*\?/, "")).get("job") : null;
+}
+
 /** Open the job named in ?job=... (shared link), then clean the URL. */
 function openSharedJob() {
-  const id = new URLSearchParams(location.search).get("job");
+  const id = sharedJobId();
   if (!id) return;
   history.replaceState(history.state, "", location.pathname);
   const job = getJob(id);
@@ -893,6 +912,10 @@ document.addEventListener("click", async (e) => {
     // Apply button
     if (target.dataset.share) {
       shareJob(getJob(target.dataset.share));
+      return;
+    }
+    if (target.dataset.lineShare) {
+      shareToLine(getJob(target.dataset.lineShare));
       return;
     }
 

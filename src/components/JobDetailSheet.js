@@ -59,6 +59,7 @@ export function renderJobDetailSheet(job, saved, applied) {
       <button class="save-large share-btn" data-share="${esc(job.id)}" aria-label="แชร์งานนี้">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.6-3.4a3 3 0 0 0 0-3.6l6.6-3.4A3 3 0 1 0 15 6l-6.6 3.4a3 3 0 1 0 0 5.2L15 18a3 3 0 1 0 3-2z"/></svg>
       </button>
+      <button class="save-large line-share-btn" data-line-share="${esc(job.id)}" aria-label="ส่งงานนี้เข้า LINE">LINE</button>
       ${applyBtn}
     </div>`;
 }

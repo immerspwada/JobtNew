@@ -1411,3 +1411,5 @@ button,[role=button],a,.chip{touch-action:manipulation}
 .employer-cta-text strong{display:block;font-size:15px;color:#8a4b00}
 .employer-cta-text small{display:block;margin-top:2px;font-size:12.5px;color:#9a6a2e}
 .employer-cta-go{font-size:26px;color:#c26a00;line-height:1}
+
+.line-share-btn{width:auto;padding:0 14px;background:#06C755;color:#fff;border-color:#06C755;font-weight:700;font-size:13px;letter-spacing:.3px}
