@@ -1,6 +1,7 @@
 const { getSupabase } = require("./_db.js");
 
 module.exports = async function handler(req, res) {
+  if (req.query && req.query.theme !== undefined) return require("./_theme.js")(req, res);
   const supabase = getSupabase();
 
   if (!supabase) {

@@ -394,7 +394,7 @@ async function handleApi(request, response, url) {
   }
 
   if (url.pathname === "/api/theme") {
-    return runVercelHandler("./api/theme.js", request, response);
+    return runVercelHandler("./api/_theme.js", request, response);
   }
 
   if (url.pathname === "/api/profile") {

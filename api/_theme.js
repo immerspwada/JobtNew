@@ -1,4 +1,4 @@
-/** GET /api/theme — the site-wide brand colour (public). Admin changes it via /api/admin theme.save. */
+/** GET /api/theme (served through api/health.js to stay within the 12-function limit) — the site-wide brand colour (public). Admin changes it via /api/admin theme.save. */
 const { getConfigValue, sendJson } = require("./_db");
 
 const DEFAULT_COLOR = "#00BFFF";

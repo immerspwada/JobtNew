@@ -105,6 +105,10 @@
       "destination": "/api/runtime-config"
     },
     {
+      "source": "/api/theme",
+      "destination": "/api/health?theme=1"
+    },
+    {
       "source": "/api/jobs/:id",
       "destination": "/api/jobs?id=:id"
     },
