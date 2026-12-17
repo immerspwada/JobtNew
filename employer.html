@@ -12,19 +12,16 @@
     a { color:var(--green); }
     header { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
     .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; color:var(--ink); text-decoration:none; }
-    .brand i { font-style:normal; width:30px; height:30px; border-radius:9px; background:var(--green); color:#fff; display:grid; place-items:center; font-size:16px; }
-    .brand small { font-weight:500; color:var(--muted); font-size:12px; }
+        .brand small { font-weight:500; color:var(--muted); font-size:12px; }
     .top-links { display:flex; align-items:center; gap:4px; }
     header a.pill, header button { color:var(--muted); font-size:13px; background:none; border:0; cursor:pointer; font-family:inherit; text-decoration:none; padding:7px 10px; border-radius:99px; }
     header a.pill:hover, header button:hover { background:var(--green-soft); color:var(--green); }
     main { max-width:720px; margin:0 auto; padding:16px 14px 80px; }
 
-    .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:12px; box-shadow:var(--shadow); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:10px; }
     .card h2 { margin:0 0 6px; font-size:18px; }
     .muted { color:var(--muted); font-size:13.5px; line-height:1.55; }
-    .center { text-align:center; padding:32px 20px; }
-    .center .emoji { width:64px; height:64px; margin:0 auto 12px; border-radius:20px; display:grid; place-items:center; font-size:32px; background:var(--green-soft); }
-    .center .emoji.warn { background:var(--orange-soft); }
+    .center { text-align:center; padding:36px 20px; box-shadow:none; }
 
     label { display:block; font-size:13px; font-weight:600; margin:14px 0 5px; color:#33423c; }
     input, select, textarea { width:100%; font:inherit; font-size:16px; padding:11px 13px; border:1.5px solid var(--line); border-radius:12px; background:#fafbfa; color:var(--ink); transition:border-color .15s, box-shadow .15s, background .15s; }
@@ -45,26 +42,24 @@
     .btn.danger { color:var(--red); border-color:#f0c9c9; }
     .btn:disabled { opacity:.55; cursor:default; }
 
-    /* company hero */
-    .hero { background:linear-gradient(135deg,#10634b,#1b8a63); color:#fff; border-radius:20px; padding:16px; margin-bottom:12px; box-shadow:0 10px 24px rgba(16,99,75,.25); }
-    .hero-top { display:flex; align-items:center; gap:12px; }
-    .avatar { width:46px; height:46px; border-radius:14px; background:rgba(255,255,255,.2); display:grid; place-items:center; font-size:20px; font-weight:700; flex:none; }
-    .hero b { font-size:17px; display:block; }
-    .hero small { opacity:.85; font-size:12.5px; }
-    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
-    .stat { background:rgba(255,255,255,.14); border-radius:12px; padding:9px 6px; text-align:center; }
-    .stat strong { display:block; font-size:20px; line-height:1.1; }
-    .stat span { font-size:11.5px; opacity:.88; }
+    /* company header */
+    .hero { padding:4px 2px 14px; }
+    .hero b { font-size:20px; display:block; letter-spacing:-.2px; }
+    .hero small { color:var(--muted); font-size:13px; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+    .stat { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 8px; text-align:center; }
+    .stat strong { display:block; font-size:22px; line-height:1.1; color:var(--green); font-weight:700; }
+    .stat span { font-size:12px; color:var(--muted); }
 
-    .tabs { display:flex; gap:4px; padding:4px; background:#e9eeea; border-radius:14px; margin-bottom:14px; }
-    .tabs button { flex:1; padding:9px 6px; border:0; background:transparent; border-radius:11px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer; }
-    .tabs button.active { background:#fff; color:var(--green); font-weight:700; box-shadow:0 2px 8px rgba(23,33,29,.08); }
+    .tabs { display:flex; gap:22px; border-bottom:1px solid var(--line); margin-bottom:16px; }
+        .tabs button { padding:10px 2px; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; background:transparent; font:inherit; font-size:14.5px; color:var(--muted); cursor:pointer; }
+    .tabs button.active { color:var(--ink); font-weight:700; border-bottom-color:var(--green); }
 
     .section-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:2px 2px 12px; }
     .section-head h2 { margin:0; font-size:16px; }
 
-    .job { position:relative; padding-left:20px; overflow:hidden; }
-    .job::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--green-2); }
+    .job { position:relative; padding-left:24px; }
+    .job::before { content:""; position:absolute; left:0; top:16px; bottom:16px; width:3px; border-radius:3px; background:var(--green-2); }
     .job.pending::before, .job.draft::before { background:var(--orange); }
     .job.closed::before, .job.expired::before { background:#b8c0bc; }
     .job h3 { margin:0 0 4px; font-size:16px; }
@@ -95,7 +90,7 @@
 </head>
 <body>
   <header>
-    <a class="brand" href="/employer"><i>🏢</i><span>JobThai Go <small>นายจ้าง</small></span></a>
+    <a class="brand" href="/employer"><span>JobThai Go</span><small>นายจ้าง</small></a>
     <nav class="top-links"><a class="pill" href="/">หน้าหางาน</a><button id="logout" class="hidden">ออกจากระบบ</button></nav>
   </header>
   <main id="app"><div class="card center muted">กำลังโหลด…</div></main>
@@ -144,7 +139,6 @@
     function showLogin(msg = "") {
       $("#logout").classList.add("hidden");
       app.innerHTML = `<div class="card center">
-        <div class="emoji">🏪</div>
         <h2>ลงประกาศหางานฟรี</h2>
         <p class="muted">สำหรับร้านค้า/บริษัทในปัตตานี ยะลา นราธิวาส<br>เข้าสู่ระบบด้วย LINE เพื่อเริ่มต้น</p>
         ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}
@@ -184,7 +178,6 @@
     function showWaiting(emp) {
       const suspended = emp.status === "suspended";
       app.innerHTML = `<div class="card center">
-        <div class="emoji warn">${suspended ? "⛔" : "⏳"}</div>
         <h2>${suspended ? "บัญชีถูกระงับ" : "รอแอดมินอนุมัติ"}</h2>
         <p class="muted">${esc(emp.company_name)} · ${esc(emp.province)}</p>
         <p>${suspended ? "ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล" : "เราจะตรวจสอบข้อมูลของคุณ เมื่ออนุมัติแล้วกลับมาที่หน้านี้เพื่อลงประกาศ"}</p>
@@ -199,8 +192,8 @@
       const open = jobs.filter((j) => j.status === "published").length;
       const pend = jobs.filter((j) => j.status === "pending").length;
       const total = jobs.reduce((n, j) => n + (j.applicants || 0), 0);
-      app.innerHTML = `<div class="hero"><div class="hero-top"><div class="avatar">🏪</div>
-        <div><b>${esc(me.employer.company_name)}</b><small>${esc(me.employer.province)} · ✓ อนุมัติแล้ว</small></div></div>
+      app.innerHTML = `<div class="hero"><div class="hero-top">
+        <div><b>${esc(me.employer.company_name)}</b><small>${esc(me.employer.province)} · อนุมัติแล้ว</small></div></div>
         <div class="stats"><div class="stat"><strong>${open}</strong><span>เผยแพร่อยู่</span></div><div class="stat"><strong>${pend}</strong><span>รออนุมัติ</span></div><div class="stat"><strong>${total}</strong><span>ผู้สมัคร</span></div></div></div>
         <div class="tabs"><button data-t="jobs">งานของฉัน</button><button data-t="apps">ผู้สมัคร</button><button data-t="shop">ข้อมูลร้าน</button></div>
         <div id="panel"></div>`;
@@ -218,10 +211,10 @@
           const [label, cls] = JOB_BADGE[j.status] || [j.status, ""];
           const expired = j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
           return `<div class="card job ${expired ? "expired" : j.status}"><div class="row"><div><h3>${esc(j.title)} <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span></h3>
-            <div class="meta"><span>📍 ${esc(j.location)}</span><span>💰 ${esc(j.salary)}</span><span>👥 ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>⏰ ถึง ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
+            <div class="meta"><span>${esc(j.location)}</span><span>${esc(j.salary)}</span><span>ผู้สมัคร ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
             <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status !== "closed" ? `<button class="btn sm" data-edit="${esc(j.id)}">แก้ไข</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>` : ""}</div></div>`;
-        }).join("")}` : `<div class="card center"><div class="emoji">📝</div><h2>ยังไม่มีประกาศ</h2><p class="muted">กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p></div>`);
+        }).join("")}` : `<div class="card center"><h2>ยังไม่มีประกาศ</h2><p class="muted">กด “ลงประกาศงาน” เพื่อเริ่มต้น<br>งานใหม่จะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p></div>`);
       $("#add").onclick = () => showJobForm();
       panel.onclick = async (e) => {
         const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]");
@@ -293,14 +286,14 @@
       const title = appsFilter ? jobs.find((j) => j.id === appsFilter)?.title : "";
       panel.innerHTML = `<div class="section-head"><h2>ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn sm" id="all">ดูทั้งหมด</button>` : ""}</div>` +
         (applications.length ? applications.map((a) => `<div class="card">
-          <div class="applicant">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="">` : `<div class="ph">${esc([...(a.applicant_name || "?")][0])}</div>`}<div><b>${esc(a.applicant_name || "-")}</b> ${a.verified ? '<span class="badge">✓ ยืนยันตัวตนแล้ว</span>' : '<span class="badge warn">รอยืนยันตัวตน</span>'} <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
+          <div class="applicant">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="">` : `<div class="ph">${esc([...(a.applicant_name || "?")][0])}</div>`}<div><b>${esc(a.applicant_name || "-")}</b> ${a.verified ? '<span class="badge">ยืนยันตัวตนแล้ว</span>' : '<span class="badge warn">รอยืนยันตัวตน</span>'} <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
           <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div></div></div>
-          <div class="contact">📞 <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ✉️ ${esc(a.applicant_email)}` : ""}
+          <div class="contact">โทร <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ${esc(a.applicant_email)}` : ""}
           <br>เงินเดือนที่คาดหวัง: ${esc(a.expected_salary || "-")} · เริ่มงาน: ${esc(a.start_date_option || "-")}
           ${a.cover_letter ? `<br><span class="muted">“${esc(a.cover_letter)}”</span>` : ""}</div>
           <label>เปลี่ยนสถานะ (ผู้สมัครจะได้รับแจ้งทาง LINE)</label>
           <select data-app="${a.id}">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${a.status === k || (k === "submitted" && !STATUS[a.status]) ? "selected" : ""}>${l}</option>`).join("")}</select></div>`).join("")
-          : `<div class="card center"><div class="emoji">👥</div><h2>ยังไม่มีผู้สมัคร</h2><p class="muted">เมื่อมีคนสมัครงานของคุณ จะแสดงที่นี่</p></div>`);
+          : `<div class="card center"><h2>ยังไม่มีผู้สมัคร</h2><p class="muted">เมื่อมีคนสมัครงานของคุณ จะแสดงที่นี่</p></div>`);
       if (appsFilter) $("#all").onclick = () => { appsFilter = ""; renderApps(); };
       panel.onchange = async (e) => {
         const sel = e.target.closest("[data-app]"); if (!sel) return;
