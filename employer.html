@@ -86,6 +86,8 @@
     .bnav { position:fixed; left:0; right:0; bottom:0; z-index:20; background:rgba(255,255,255,.97); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
     .bnav-in { max-width:720px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr); }
     .bnav button { display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 8px; border:0; background:none; font:inherit; font-size:12px; color:var(--muted); cursor:pointer; }
+    .bnav button { position:relative; }
+    .dot { position:absolute; top:4px; left:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#ef4444; color:#fff; font-size:11px; line-height:18px; text-align:center; }
     .bnav button.active { color:var(--brand-text); font-weight:700; }
     .bnav button.active svg { stroke-width:2.2; }
     main { padding-bottom:96px; }
@@ -100,6 +102,10 @@
     .jline { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:12px 0; font:inherit; cursor:pointer; color:var(--ink); }
     .jline.plain { cursor:default; }
     .jline small { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+    .chips { display:flex; gap:8px; margin:0 0 12px; }
+    .chips button { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:7px 14px; font:inherit; font-size:13.5px; color:var(--muted); cursor:pointer; }
+    .chips button.on { background:var(--brand-soft); border-color:var(--brand); color:var(--brand-text); font-weight:600; }
+    .callbtn { display:block; text-align:center; text-decoration:none; margin:10px 0 4px; }
     .btn.wide { width:100%; margin-top:16px; }
     #all-apps { display:block; margin:10px 0 0; }
     .gallery { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
@@ -159,7 +165,7 @@
     .foot { text-align:center; font-size:12.5px; color:var(--muted); padding:0 14px 40px; }
     .foot a { color:var(--muted); }
     .hidden { display:none !important; }
-    #toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,10px); background:#17202a; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:92vw; z-index:50; }
+    #toast { position:fixed; left:50%; bottom:84px; width:max-content; max-width:90vw; text-align:center; transform:translate(-50%,10px); background:#17202a; color:#fff; padding:11px 18px; border-radius:99px; font-size:14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:92vw; z-index:50; }
     #toast.show { opacity:1; transform:translate(-50%,0); }
 
     /* ── calm, flat overrides ── */
@@ -220,7 +226,8 @@
     const STATUS = { submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์", accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก" };
     const JOB_BADGE = { pending: ["รออนุมัติ", "warn"], published: ["เผยแพร่อยู่", ""], draft: ["ต้องแก้ไข", "warn"], closed: ["ปิดแล้ว", "off"] };
 
-    let regFiles = [], supabase, me = null, jobs = [], tab = "home";
+    let regFiles = [], supabase, me = null, jobs = [], allApps = [], tab = "home";
+    const isNew = (a) => a.status === "submitted" || !STATUS[a.status];
 
     function toast(msg) {
       const t = $("#toast"); t.textContent = msg; t.classList.add("show");
@@ -326,7 +333,7 @@
           { title: "ร้านของคุณชื่ออะไร", html: `<label>ชื่อร้าน / บริษัท</label><input name="company_name" required minlength="2" maxlength="120" autocomplete="organization">
             <label>จังหวัด</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>` },
           { title: "ให้ผู้สมัครติดต่อใคร", html: `<label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" autocomplete="name">
-            <label>เบอร์โทร</label><input name="phone" required inputmode="numeric" maxlength="12" autocomplete="tel" placeholder="08x xxx xxxx">
+            <label>เบอร์โทร</label><input name="phone" required inputmode="numeric" maxlength="12" pattern="[0-9 \-]{9,12}" title="เบอร์โทร 9-10 หลัก" autocomplete="tel" placeholder="08x xxx xxxx">
             <label>เกี่ยวกับร้าน <span class="muted">(ไม่บังคับ)</span></label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>` },
           { title: "เพิ่มโลโก้หรือรูปร้าน", hint: "ไม่บังคับ แตะช่อง + เพื่อเลือกรูป ใส่โลโก้ก่อน แล้วค่อยเพิ่มรูปร้าน (รวมสูงสุด 3 รูป) เพิ่มทีหลังได้", html: `<div id="reg-slots"></div>
             <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลเป็นความจริง จะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>` },
@@ -343,7 +350,10 @@
 
     async function showDashboard() {
       $("#logout").classList.remove("hidden");
-      try { ({ jobs } = await api("jobs.list")); } catch (err) { toast(err.message); }
+      const [jr, ar] = await Promise.allSettled([api("jobs.list"), api("applications.list")]);
+      if (jr.status === "fulfilled") jobs = jr.value.jobs; else toast(jr.reason.message);
+      allApps = ar.status === "fulfilled" ? ar.value.applications : [];
+      const newCount = allApps.filter(isNew).length;
       const open = jobs.filter((j) => j.status === "published").length;
       const pend = jobs.filter((j) => j.status === "pending").length;
       const total = jobs.reduce((n, j) => n + (j.applicants || 0), 0);
@@ -357,6 +367,7 @@
           <button data-t="shop"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9v11h16V9"/><path d="M4 9a3 3 0 0 0 5.3 1.9A3 3 0 0 0 12 12a3 3 0 0 0 2.7-1.1A3 3 0 0 0 20 9"/></svg><span>ร้านของฉัน</span></button>
         </div></nav>
         <div id="panel"></div>`;
+      if (newCount) app.querySelector('.bnav [data-t="apps"]').insertAdjacentHTML("beforeend", `<b class="dot">${newCount > 9 ? "9+" : newCount}</b>`);
       $("#logo-btn").onclick = () => { tab = "shop"; showDashboard(); };
       app.querySelectorAll(".bnav button").forEach((b) => {
         b.classList.toggle("active", b.dataset.t === tab);
@@ -368,16 +379,15 @@
     // Overview: what needs attention, status of every posting, latest applicants.
     async function renderHome() {
       const panel = $("#panel");
-      let apps = [];
-      try { ({ applications: apps } = await api("applications.list")); } catch { /* shown as empty */ }
+      const apps = allApps;
       const now = Date.now(), DAY = 864e5;
       const count = (st) => jobs.filter((j) => j.status === st).length;
       const expired = (j) => j.status === "published" && j.expires_at && new Date(j.expires_at) < now;
       const soon = jobs.filter((j) => j.status === "published" && j.expires_at && !expired(j) && new Date(j.expires_at) - now < 5 * DAY);
       const sentBack = jobs.filter((j) => j.status === "draft");
-      const newApps = apps.filter((a) => a.status === "submitted");
+      const newApps = apps.filter(isNew);
       const todo = [
-        newApps.length ? { t: `ผู้สมัครใหม่ ${newApps.length} คนรอการตอบกลับ`, go: () => { appsFilter = ""; tab = "apps"; showDashboard(); } } : null,
+        newApps.length ? { t: `ผู้สมัครใหม่ ${newApps.length} คนรอการตอบกลับ`, go: () => { appsFilter = ""; appsOnlyNew = true; tab = "apps"; showDashboard(); } } : null,
         ...sentBack.map((j) => ({ t: `“${j.title}” ถูกส่งกลับให้แก้ไข${j.review_note ? `: ${j.review_note}` : ""}`, go: () => showJobForm(j) })),
         ...soon.map((j) => ({ t: `“${j.title}” ใกล้หมดอายุ (${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })})`, go: () => showJobForm(j) })),
         ...jobs.filter(expired).map((j) => ({ t: `“${j.title}” หมดอายุแล้ว กดเพื่อต่ออายุ`, go: () => showJobForm(j) })),
@@ -398,10 +408,10 @@
         ${apps.length ? `<h2 class="hsec">ผู้สมัครล่าสุด</h2>${apps.slice(0, 3).map((a) => `<div class="jline plain"><span><b>${esc(a.applicant_name || "-")}</b><small>${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</small></span><span class="badge ${a.status === "submitted" ? "warn" : ""}">${esc(STATUS[a.status] || STATUS.submitted)}</span></div>`).join("")}<button class="linkbtn" id="all-apps">ดูผู้สมัครทั้งหมด</button>` : ""}`;
       panel.onclick = (e) => {
         const t = e.target.closest("[data-todo]"); if (t) return todo[+t.dataset.todo].go();
-        const v = e.target.closest("[data-jv]"); if (v) { appsFilter = v.dataset.jv; tab = "apps"; return showDashboard(); }
+        const v = e.target.closest("[data-jv]"); if (v) { appsFilter = v.dataset.jv; appsOnlyNew = false; tab = "apps"; return showDashboard(); }
         if (e.target.closest("#recheck")) return start();
         if (e.target.closest("#new-job")) return showJobForm();
-        if (e.target.closest("#all-apps")) { appsFilter = ""; tab = "apps"; showDashboard(); }
+        if (e.target.closest("#all-apps")) { appsFilter = ""; appsOnlyNew = false; tab = "apps"; showDashboard(); }
       };
     }
 
@@ -422,7 +432,7 @@
         const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]"), rp = e.target.closest("[data-repost]");
         if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
         if (rp) return showJobForm({ ...jobs.find((j) => j.id === rp.dataset.repost), id: "", status: "new" });
-        if (vw) { tab = "apps"; appsFilter = vw.dataset.view; return showDashboard(); }
+        if (vw) { tab = "apps"; appsOnlyNew = false; appsFilter = vw.dataset.view; return showDashboard(); }
         if (cl && confirm("ปิดรับสมัครงานนี้? งานจะหายจากหน้าเว็บ")) {
           try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); showDashboard(); } catch (err) { toast(err.message); }
         }
@@ -441,8 +451,23 @@
         top: edited ? `<div class="note" style="margin-bottom:14px">เมื่อแก้ไข ประกาศจะกลับไปรอแอดมินอนุมัติอีกครั้ง</div>` : "",
         submitLabel: job?.id ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ",
         onCancel: showDashboard,
+        onReady: (form) => {
+          const mn = form.elements.salary_min, mx = form.elements.salary_max;
+          const chk = () => mx.setCustomValidity(mx.value !== "" && Number(mx.value) < Number(mn.value) ? "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" : "");
+          mn.addEventListener("input", chk); mx.addEventListener("input", chk); chk();
+          const pick = form.querySelector("#copyfrom"); if (!pick) return;
+          pick.onchange = () => {
+            const j = jobs.find((x) => x.id === pick.value); if (!j) return;
+            const set = (n, val) => { const el = form.elements[n]; if (el) el.value = val ?? ""; };
+            const l = String(j.location || ""), pv = PROVINCES.find((x) => l.includes(x)) || me.employer.province;
+            set("title", j.title); set("category", j.category); set("employment", (j.tags || []).find((t) => EMPLOYMENT.includes(t)) || EMPLOYMENT[0]);
+            set("mode", j.mode); set("province", pv); set("district", l.replace(pv, "").replace(/[,\s]+$/, "").trim());
+            set("salary_min", j.salary_min); set("salary_max", j.salary_max); set("description", j.description); set("requirements", (j.requirements || []).join("\n"));
+            chk(); toast("คัดลอกข้อมูลแล้ว แก้ไขได้ตามต้องการ");
+          };
+        },
         steps: [
-          { title: "รับสมัครตำแหน่งอะไร", html: `<label>ตำแหน่งงาน</label><input name="title" required maxlength="120" value="${v("title")}" placeholder="เช่น พนักงานเสิร์ฟ">
+          { title: "รับสมัครตำแหน่งอะไร", html: `${!job?.id && !job?.title && jobs.length ? `<label>คัดลอกจากประกาศเดิม <span class="muted">(ไม่บังคับ)</span></label><select id="copyfrom"><option value="">เริ่มใหม่</option>${jobs.map((j) => `<option value="${esc(j.id)}">${esc(j.title)}</option>`).join("")}</select>` : ""}<label>ตำแหน่งงาน</label><input name="title" required maxlength="120" value="${v("title")}" placeholder="เช่น พนักงานเสิร์ฟ">
             <label>หมวดหมู่</label><select name="category">${CATEGORIES.map((c) => `<option ${job?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select>
             <label>ประเภทการจ้าง</label><select name="employment">${EMPLOYMENT.map((x) => `<option ${emp === x ? "selected" : ""}>${x}</option>`).join("")}</select>` },
           { title: "ทำงานที่ไหน ค่าตอบแทนเท่าไร", html: `<label>รูปแบบงาน</label><select name="mode">${MODES.map(([val, l]) => `<option value="${val}" ${job?.mode === val ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -450,11 +475,12 @@
             <div><label>อำเภอ / ตำบล</label><input name="district" maxlength="80" value="${esc(district)}" placeholder="เช่น เมือง"></div></div>
             <div class="grid2 keep"><div><label>เงินเดือนต่ำสุด (บาท)</label><input name="salary_min" type="number" min="0" required inputmode="numeric" value="${v("salary_min")}"></div>
             <div><label>เงินเดือนสูงสุด (บาท)</label><input name="salary_max" type="number" min="0" required inputmode="numeric" value="${v("salary_max")}"></div></div>` },
-          { title: "รายละเอียดงาน", html: `<label>หน้าที่ เวลาทำงาน สวัสดิการ</label><textarea name="description" required maxlength="4000">${v("description")}</textarea>
+          { title: "รายละเอียดงาน", html: `<label>หน้าที่ เวลาทำงาน สวัสดิการ</label><textarea name="description" required maxlength="4000" placeholder="เช่น เสิร์ฟอาหาร ดูแลโต๊ะลูกค้า ทำงาน 8:00-17:00 หยุดวันอาทิตย์ มีอาหารกลางวัน">${v("description")}</textarea>
             <label>คุณสมบัติ <span class="muted">(บรรทัดละข้อ ไม่บังคับ)</span></label><textarea name="requirements">${esc((job?.requirements || []).join("\n"))}</textarea>
             <input type="hidden" name="tags" value="${esc((job?.tags || []).filter((t) => !EMPLOYMENT.includes(t)).join("\n"))}">` },
         ],
         onSubmit: async (form) => {
+          if (Number(form.elements.salary_max.value) < Number(form.elements.salary_min.value)) throw new Error("เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด");
           await api("jobs.save", { job: { ...Object.fromEntries(new FormData(form)), id: job?.id || "" } });
           showJobDone();
         },
@@ -490,7 +516,7 @@
         <div id="gallery" class="gallery"></div>
         <form id="shop">
           <label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" value="${esc(em.contact_name)}" autocomplete="name">
-          <label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" value="${esc(em.phone)}" autocomplete="tel">
+          <label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" pattern="[0-9 \-]{9,12}" title="เบอร์โทร 9-10 หลัก" value="${esc(em.phone)}" autocomplete="tel">
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000">${esc(em.description)}</textarea>
           <div class="formbar"><button class="btn primary" type="submit">บันทึก</button></div>
         </form></div>`;
@@ -508,26 +534,33 @@
       };
     }
 
-    let appsFilter = "";
-    async function renderApps() {
+    let appsFilter = "", appsOnlyNew = false;
+    function renderApps() {
       const panel = $("#panel");
-      const { applications } = await api("applications.list", appsFilter ? { jobId: appsFilter } : {});
+      const mine = allApps.filter((a) => !appsFilter || a.job_id === appsFilter);
+      const list = (appsOnlyNew ? mine.filter(isNew) : mine).slice().sort((x, y) => isNew(y) - isNew(x) || new Date(y.created_at) - new Date(x.created_at));
       const title = appsFilter ? jobs.find((j) => j.id === appsFilter)?.title : "";
-      panel.innerHTML = `<div class="section-head"><h2>ผู้สมัคร (${applications.length})${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn sm" id="all">ดูทั้งหมด</button>` : ""}</div>` +
-        (applications.length ? applications.map((a) => `<div class="card">
-          <div class="applicant">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="">` : `<div class="ph">${esc([...(a.applicant_name || "?")][0])}</div>`}<div><b>${esc(a.applicant_name || "-")}</b> ${a.verified ? '<span class="badge">ยืนยันตัวตนแล้ว</span>' : '<span class="badge warn">รอยืนยันตัวตน</span>'} <span class="badge">${esc(STATUS[a.status] || a.status || "กำลังพิจารณา")}</span>
+      const nNew = mine.filter(isNew).length;
+      panel.innerHTML = `<div class="section-head"><h2>ผู้สมัคร${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn sm" id="all">ดูทุกงาน</button>` : ""}</div>
+        <div class="chips"><button type="button" class="${appsOnlyNew ? "" : "on"}" data-f="all">ทั้งหมด ${mine.length}</button><button type="button" class="${appsOnlyNew ? "on" : ""}" data-f="new">รอตอบ ${nNew}</button></div>` +
+        (list.length ? list.map((a) => `<div class="card">
+          <div class="applicant">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="">` : `<div class="ph">${esc([...(a.applicant_name || "?")][0])}</div>`}<div><b>${esc(a.applicant_name || "-")}</b> ${a.verified ? '<span class="badge">ยืนยันตัวตนแล้ว</span>' : '<span class="badge warn">รอยืนยันตัวตน</span>'}${isNew(a) ? ' <span class="badge warn">ใหม่</span>' : ""}
           <div class="muted">สมัคร: ${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</div></div></div>
-          <div class="contact">โทร <a href="tel:${esc(a.applicant_phone)}">${esc(a.applicant_phone || "-")}</a>${a.applicant_email ? ` · ${esc(a.applicant_email)}` : ""}
-          <br>เงินเดือนที่คาดหวัง: ${esc(a.expected_salary || "-")} · เริ่มงาน: ${esc(a.start_date_option || "-")}
+          <div class="contact">${a.applicant_email ? `${esc(a.applicant_email)}<br>` : ""}เงินเดือนที่คาดหวัง: ${esc(a.expected_salary || "-")} · เริ่มงาน: ${esc(a.start_date_option || "-")}
           ${a.cover_letter ? `<br><span class="muted">“${esc(a.cover_letter)}”</span>` : ""}</div>
-          <label>เปลี่ยนสถานะ (ผู้สมัครจะได้รับแจ้งทาง LINE)</label>
+          ${a.applicant_phone ? `<a class="btn primary callbtn" href="tel:${esc(a.applicant_phone)}">โทรหา ${esc(a.applicant_phone)}</a>` : ""}
+          <label>สถานะ (ผู้สมัครจะได้รับแจ้งทาง LINE)</label>
           <select data-app="${a.id}">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${a.status === k || (k === "submitted" && !STATUS[a.status]) ? "selected" : ""}>${l}</option>`).join("")}</select></div>`).join("")
-          : `<div class="card center"><h2>ยังไม่มีผู้สมัคร</h2><p class="muted">เมื่อมีคนสมัครงานของคุณ จะแสดงที่นี่</p></div>`);
+          : `<div class="card center"><h2>${appsOnlyNew ? "ไม่มีผู้สมัครที่รอตอบ" : "ยังไม่มีผู้สมัคร"}</h2><p class="muted">${appsOnlyNew ? "ตอบครบทุกคนแล้ว" : "เมื่อมีคนสมัครงานของคุณ จะแสดงที่นี่และแจ้งเป็นตัวเลขที่เมนู"}</p></div>`);
       if (appsFilter) $("#all").onclick = () => { appsFilter = ""; renderApps(); };
+      panel.querySelectorAll(".chips [data-f]").forEach((c) => { c.onclick = () => { appsOnlyNew = c.dataset.f === "new"; renderApps(); }; });
       panel.onchange = async (e) => {
         const sel = e.target.closest("[data-app]"); if (!sel) return;
         try {
           const r = await api("applications.setStatus", { id: sel.dataset.app, status: sel.value });
+          const rec = allApps.find((x) => x.id === sel.dataset.app); if (rec) rec.status = sel.value;
+          const left = allApps.filter(isNew).length, dot = app.querySelector('.bnav [data-t="apps"] .dot');
+          if (dot) { if (left) dot.textContent = left > 9 ? "9+" : left; else dot.remove(); }
           const why = { no_line: "ผู้สมัครไม่ได้ผูก LINE", rejected: "ผู้สมัครยังไม่ได้เพิ่มเพื่อน LINE OA", quota: "โควตาข้อความเต็ม", no_token: "ยังไม่ได้ตั้งค่า LINE", network: "เชื่อมต่อ LINE ไม่ได้" };
           toast("อัปเดตแล้ว" + (r.notify.sent ? " · แจ้งผู้สมัครทาง LINE แล้ว" : r.notify.reason === "unchanged" ? "" : ` · ไม่ได้ส่ง LINE (${why[r.notify.reason] || r.notify.reason})`));
         } catch (err) { toast(err.message); renderApps(); }
