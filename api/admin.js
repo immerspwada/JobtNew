@@ -107,7 +107,33 @@ module.exports = async function handler(req, res) {
           count("profiles", (q) => q.eq("verification_status", "pending")),
           count("tickets", (q) => q.eq("status", "open")),
         ]);
+        // How long the oldest item in each queue has been waiting (ISO time, null when the queue is empty).
+        const oldest = async (table, col, filter) => {
+          const { data } = await filter(supabase.from(table).select(col)).order(col, { ascending: true }).limit(1);
+          return data?.[0]?.[col] || null;
+        };
+        // New users / applications / tickets per day for the last 7 days (Thailand time).
+        const DAY = 86400000, TZ = 7 * 3600000;
+        const dayKey = (t) => new Date(new Date(t).getTime() + TZ).toISOString().slice(0, 10);
+        const days = Array.from({ length: 7 }, (_, i) => dayKey(Date.now() - (6 - i) * DAY));
+        const since = new Date(Date.now() - 7 * DAY).toISOString();
+        const series = async (table, filter) => {
+          let q = supabase.from(table).select("created_at").gte("created_at", since).limit(5000);
+          if (filter) q = filter(q);
+          const { data } = await q;
+          const by = {}; for (const r of data || []) { const k = dayKey(r.created_at); by[k] = (by[k] || 0) + 1; }
+          return days.map((d) => by[d] || 0);
+        };
+        const [wEmp, wJob, wVer, wTix, tUsers, tApps, tTix] = await Promise.all([
+          oldest("employers", "created_at", (q) => q.eq("status", "pending")),
+          oldest("jobs", "created_at", (q) => q.eq("status", "pending")),
+          oldest("profiles", "verification_submitted_at", (q) => q.eq("verification_status", "pending")),
+          oldest("tickets", "last_message_at", (q) => q.eq("status", "open")),
+          series("profiles", (q) => q.not("line_id", "is", null)), series("applications"), series("tickets"),
+        ]);
         return sendJson(res, 200, {
+          waiting: { employers: wEmp, jobs: wJob, verifications: wVer, tickets: wTix },
+          trend: { days, users: tUsers, applications: tApps, tickets: tTix },
           me: auth.profile.line_display_name || auth.profile.full_name || "Admin",
           jobs,
           applications,
@@ -401,6 +427,11 @@ module.exports = async function handler(req, res) {
           .order("created_at", { ascending: false })
           .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
         if (body.lineOnly) q = q.not("line_id", "is", null); // hide anonymous visitors
+        const term = String(body.q || "").trim().slice(0, 60).replace(/[%,()*\\]/g, " ").trim();
+        if (term) {
+          const like = `%${term}%`;
+          q = q.or(`full_name.ilike.${like},line_display_name.ilike.${like},phone.ilike.${like},email.ilike.${like}`);
+        }
         const { data, error, count } = await q;
         if (error) throw error;
         return sendJson(res, 200, { users: data, total: count || 0, page, pageSize: PAGE_SIZE });

@@ -100,6 +100,28 @@
     .checks .ok { color:#0a6b43; } .checks .no { color:#b45309; }
     .plain { margin:0; padding-left:20px; font-size:14.5px; line-height:1.6; } .muted-s { color:var(--muted); font-size:14px; }
     .rv-note { margin-top:12px; background:#fff7ed; border-radius:12px; padding:10px 12px; font-size:13.5px; }
+    .todo { display:grid; gap:8px; margin-bottom:22px; }
+    .todo-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; font:inherit; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px; cursor:pointer; color:var(--ink); }
+    .todo-item:active { background:var(--brand-softer); }
+    .todo-item.late { border-color:#f2b8b5; background:#fff8f7; }
+    .todo-n { flex:none; min-width:36px; height:36px; border-radius:10px; display:grid; place-items:center; font-weight:700; background:var(--brand-soft); color:var(--brand-text); padding:0 8px; }
+    .todo-item.late .todo-n { background:#e5484d; color:#fff; }
+    .todo-t { flex:1; min-width:0; } .todo-t b { display:block; font-size:15px; } .todo-t small { color:var(--muted); font-size:12.5px; }
+    .todo-item.late small { color:#b42318; }
+    .todo-item svg { flex:none; width:18px; height:18px; stroke:var(--muted); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .allclear { display:flex; align-items:center; gap:12px; background:var(--brand-softer); border:1px solid var(--brand-line); border-radius:14px; padding:14px 16px; margin-bottom:22px; color:var(--brand-text); font-weight:600; }
+    .allclear svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+    .sec { font-size:13px; font-weight:700; color:var(--muted); margin:0 0 8px; }
+    .trends { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:22px; }
+    .trend { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+    .trend b { font-size:22px; color:var(--brand-text); } .trend small { display:block; color:var(--muted); font-size:12.5px; }
+    .trend svg { display:block; width:100%; height:44px; margin-top:8px; }
+    .quota { height:8px; background:var(--bg); border-radius:99px; overflow:hidden; margin-top:8px; } .quota i { display:block; height:100%; background:var(--brand); border-radius:99px; } .quota.warn i { background:#e5484d; }
+    .search { width:100%; margin:0 0 12px; }
+    .chipbar { display:flex; gap:8px; overflow-x:auto; margin:0 0 12px; padding-bottom:2px; }
+    .chipbar button { flex:none; border:1px solid var(--line); background:#fff; border-radius:99px; padding:7px 13px; font:inherit; font-size:13.5px; cursor:pointer; color:var(--ink); }
+    .chipbar button.on { background:var(--brand-soft); border-color:var(--brand); color:var(--brand-text); font-weight:700; }
+    .live { font-size:12px; color:var(--muted); }
     /* mobile */
     @media (max-width:560px) {
       main { padding:14px 12px 96px; }
@@ -114,6 +136,7 @@
       .notice p { font-size:14px; }
       .grid2 { grid-template-columns:1fr; }
       .cards { grid-template-columns:1fr 1fr; }
+      .trends { grid-template-columns:repeat(3,1fr); gap:8px; } .trend { padding:12px 10px; } .trend small { font-size:11.5px; }
       .stat { padding:14px; } .stat b { font-size:24px; }
       dialog.rv { margin:auto 0 0; border-radius:20px 20px 0 0; }
       .dl { grid-template-columns:96px 1fr; }
@@ -368,23 +391,48 @@
     const view = $("#view");
     const views = {};
 
+    // "รอมา 3 ชม." — how long an item has been waiting
+    const waited = (iso) => {
+      if (!iso) return { text: "", late: false };
+      const m = Math.max(0, (Date.now() - new Date(iso).getTime()) / 60000);
+      const text = m < 2 ? "เพิ่งเข้ามา" : m < 60 ? `รอมา ${Math.floor(m)} นาที` : m < 1440 ? `รอมา ${Math.floor(m / 60)} ชม.` : `รอมา ${Math.floor(m / 1440)} วัน`;
+      return { text, late: m >= 1440 };
+    };
+    const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+    const OKICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    const spark = (vals) => {
+      const max = Math.max(1, ...vals), w = 100 / vals.length;
+      return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => `<rect x="${i * w + 1.5}" y="${40 - Math.max(v ? 3 : 1, (v / max) * 38)}" width="${w - 3}" height="${Math.max(v ? 3 : 1, (v / max) * 38)}" rx="2" fill="${i === vals.length - 1 ? "var(--brand)" : "var(--brand-tint)"}"/>`).join("")}</svg>`;
+    };
     views.overview = async () => {
       stats = await api("stats");
       updateBadge();
+      const w = stats.waiting || {};
+      const queue = [
+        { n: stats.ticketsOpen || 0, label: "ตั๋วแจ้งปัญหารอตอบ", tab: "tickets", at: w.tickets },
+        { n: stats.verificationsPending || 0, label: "ผู้สมัครรอยืนยันตัวตน", tab: "verify", at: w.verifications },
+        { n: stats.employersPending || 0, label: "นายจ้างรออนุมัติ", tab: "approvals", at: w.employers },
+        { n: stats.jobsPending || 0, label: "งานรออนุมัติ", tab: "approvals", at: w.jobs },
+      ].filter((q) => q.n > 0).sort((x, y) => new Date(x.at || Date.now()) - new Date(y.at || Date.now()));
+      const todo = queue.length
+        ? `<div class="sec">ต้องทำตอนนี้ (เรียงตามที่รอนานสุด)</div><div class="todo">${queue.map((q) => { const t = waited(q.at); return `<button class="todo-item ${t.late ? "late" : ""}" data-tab="${q.tab}"><span class="todo-n">${q.n}</span><span class="todo-t"><b>${esc(q.label)}</b><small>${esc(t.text)}${t.late ? " · เกิน 1 วัน" : ""}</small></span>${CHEV}</button>`; }).join("")}</div>`
+        : `<div class="allclear">${OKICO}<span>เคลียร์หมดแล้ว ไม่มีอะไรรอคุณ</span></div>`;
+      const tr = stats.trend || { users: [], applications: [], tickets: [] };
+      const sum = (a) => a.reduce((x, y) => x + y, 0);
+      const tcard = (label, arr) => `<div class="trend"><b>${sum(arr)}</b><small>${esc(label)}</small><small>วันนี้ ${arr.at(-1) || 0}</small>${spark(arr)}</div>`;
       const card = (n, label) => `<div class="stat"><b>${esc(n)}</b><span>${esc(label)}</span></div>`;
-      view.innerHTML = `<div class="cards">
+      const q = stats.lineQuota, pct = q?.limit ? Math.min(100, Math.round(((q.used || 0) / q.limit) * 100)) : null;
+      view.innerHTML = todo +
+        `<div class="sec">ความเคลื่อนไหว 7 วันล่าสุด</div><div class="trends">${tcard("ผู้ใช้ LINE ใหม่", tr.users)}${tcard("ใบสมัคร", tr.applications)}${tcard("ตั๋วใหม่", tr.tickets)}</div>
+        <div class="sec">ภาพรวมระบบ</div><div class="cards">
         ${card(stats.jobs, "งานที่เปิดอยู่")}
-        ${card(stats.jobsPending, "งานรออนุมัติ")}
         ${card(stats.employersApproved, "นายจ้างที่อนุมัติแล้ว")}
-        ${card(stats.employersPending, "นายจ้างรออนุมัติ")}
-        ${card(stats.verificationsPending, "ผู้สมัครรอยืนยันตัวตน")}
-        ${card(stats.ticketsOpen || 0, "ตั๋วแจ้งปัญหารอตอบ")}
         ${card(stats.applications, "ใบสมัครทั้งหมด")}
-        ${card(stats.pending, "รอพิจารณา")}
         ${card(stats.users, "ผู้ใช้ทั้งหมด")}
         ${card(stats.lineUsers, "ผู้ใช้ที่ผูก LINE")}
-        ${stats.lineQuota ? card(`${stats.lineQuota.used ?? "-"}${stats.lineQuota.limit ? " / " + stats.lineQuota.limit : ""}`, "ข้อความ LINE ที่ส่งเดือนนี้") : ""}
-      </div>`;
+        ${q ? `<div class="stat"><b>${esc(q.used ?? "-")}${q.limit ? ` / ${esc(q.limit)}` : ""}</b><span>ข้อความ LINE เดือนนี้${pct !== null && pct >= 80 ? " · ใกล้เต็มโควตา" : ""}</span>${pct !== null ? `<div class="quota ${pct >= 80 ? "warn" : ""}"><i style="width:${pct}%"></i></div>` : ""}</div>` : ""}
+      </div>
+      <p class="live">อัปเดตอัตโนมัติทุก 1 นาที · ล่าสุด ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</p>`;
     };
 
     // Approvals: employers + jobs waiting for review
@@ -548,14 +596,17 @@
 
     // Jobs
     let jobsCache = [];
-    let jobFilter = "all";
+    let jobFilter = "all", jobQuery = "";
     views.jobs = async () => {
       const { jobs: all } = await api("jobs.list");
       jobsCache = all;
-      const jobs = jobFilter === "all" ? all : all.filter((j) => j.status === jobFilter);
       const opt = (v, l) => `<option value="${v}" ${jobFilter === v ? "selected" : ""}>${l} (${v === "all" ? all.length : all.filter((j) => j.status === v).length})</option>`;
       view.innerHTML = `<div class="bar"><h2>งาน</h2><span><select id="job-filter">${opt("all", "ทั้งหมด")}${opt("published", "เผยแพร่อยู่")}${opt("pending", "รออนุมัติ")}${opt("draft", "ต้องแก้ไข")}${opt("closed", "ปิดแล้ว")}</select> <button class="btn primary" id="job-add">+ เพิ่มงาน</button></span></div>` +
-        (jobs.length ? jobs.map((j) => `
+        '<input class="search" id="job-search" type="search" placeholder="ค้นหางาน ชื่อตำแหน่ง ร้าน หรือพื้นที่" value="'+esc(jobQuery)+'"><div id="job-list"></div>';
+const paintJobs = () => {
+        const qs = jobQuery.trim().toLowerCase();
+        const jobs = (jobFilter === "all" ? all : all.filter((j) => j.status === jobFilter)).filter((j) => !qs || [j.title, j.company, j.location, j.category].some((x) => String(x || "").toLowerCase().includes(qs)));
+        $("#job-list").innerHTML = (jobs.length ? jobs.map((j) => `
           <div class="row">
             <div class="info">
               <div class="title">${esc(j.title)} <span class="badge">${esc(j.category)}</span> ${j.status !== "published" ? `<span class="badge admin">${esc({ pending: "รออนุมัติ", draft: "ฉบับร่าง", closed: "ปิดแล้ว" }[j.status] || j.status)}</span>` : ""}</div>
@@ -566,7 +617,10 @@
               ${j.status === "published" ? `<button class="btn" data-jobclose="${esc(j.id)}">ปิดงาน</button>` : ""}
               <button class="btn danger" data-del="${esc(j.id)}">ลบ</button>
             </div>
-          </div>`).join("") : '<div class="empty">ยังไม่มีงาน กด “เพิ่มงาน” เพื่อเริ่มต้น</div>');
+          </div>`).join("") : `<div class="empty">${qs ? "ไม่พบงานที่ตรงกับคำค้น" : "ยังไม่มีงาน กด “เพิ่มงาน” เพื่อเริ่มต้น"}</div>`);
+      };
+      paintJobs();
+      $("#job-search").oninput = (e) => { jobQuery = e.target.value; clearTimeout(paintJobs.t); paintJobs.t = setTimeout(paintJobs, 120); };
       $("#job-add").onclick = () => openJob();
       $("#job-filter").onchange = (e) => { jobFilter = e.target.value; views.jobs(); };
     };
@@ -605,10 +659,18 @@
     });
 
     // Applications
+    let appFilter = "all", appQuery = "";
     views.applications = async () => {
-      const { applications } = await api("applications.list");
-      view.innerHTML = `<div class="bar"><h2>ใบสมัคร (${applications.length})</h2></div>` +
-        (applications.length ? applications.map((a) => {
+      const { applications: all } = await api("applications.list");
+      const count = (k) => (k === "all" ? all.length : all.filter((a) => statusKey(a.status) === k).length);
+      const chip = (k, l) => `<button data-appf="${k}" class="${appFilter === k ? "on" : ""}">${esc(l)} ${count(k)}</button>`;
+      view.innerHTML = `<div class="bar"><h2>ใบสมัคร (${all.length})</h2></div>
+        <input class="search" id="app-search" type="search" placeholder="ค้นหาชื่อผู้สมัคร เบอร์ ตำแหน่ง หรือร้าน" value="${esc(appQuery)}">
+        <div class="chipbar">${chip("all", "ทั้งหมด")}${Object.entries(STATUS).map(([k, l]) => chip(k, l)).join("")}</div><div id="app-list"></div>`;
+      const paint = () => {
+        const qs = appQuery.trim().toLowerCase();
+        const list = all.filter((a) => (appFilter === "all" || statusKey(a.status) === appFilter) && (!qs || [a.applicant_name, a.applicant_phone, a.applicant?.full_name, a.applicant?.line_display_name, a.applicant?.phone, a.job?.title, a.job?.company].some((x) => String(x || "").toLowerCase().includes(qs))));
+        $("#app-list").innerHTML = list.length ? list.map((a) => {
           const who = a.applicant_name || a.applicant?.full_name || a.applicant?.line_display_name || "ผู้สมัคร";
           const phone = a.applicant_phone || a.applicant?.phone || "";
           const mail = a.applicant_email || a.applicant?.email || "";
@@ -622,8 +684,8 @@
               <div class="title">${esc(who)} → ${esc(a.job?.title || a.job_id)}</div>
               <div class="meta">${esc(a.job?.company || "")} · เงินเดือนที่คาดหวัง ${esc(a.expected_salary)} · เริ่มงาน ${esc(a.start_date_option)}
                 · ${esc(new Date(a.created_at).toLocaleString("th-TH"))}</div>
-              <div class="meta">${phone ? `📞 <a href="tel:${esc(phone.replace(/[^0-9+]/g, ""))}">${esc(phone)}</a>` : ""}
-                ${mail && !mail.endsWith("@line.jobthaigo.app") ? ` · ✉️ ${esc(mail)}` : ""}
+              <div class="meta">${phone ? `<a href="tel:${esc(phone.replace(/[^0-9+]/g, ""))}">โทร ${esc(phone)}</a>` : ""}
+                ${mail && !mail.endsWith("@line.jobthaigo.app") ? ` · ${esc(mail)}` : ""}
                 ${a.applicant?.line_display_name ? ` · LINE: ${esc(a.applicant.line_display_name)}` : ""}</div>
               ${a.cover_letter ? `<div class="meta">“${esc(a.cover_letter)}”</div>` : ""}
             </div>
@@ -633,11 +695,20 @@
               </select>
             </div>
           </div>`;
-        }).join("") : '<div class="empty">ยังไม่มีใบสมัคร</div>');
+        }).join("") : `<div class="empty">${qs || appFilter !== "all" ? "ไม่พบใบสมัครที่ตรงเงื่อนไข" : "ยังไม่มีใบสมัคร"}</div>`;
+      };
+      paint();
+      $("#app-search").oninput = (e) => { appQuery = e.target.value; clearTimeout(paint.t); paint.t = setTimeout(paint, 120); };
+      view.querySelector(".chipbar").onclick = (e) => {
+        const b = e.target.closest("[data-appf]"); if (!b) return;
+        appFilter = b.dataset.appf;
+        view.querySelectorAll(".chipbar button").forEach((x) => x.classList.toggle("on", x === b));
+        paint();
+      };
     };
 
     // Users
-    let usersPage = 0, usersLineOnly = true;
+    let usersPage = 0, usersLineOnly = true, usersQuery = "";
     // Support tickets: queue + thread + reply
     let ticketFilter = "open";
     views.tickets = async () => {
@@ -679,7 +750,7 @@
     }
 
     views.users = async () => {
-      const { users, total, pageSize } = await api("users.list", { page: usersPage, lineOnly: usersLineOnly });
+      const { users, total, pageSize } = await api("users.list", { page: usersPage, lineOnly: usersLineOnly, q: usersQuery });
       const pages = Math.max(1, Math.ceil(total / pageSize));
       if (usersPage >= pages) { usersPage = pages - 1; return views.users(); }
       const pager = `<div class="bar" style="justify-content:center">
@@ -687,8 +758,9 @@
         <span>หน้า ${usersPage + 1} / ${pages}</span>
         <button class="btn" data-upage="${usersPage + 1}" ${usersPage >= pages - 1 ? "disabled" : ""}>ถัดไป ›</button></div>`;
       view.innerHTML = `<div class="bar"><h2>ผู้ใช้ (${total})</h2>
-        <label style="font-size:13px"><input type="checkbox" id="users-line-only" ${usersLineOnly ? "checked" : ""}> แสดงเฉพาะผู้ใช้ที่ล็อกอิน LINE</label></div>` +
-        (users.length ? "" : '<div class="empty">ไม่พบผู้ใช้</div>') +
+        <label style="font-size:13px"><input type="checkbox" id="users-line-only" ${usersLineOnly ? "checked" : ""}> แสดงเฉพาะผู้ใช้ที่ล็อกอิน LINE</label></div>
+        <input class="search" id="users-search" type="search" placeholder="ค้นหาชื่อ เบอร์โทร หรืออีเมล" value="${esc(usersQuery)}">` +
+        (users.length ? "" : `<div class="empty">${usersQuery ? "ไม่พบผู้ใช้ที่ตรงกับคำค้น" : "ไม่พบผู้ใช้"}</div>`) +
         users.map((u) => {
           const name = u.line_display_name || u.full_name || (u.line_id ? "ผู้ใช้ LINE" : u.is_admin ? "บัญชีผู้ดูแล" : "ผู้เยี่ยมชม (ไม่ได้ล็อกอิน)");
           const pic = u.line_picture_url
@@ -706,6 +778,11 @@
             </div>
           </div>`;
         }).join("") + (pages > 1 ? pager : "");
+      $("#users-search").oninput = (e) => {
+        usersQuery = e.target.value; usersPage = 0;
+        clearTimeout(views.users.t);
+        views.users.t = setTimeout(async () => { await views.users(); const i = $("#users-search"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 350);
+      };
       $("#users-line-only").onchange = (e) => { usersLineOnly = e.target.checked; usersPage = 0; views.users(); };
     };
 
@@ -869,7 +946,9 @@
       catch (err) { toast(err.message); await views.applications(); }
     });
 
+    let currentTab = "overview";
     async function show(tab) {
+      currentTab = tab;
       const main = ["overview", "approvals", "verify", "jobs"].includes(tab);
       document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", main ? b.dataset.tab === tab : b.hasAttribute("data-more")));
       window.scrollTo(0, 0);
@@ -877,6 +956,15 @@
       try { await views[tab](); } catch (err) { view.innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`; }
       history.replaceState(null, "", `#${tab}`);
     }
+    view.addEventListener("click", (e) => { const t = e.target.closest(".todo-item[data-tab]"); if (t) show(t.dataset.tab); });
+    // Keep badges and the overview fresh without a manual reload (only while the tab is visible and nothing is open on top).
+    setInterval(async () => {
+      if (document.hidden || document.querySelector("dialog[open]")) return;
+      try {
+        if (currentTab === "overview") await views.overview();
+        else { stats = { ...stats, ...(await api("stats")) }; updateBadge(); }
+      } catch {}
+    }, 60000);
     $("#tabs").addEventListener("click", (e) => {
       if (e.target.closest("[data-more]")) return $("#more-dialog").showModal();
       const b = e.target.closest("button[data-tab]");
