@@ -19,8 +19,11 @@
   --line: #e7ebe7;
   --bg: #f7f8f6;
   --card: #fff;
-  --shadow: 0 20px 48px rgba(23, 33, 29, 0.12);
-  --radius: 28px;
+  --shadow: 0 8px 24px rgba(23, 33, 29, 0.10); /* floating layers only (sheets, toast) */
+  --radius: 16px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
   font-family: "Noto Sans Thai", "Sukhumvit Set", "Tahoma", system-ui, sans-serif;
 }
 
@@ -97,7 +100,7 @@ button {
   width: 16px;
   height: 19px;
   border: 2px solid var(--orange);
-  border-radius: 14px 14px 14px 0;
+  border-radius: 12px 12px 12px 0;
   transform: rotate(-45deg);
 }
 
@@ -106,7 +109,7 @@ button {
   height: 45px;
   display: grid;
   place-items: center;
-  border-radius: 15px;
+  border-radius: 12px;
   background: #f3f6f8;
   position: relative;
 }
@@ -227,7 +230,7 @@ button {
 .chip.active {
   background: var(--brand-soft);
   color: var(--brand-text);
-  border-color: transparent;
+  border-color: var(--brand);
   font-weight: 600;
 }
 
@@ -256,10 +259,9 @@ button {
 .job-card {
   background: var(--card);
   border-radius: var(--radius);
-  padding: 15px;
-  border: 1px solid #eef1f4;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.04);
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  padding: 16px;
+  border: 1px solid var(--line);
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 .job-head {
@@ -270,7 +272,7 @@ button {
 .company-logo {
   width: 48px;
   height: 48px;
-  border-radius: 15px;
+  border-radius: var(--r-md);
   flex: 0 0 auto;
   display: grid;
   place-items: center;
@@ -351,7 +353,7 @@ button {
   padding: 9px 14px;
   font-size: 13px;
   font-weight: 600;
-  border-radius: 11px;
+  border-radius: 12px;
   color: var(--brand-text);
   background: var(--brand-soft);
 }
@@ -366,8 +368,7 @@ button {
   display: flex;
   justify-content: space-around;
   border-top: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(14px);
+  background: var(--card);
   z-index: 10;
 }
 
@@ -394,27 +395,19 @@ button {
 
 .nav-item:hover {
   color: var(--brand-text);
-  transform: translateY(-2px);
-  transition: transform 120ms ease;
 }
 
 .save:hover {
   color: var(--brand-text);
-  transform: scale(1.12);
-  transition: transform 120ms ease;
 }
 
 .apply-mini:hover {
-  background: #d8f0e6;
-  transform: translateY(-1px);
-  transition: all 120ms ease;
+  background: var(--brand-soft);
 }
 
 .primary:hover {
   background: var(--brand-deep);
-  transform: translateY(-2px);
-  transition: all 120ms ease;
-  box-shadow: 0 8px 24px rgba(var(--brand-rgb), 0.25);
+  transition: background-color 120ms ease;
 }
 
 .backdrop {
@@ -432,7 +425,7 @@ button {
   left: max(0px, calc(50% - 215px));
   right: max(0px, calc(50% - 215px));
   max-height: 92dvh;
-  border-radius: 28px 28px 0 0;
+  border-radius: 20px 20px 0 0;
   overflow: auto;
   padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
   animation: rise 180ms ease-out;
@@ -451,7 +444,7 @@ button {
   height: 5px;
   margin: 0 auto 19px;
   background: #d9dfdb;
-  border-radius: 5px;
+  border-radius: 8px;
 }
 
 .detail-top {
@@ -481,7 +474,7 @@ button {
 .detail-pay {
   padding: 14px;
   background: var(--brand-soft);
-  border-radius: 15px;
+  border-radius: 12px;
   color: var(--brand-text);
   font-weight: 650;
   margin: 14px 0 19px;
@@ -507,7 +500,7 @@ button {
 .primary {
   width: 100%;
   min-height: 52px;
-  border-radius: 15px;
+  border-radius: var(--r-md);
   color: var(--on-brand);
   background: var(--brand);
   font-weight: 650;
@@ -522,7 +515,7 @@ button {
 .sheet-actions .save-large {
   flex: 0 0 54px;
   margin-top: 20px;
-  border-radius: 15px;
+  border-radius: 12px;
   border: 1px solid var(--line);
   color: var(--brand-text);
 }
@@ -567,7 +560,7 @@ button {
 
 .option {
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: 12px;
   padding: 9px 13px;
   color: var(--muted);
   font-size: 13px;
@@ -593,7 +586,7 @@ button {
 
 .step {
   height: 5px;
-  border-radius: 5px;
+  border-radius: 8px;
   flex: 1;
   background: #e5eaee;
 }
@@ -603,7 +596,7 @@ button {
 .upload {
   padding: 17px 12px;
   border: 1px dashed #b9c9c2;
-  border-radius: 14px;
+  border-radius: 12px;
   color: var(--brand-text);
   font-size: 14px;
   text-align: center;
@@ -612,7 +605,7 @@ button {
 
 .summary {
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 12px;
   padding: 12px 14px;
   margin: 13px 0;
 }
@@ -697,7 +690,7 @@ button {
   height: 4px;
   flex: 1;
   background: #e9edf0;
-  border-radius: 5px;
+  border-radius: 8px;
 }
 
 .timeline i.done { background: var(--brand); }
@@ -706,7 +699,7 @@ button {
   background: var(--brand);
   color: var(--on-brand);
   padding: 20px;
-  border-radius: 22px;
+  border-radius: 16px;
   margin-bottom: 14px;
 }
 
@@ -729,7 +722,7 @@ button {
 
 .menu-card {
   background: #fff;
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 4px 16px;
 }
 
@@ -769,7 +762,7 @@ button {
   padding: 7px 11px;
   font-size: 12px;
   font-weight: 600;
-  border-radius: 11px;
+  border-radius: 12px;
   color: var(--brand-text);
   background: var(--brand-soft);
   border: 1px solid var(--brand);
@@ -789,7 +782,7 @@ button {
   100% { background-position: -200% 0; }
 }
 
-.skeleton-logo   { width: 48px; height: 48px; border-radius: 15px; flex-shrink: 0; }
+.skeleton-logo   { width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; }
 .skeleton-title  { height: 18px; width: 65%; margin-bottom: 8px; }
 .skeleton-subtitle { height: 14px; width: 45%; }
 .skeleton-tag    { height: 28px; width: 70px; border-radius: 8px; }
@@ -844,7 +837,7 @@ button {
   flex: 0 0 auto;
   min-height: 52px;
   padding: 0 16px;
-  border-radius: 15px;
+  border-radius: 12px;
   border: 1px solid var(--line);
   color: var(--muted);
   font-weight: 600;
@@ -911,42 +904,17 @@ button {
   .app { box-shadow: var(--shadow); }
 }
 
-.job-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
-}
-.application:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
-}
-.profile-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
-}
-.filter-button:hover {
-  background: var(--brand-soft);
-  transform: scale(1.08);
-}
+.job-card:hover { border-color: var(--brand-line); }
+.application:hover { border-color: var(--brand-line); }
+.profile-card:hover { border-color: var(--brand-line); }
+.filter-button:hover { background: var(--brand-deep); }
 .search-box:hover {
   background: #eff4f6;
 }
-.primary:hover {
-  background: var(--brand-deep);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(var(--brand-rgb), 0.4);
-}
-.apply-nav .secondary:hover {
-  background: var(--brand-soft);
-  transform: translateY(-1px);
-}
-.chip:hover {
-  background: var(--brand-soft);
-  transform: scale(1.05);
-}
-.icon-button:hover {
-  background: #e0e7e4;
-  transform: scale(1.07);
-}
+.primary:hover { background: var(--brand-deep); }
+.apply-nav .secondary:hover { background: var(--brand-soft); }
+.chip:hover { background: var(--brand-softer); }
+.icon-button:hover { background: #e0e7e4; }
 .toast.show {
   transform: translate(-50%, 0);
   transition: opacity 180ms ease, transform 180ms ease;
@@ -986,11 +954,7 @@ button,
 
 /* Touch-active state for cards */
 .job-card:active,
-.application:active {
-  opacity: 0.92;
-  transform: scale(0.99);
-  transition: transform 0.1s ease, opacity 0.1s ease;
-}
+.application:active { background: var(--bg); }
 
 /* Prevent text selection on interactive elements */
 .nav-item,
@@ -1058,7 +1022,7 @@ select {
   }
   .sheet,
   .bottom-nav {
-    border-radius: 28px 28px 0 0;
+    border-radius: 20px 20px 0 0;
   }
 }
 
@@ -1134,7 +1098,7 @@ select {
   background: #06C755;
   color: #fff;
   border: none;
-  border-radius: 14px;
+  border-radius: 12px;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
@@ -1401,21 +1365,21 @@ button,[role=button],a,.chip{touch-action:manipulation}
 .verify-approved .verify-icon { background: var(--brand-soft); }
 .verify-photo { width: 44px; height: 44px; }
 .verify-actions { margin-top: 12px; display: block; }
-.verify-actions .primary { width: 100%; padding: 12px; font-size: 15px; border-radius: 14px; }
+.verify-actions .primary { width: 100%; padding: 12px; font-size: 15px; border-radius: 12px; }
 .verify-actions .link-btn { font-size: 13px; color: #c0392b; padding: 0; }
 
 .profile-card { padding: 16px 18px; margin-bottom: 12px; }
 .profile-card h2 { font-size: 18px; }
-.profile-card:hover { transform: none; box-shadow: none; }
+
 .completion { margin: 12px 0 6px; }
 
 .menu-card { margin-bottom: 12px; }
 .menu-card > div { min-height: 48px; align-items: center; }
 
 /* Employer call-to-action on the profile screen */
-.employer-cta{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:14px 16px;border-radius:18px;
-  background:linear-gradient(135deg,#fff7ec,#ffeccf);border:1.5px solid #f4c98a;color:#17202a;text-decoration:none}
-.employer-cta:active{transform:scale(.99)}
+.employer-cta{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:14px 16px;border-radius:var(--r-lg);
+  background:var(--orange-soft);border:1px solid #f4c98a;color:#17202a;text-decoration:none}
+.employer-cta:active{background:#ffe6d6}
 .employer-cta-icon{width:44px;height:44px;flex:none;display:grid;place-items:center;font-size:24px;background:#fff;border-radius:12px}
 .employer-cta-text{flex:1;min-width:0}
 .employer-cta-text strong{display:block;font-size:15px;color:#8a4b00}
@@ -1432,7 +1396,7 @@ button,[role=button],a,.chip{touch-action:manipulation}
 .company-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
 .company-logo:has(img) { background: #fff; padding: 0; overflow: hidden; }
 .shop-photos { display: flex; gap: 8px; margin: 12px 0; overflow-x: auto; }
-.shop-photos img { height: 120px; border-radius: 14px; object-fit: cover; flex: none; max-width: 70%; }
+.shop-photos img { height: 120px; border-radius: 12px; object-fit: cover; flex: none; max-width: 70%; }
 
 /* Home: the area selector lives inside the search row, so the separate top bar (and its empty space) is gone */
 body[data-view="home"] .topbar { display: none; }
