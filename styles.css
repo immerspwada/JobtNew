@@ -564,6 +564,7 @@ button {
   border-color: var(--brand);
   color: var(--brand-text);
   background: var(--brand-soft);
+  font-weight: 700;
 }
 
 .sheet-title {
