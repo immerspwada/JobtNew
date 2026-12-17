@@ -1491,7 +1491,16 @@ body[data-view="profile"] .topbar { display: none; }
 .pf-matches h3 { margin: 4px 0 0; font-size: 16px; }
 .pf-sub { margin: 2px 0 10px; font-size: 12.5px; color: var(--muted); }
 
-/* Postal-code result under the field */
-.zip-result { margin-top: 8px; font-size: 14px; color: var(--brand-text); font-weight: 600; min-height: 20px; }
-.zip-result[data-bad] { color: #c0392b; }
-.zip-result select { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin-left: 4px; }
+/* Postal-code result under the field: one box, state by colour (hint / ok / pick / note / bad) */
+.zip-result { margin-top: 10px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.zip-result[data-state="ok"], .zip-result[data-state="pick"], .zip-result[data-state="note"], .zip-result[data-state="bad"] {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--brand-line); background: var(--brand-softer); color: var(--ink); }
+.zip-result[data-state="note"] { background: var(--bg); border-color: var(--line); }
+.zip-result[data-state="pick"] { background: var(--orange-soft); border-color: #f4c98a; }
+.zip-result[data-state="bad"] { background: #fdeaea; border-color: #f1c0c0; color: #8f2a2a; }
+.zip-result svg { width: 20px; height: 20px; flex: none; margin-top: 1px; fill: none; stroke: var(--brand-text); stroke-width: 2; stroke-linejoin: round; }
+.zip-result[data-state="pick"] svg { stroke: #b45309; }
+.zip-result[data-state="bad"] svg { stroke: #c0392b; }
+.zip-result b { font-weight: 700; }
+.zip-result small { display: block; color: var(--muted); font-size: 12.5px; }
+.zip-result select { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }

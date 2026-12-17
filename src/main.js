@@ -725,7 +725,7 @@ function showProfileEdit(focusId = "edit-name") {
     <div class="field">
       <label for="edit-zip">รหัสไปรษณีย์</label>
       <input id="edit-zip" type="text" inputmode="numeric" maxlength="5" autocomplete="postal-code" value="${esc(p.zip || "")}" placeholder="เช่น 96000">
-      <div id="zip-result" class="zip-result" aria-live="polite">${p.location ? `📍 ${esc(p.location)}` : ""}</div>
+      <div id="zip-result" class="zip-result" aria-live="polite"></div>
     </div>
     <button class="primary" id="save-profile">บันทึกข้อมูล</button>`;
   document.body.appendChild(editSheet);
@@ -737,23 +737,30 @@ function showProfileEdit(focusId = "edit-name") {
   // Postal code → province + district, filled in automatically.
   const zipInput = document.getElementById("edit-zip");
   const zipOut = document.getElementById("zip-result");
+  const pinSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/></svg>';
+  const setZip = (state, html) => { zipOut.dataset.state = state; zipOut.innerHTML = html; };
   const refreshZip = () => {
     const raw = zipInput.value.replace(/\D/g, "");
     if (raw !== zipInput.value) zipInput.value = raw;
-    if (raw.length < 5) { zipOut.textContent = raw ? "" : (p.location ? `📍 ${p.location}` : ""); return; }
+    if (!raw) {
+      return p.location && !p.zip
+        ? setZip("note", `${pinSvg}<span>พื้นที่ตอนนี้: <b>${esc(p.location)}</b><small>กรอกรหัสไปรษณีย์เพื่อเปลี่ยน</small></span>`)
+        : setZip("hint", "กรอกเลข 5 หลัก ระบบเติมจังหวัดและอำเภอให้อัตโนมัติ");
+    }
+    if (raw.length < 5) return setZip("hint", `กรอกอีก ${5 - raw.length} หลัก`);
     const chosen = document.getElementById("edit-district")?.value || p.district || "";
     const a = areaFromZip(raw, chosen);
-    if (!a) { zipOut.textContent = "ไม่พบรหัสไปรษณีย์นี้ใน นราธิวาส ยะลา ปัตตานี"; zipOut.dataset.bad = "1"; return; }
-    delete zipOut.dataset.bad;
+    if (!a) return setZip("bad", `${pinSvg}<span>ไม่พบรหัสนี้ใน นราธิวาส ยะลา ปัตตานี<small>ตรวจเลขอีกครั้ง</small></span>`);
     if (a.districts.length > 1) {
-      zipOut.innerHTML = `📍 จังหวัด${esc(a.province)} · เลือกอำเภอ <select id="edit-district" aria-label="อำเภอ"><option value="">— เลือก —</option>${a.districts.map((d) => `<option value="${esc(d)}" ${d === chosen ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>`;
+      setZip(a.needsDistrict ? "pick" : "ok", `${pinSvg}<span>จังหวัด<b>${esc(a.province)}</b> · รหัสนี้มีหลายอำเภอ เลือกอำเภอของคุณ
+        <select id="edit-district" aria-label="อำเภอ"><option value="">— เลือกอำเภอ —</option>${a.districts.map((d) => `<option value="${esc(d)}" ${d === a.district ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></span>`);
       document.getElementById("edit-district").addEventListener("change", refreshZip);
     } else {
-      zipOut.textContent = `📍 อำเภอ${a.districts[0]} จังหวัด${a.province}`;
+      setZip("ok", `${pinSvg}<span>อำเภอ<b>${esc(a.districts[0])}</b> · จังหวัด<b>${esc(a.province)}</b></span>`);
     }
   };
   zipInput.addEventListener("input", refreshZip);
-  if (zipInput.value) refreshZip();
+  refreshZip();
 
   document.getElementById("save-profile")?.addEventListener("click", () => {
     let zip = "", district = "", location = p.location || "";
