@@ -8,12 +8,14 @@
  *          applications.list, applications.setStatus,
  *          users.list, users.setAdmin,
  *          employers.list, employers.review, jobs.review,
- *          theme.save, verifications.list, verifications.get, verifications.review
+ *          theme.save, verifications.list, verifications.get, verifications.review,
+ *          tickets.list, tickets.get, tickets.reply, tickets.setStatus
  */
 
 const { getSupabase, sendJson } = require("./_db");
 
 const { signedUrl, remove: removeImages } = require("./_identity");
+const tickets = require("./_tickets");
 const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, notifyUser } = require("./_line");
 
 async function requireAdmin(req, supabase) {
@@ -80,6 +82,11 @@ module.exports = async function handler(req, res) {
 
   try {
     switch (body.action) {
+      case "tickets.list": { const r = await tickets.adminList(supabase, body); return sendJson(res, r.status, r.body); }
+      case "tickets.get": { const r = await tickets.adminGet(supabase, body); return sendJson(res, r.status, r.body); }
+      case "tickets.reply": { const r = await tickets.adminReply(supabase, auth.user.id, body); return sendJson(res, r.status, r.body); }
+      case "tickets.setStatus": { const r = await tickets.adminSetStatus(supabase, body); return sendJson(res, r.status, r.body); }
+
       case "stats": {
         const count = async (table, filter) => {
           let q = supabase.from(table).select("*", { count: "exact", head: true });
@@ -88,7 +95,7 @@ module.exports = async function handler(req, res) {
           if (error) throw error;
           return n || 0;
         };
-        const [jobs, applications, users, lineUsers, pending, employersPending, employersApproved, jobsPending, verificationsPending] = await Promise.all([
+        const [jobs, applications, users, lineUsers, pending, employersPending, employersApproved, jobsPending, verificationsPending, ticketsOpen] = await Promise.all([
           count("jobs", (q) => q.eq("status", "published")),
           count("applications"),
           count("profiles"),
@@ -98,6 +105,7 @@ module.exports = async function handler(req, res) {
           count("employers", (q) => q.eq("status", "approved")),
           count("jobs", (q) => q.eq("status", "pending")),
           count("profiles", (q) => q.eq("verification_status", "pending")),
+          count("tickets", (q) => q.eq("status", "open")),
         ]);
         return sendJson(res, 200, {
           me: auth.profile.line_display_name || auth.profile.full_name || "Admin",
@@ -110,6 +118,7 @@ module.exports = async function handler(req, res) {
           employersApproved,
           jobsPending,
           verificationsPending,
+          ticketsOpen,
           lineQuota: await lineQuota(supabase),
         });
       }

@@ -1,13 +1,14 @@
 /**
  * /api/profile — the signed-in user's own profile + identity verification (POST { action, ... })
  *
- * Actions: me, verification.submit, verification.delete
+ * Actions: me, verification.submit, verification.delete, tickets.create / list / get / reply / close (support tickets)
  *
  * Auth: Bearer <Supabase access token> of a real (non-anonymous) user. Images are stored in a private
  * bucket; the user never gets a URL for the ID card, and only a short-lived one for their own selfie.
  */
 const { getSupabase, sendJson } = require("./_db");
 const { decodeJpeg, pathsFor, upload, remove, signedUrl } = require("./_identity");
+const tickets = require("./_tickets");
 
 const MIN_SECONDS_BETWEEN_SUBMITS = 20;
 const digits = (v) => String(v || "").replace(/\D/g, "");
@@ -52,6 +53,12 @@ module.exports = async function handler(req, res) {
             selfieUrl: await signedUrl(supabase, p.selfie_path, 600),
           },
         });
+
+      case "tickets.create": { const r = await tickets.userCreate(supabase, uid, body); return sendJson(res, r.status, r.body); }
+      case "tickets.list": { const r = await tickets.userList(supabase, uid); return sendJson(res, r.status, r.body); }
+      case "tickets.get": { const r = await tickets.userGet(supabase, uid, body.id); return sendJson(res, r.status, r.body); }
+      case "tickets.reply": { const r = await tickets.userReply(supabase, uid, body); return sendJson(res, r.status, r.body); }
+      case "tickets.close": { const r = await tickets.userClose(supabase, uid, body); return sendJson(res, r.status, r.body); }
 
       case "verification.submit": {
         if (body.consent !== true) return sendJson(res, 400, { error: "consent_required", message: "กรุณายอมรับการเก็บและใช้ข้อมูลก่อนส่ง" });

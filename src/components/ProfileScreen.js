@@ -15,6 +15,10 @@ const esc = (v) =>
  * @param {Object} lineState       - { linked: bool, displayName, pictureUrl, loading }
  * @returns {string} HTML string
  */
+function supportLink() {
+  return `<a class="support-link" href="/support"><span><strong>แจ้งปัญหา / ติดต่อแอดมิน</strong><small>เจอปัญหาหรือมีคำถาม ส่งเรื่องแล้วรอรับคำตอบทาง LINE</small></span><span aria-hidden="true">›</span></a>`;
+}
+
 function employerCta(v) {
   const isEmployer = v && v.role === "employer";
   return `<a class="employer-cta" href="/employer">
@@ -99,6 +103,7 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
     ${lineSection}
 
     ${employerCta(lineState.verification)}
+    ${supportLink()}
     <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
   }
 
@@ -131,5 +136,6 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
     </section>
 
     ${employerCta(lineState.verification)}
+    ${supportLink()}
     <p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>`;
 }

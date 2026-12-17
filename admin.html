@@ -18,6 +18,7 @@
     nav button { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; border:0; background:none; padding:9px 2px 8px; font:inherit; font-size:11.5px; color:var(--muted); cursor:pointer; white-space:nowrap; }
     nav button.active { color:var(--brand-text); font-weight:700; }
     nav button.active svg { stroke-width:2.2; }
+    .sheet-item .cnt.inline { position:static; display:none; margin-left:8px; vertical-align:middle; }
     nav .cnt { position:absolute; top:4px; left:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:99px; background:#e5484d; color:#fff; font-style:normal; font-size:11px; font-weight:700; line-height:18px; text-align:center; display:none; }
     .sheet { border:0; padding:0; width:100%; max-width:520px; margin:auto auto 0; border-radius:20px 20px 0 0; }
     .sheet::backdrop { background:rgba(10,20,30,.45); }
@@ -72,7 +73,11 @@
     .hidden { display:none !important; }
 
     .row .meta a { color:var(--brand-text); text-decoration:none; font-weight:600; }
-    .row[data-rv-emp], .row[data-rv-job] { cursor:pointer; }
+    .row[data-rv-emp], .row[data-rv-job], .row[data-ticket] { cursor:pointer; }
+    .thread { margin:12px 0; display:grid; gap:8px; }
+    .tmsg { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
+    .tmsg.staff { background:var(--brand-softer); border-color:var(--brand-line); }
+    .tmsg b { font-size:12.5px; color:var(--brand-text); } .tmsg small { color:var(--muted); font-size:11.5px; }
     dialog.rv { border:0; padding:0; width:min(560px,100vw); max-height:92dvh; border-radius:20px; }
     dialog.rv::backdrop { background:rgba(10,20,30,.45); }
     .rv-in { display:flex; flex-direction:column; max-height:92dvh; }
@@ -129,13 +134,14 @@
       <button data-tab="approvals"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>อนุมัติ</span><i class="cnt" id="cnt-approvals"></i></button>
       <button data-tab="verify"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span>ยืนยันตัวตน</span><i class="cnt" id="cnt-verify"></i></button>
       <button data-tab="jobs"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span>งาน</span></button>
-      <button id="more-btn" data-more><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>เพิ่มเติม</span></button>
+      <button id="more-btn" data-more><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>เพิ่มเติม</span><i class="cnt" id="cnt-more"></i></button>
     </div></nav>
     <main id="view"></main>
   </div>
 
   <dialog id="more-dialog" class="sheet">
     <div class="sheet-in">
+      <button class="sheet-item" data-tab="tickets">แจ้งปัญหา / ตั๋ว <i class="cnt inline" id="cnt-tickets"></i></button>
       <button class="sheet-item" data-tab="applications">ใบสมัครทั้งหมด</button>
       <button class="sheet-item" data-tab="users">ผู้ใช้</button>
       <button class="sheet-item" data-tab="settings">ตั้งค่า (สีธีม, LINE)</button>
@@ -352,7 +358,8 @@
       const n = (stats.employersPending || 0) + (stats.jobsPending || 0);
       const vn = stats.verificationsPending || 0;
       const put = (id, c) => { const el = $(id); el.textContent = c > 99 ? "99+" : c; el.style.display = c ? "block" : "none"; };
-      put("#cnt-verify", vn); put("#cnt-approvals", n);
+      const tn = stats.ticketsOpen || 0;
+      put("#cnt-verify", vn); put("#cnt-approvals", n); put("#cnt-more", tn); put("#cnt-tickets", tn);
     };
     updateBadge();
 
@@ -370,6 +377,7 @@
         ${card(stats.employersApproved, "นายจ้างที่อนุมัติแล้ว")}
         ${card(stats.employersPending, "นายจ้างรออนุมัติ")}
         ${card(stats.verificationsPending, "ผู้สมัครรอยืนยันตัวตน")}
+        ${card(stats.ticketsOpen || 0, "ตั๋วแจ้งปัญหารอตอบ")}
         ${card(stats.applications, "ใบสมัครทั้งหมด")}
         ${card(stats.pending, "รอพิจารณา")}
         ${card(stats.users, "ผู้ใช้ทั้งหมด")}
@@ -629,6 +637,46 @@
 
     // Users
     let usersPage = 0, usersLineOnly = true;
+    // Support tickets: queue + thread + reply
+    let ticketFilter = "open";
+    views.tickets = async () => {
+      const { tickets, categories } = await api("tickets.list", { status: ticketFilter === "all" ? "" : ticketFilter });
+      if (ticketFilter === "open") { stats.ticketsOpen = tickets.length; updateBadge(); }
+      const ST = { open: ["รอตอบ", "admin"], answered: ["ตอบแล้ว", ""], closed: ["ปิดแล้ว", ""] };
+      const opt = (v, l) => `<option value="${v}" ${ticketFilter === v ? "selected" : ""}>${l}</option>`;
+      view.innerHTML = `<div class="bar"><h2>แจ้งปัญหา (${tickets.length})</h2>
+        <select id="ticket-filter">${opt("open", "รอตอบ")}${opt("answered", "ตอบแล้ว")}${opt("closed", "ปิดแล้ว")}${opt("all", "ทั้งหมด")}</select></div>` +
+        (tickets.length ? tickets.map((t) => `<div class="row" data-ticket="${esc(t.id)}"><div class="info">
+          <div class="title">${t.admin_unread ? "🔴 " : ""}${esc(t.subject)} <span class="badge ${ST[t.status][1]}">${ST[t.status][0]}</span></div>
+          <div class="meta">#${t.no} · ${esc(categories[t.category] || "")} · ${esc(t.user?.name || "-")}${t.user?.role === "employer" ? " (นายจ้าง)" : ""} · ${esc(new Date(t.last_message_at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</div></div>
+          <div class="actions"><button class="btn ${t.status === "open" ? "primary" : ""}" data-ticket="${esc(t.id)}">เปิดอ่าน/ตอบ</button></div></div>`).join("") : '<div class="empty">ไม่มีเรื่องในหมวดนี้</div>');
+      $("#ticket-filter").onchange = (e) => { ticketFilter = e.target.value; views.tickets(); };
+      view.querySelectorAll("[data-ticket]").forEach((el) => { el.onclick = (ev) => { ev.stopPropagation(); openTicket(el.dataset.ticket); }; });
+    };
+
+    async function openTicket(id) {
+      const { ticket, messages, user, employer, categories } = await api("tickets.get", { id });
+      const t = (d) => new Date(d).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      const body = `<h3>${esc(ticket.subject)}</h3>
+        <div class="rv-sub">#${ticket.no} · ${esc(categories[ticket.category] || "")} · <span class="badge ${ticket.status === "open" ? "admin" : ""}">${esc({ open: "รอตอบ", answered: "ตอบแล้ว", closed: "ปิดแล้ว" }[ticket.status])}</span></div>
+        ${dl([["ผู้แจ้ง", `${esc(user?.name || "-")}${user?.role === "employer" ? " (นายจ้าง)" : ""}`], user?.phone ? ["เบอร์โทร", `<a href="tel:${esc(user.phone)}">${esc(user.phone)}</a>`] : null, employer ? ["ร้าน", `${esc(employer.company_name)} (${esc(employer.status)})`] : null, ["แจ้งเมื่อ", esc(t(ticket.created_at))]])}
+        <div class="thread">${messages.map((m) => `<div class="tmsg ${m.is_staff ? "staff" : "user"}"><b>${m.is_staff ? "แอดมิน" : esc(user?.name || "ผู้ใช้")}</b><div class="pre">${esc(m.body)}</div><small>${esc(t(m.created_at))}</small></div>`).join("")}</div>
+        <label for="ticket-reply" style="display:block;margin:14px 0 6px;font-size:13.5px;color:var(--muted)">ตอบกลับ (ผู้ใช้จะได้รับแจ้งทาง LINE)</label>
+        <textarea id="ticket-reply" maxlength="2000" rows="4" style="width:100%"></textarea>`;
+      const send = (close) => async () => {
+        const message = $("#ticket-reply").value.trim();
+        if (!message) { toast("พิมพ์ข้อความตอบกลับก่อน"); return false; }
+        const r = await api("tickets.reply", { id, message, close });
+        toast("ส่งคำตอบแล้ว" + (r.notify?.sent ? " · แจ้งผู้ใช้ทาง LINE แล้ว" : " · ไม่ได้ส่ง LINE (ผู้ใช้ไม่ได้ผูก LINE/โควตาเต็ม)"));
+        await views.tickets();
+      };
+      showReview(body, [
+        ...(ticket.status !== "closed" ? [{ label: "ปิดเรื่อง", cls: "", fn: async () => { await api("tickets.setStatus", { id, status: "closed" }); toast("ปิดเรื่องแล้ว"); await views.tickets(); } }] : []),
+        { label: "ตอบกลับ", cls: "primary", fn: send(false) },
+      ]);
+      const th = $("#rv-body .thread"); if (th) th.lastElementChild?.scrollIntoView({ block: "nearest" });
+    }
+
     views.users = async () => {
       const { users, total, pageSize } = await api("users.list", { page: usersPage, lineOnly: usersLineOnly });
       const pages = Math.max(1, Math.ceil(total / pageSize));

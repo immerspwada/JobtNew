@@ -1398,3 +1398,9 @@ body[data-view="home"] .topbar { display: none; }
 .location.inline { height: 54px; flex: none; max-width: 40%; padding: 0 12px; gap: 6px; border: 1px solid var(--line); border-radius: 16px; background: #fafbfc; display: flex; align-items: center; cursor: pointer; font: inherit; }
 .location.inline strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 body[data-view="home"] .hero { padding-top: calc(14px + env(safe-area-inset-top)); }
+
+/* Support entry (profile) */
+.support-link { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--card); color:var(--ink); text-decoration:none; }
+.support-link strong { display:block; font-size:15px; }
+.support-link small { display:block; margin-top:2px; font-size:12.5px; color:var(--muted); }
+.support-link:active { background:var(--bg); }
