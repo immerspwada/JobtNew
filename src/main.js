@@ -591,7 +591,7 @@ const PLACE_KEY = "jobthai-place";
 function showPlace(label) {
   const el = document.getElementById("place-label");
   if (!el) return;
-  el.textContent = label ? `คุณอยู่ ${label}` : "";
+  el.textContent = label ? `ตำแหน่งของคุณ: ${label}` : "";
   el.hidden = !label;
 }
 

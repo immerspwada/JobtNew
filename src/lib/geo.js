@@ -30,17 +30,18 @@ export function nearestProvince(lat, lon) {
 }
 
 /**
- * Human-readable current place ("อ.เมืองยะลา") from GPS, via OpenStreetMap's reverse geocoder.
- * Coordinates are rounded to ~100 m before leaving the device and are never stored.
- * Returns null on any failure.
+ * Detailed current address from GPS ("123 ถนนวงเวียน 1 · อ.เมืองยะลา จ.ยะลา") via OpenStreetMap's
+ * reverse geocoder. House numbers exist only where OSM contributors mapped them, so the result falls back
+ * to road, neighbourhood or sub-district. The coordinates leave the device only for this one request,
+ * are never stored, and are not tied to the account. Returns null on any failure or outside the service area.
  */
 export async function placeLabel(lat, lon, { timeoutMs = 6000 } = {}) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const q = new URLSearchParams({
     format: "jsonv2",
-    lat: lat.toFixed(3),
-    lon: lon.toFixed(3),
-    zoom: "12",
+    lat: lat.toFixed(5),
+    lon: lon.toFixed(5),
+    zoom: "18",
     addressdetails: "1",
     "accept-language": "th",
   });
@@ -50,10 +51,15 @@ export async function placeLabel(lat, lon, { timeoutMs = 6000 } = {}) {
     const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${q}`, { signal: ctrl.signal });
     if (!res.ok) return null;
     const a = (await res.json()).address || {};
-    const province = (a.state || a.province || "").replace(/^จังหวัด/, "");
+    const province = (a.province || a.state || "").replace(/^จังหวัด/, "");
     if (!PROVINCES.includes(province)) return null; // outside the service area: show nothing
-    const district = (a.county || a.city_district || a.district || "").replace(/^อำเภอ/, "").replace(/^เมือง(?=.)/, "เมือง");
-    return district ? `อ.${district}` : province;
+    const district = (a.county || a.city_district || a.district || "").replace(/^อำเภอ/, "");
+    const subdistrict = (a.suburb || "").replace(/^(ตำบล|ต\.)/, "");
+    const street = [a.house_number, a.road].filter(Boolean).join(" ");
+    const area = a.neighbourhood || a.village || a.hamlet || (subdistrict ? `ต.${subdistrict}` : "");
+    const head = [street, area].filter(Boolean).join(" ");
+    const tail = [district ? `อ.${district}` : "", `จ.${province}`].filter(Boolean).join(" ");
+    return head ? `${head} · ${tail}` : tail;
   } catch {
     return null;
   } finally {
