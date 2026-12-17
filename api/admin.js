@@ -248,10 +248,10 @@ module.exports = async function handler(req, res) {
         if (error) throw error;
         const ids = data.map((e) => e.owner_id);
         const { data: profiles } = ids.length
-          ? await supabase.from("profiles").select("id, line_display_name").in("id", ids)
+          ? await supabase.from("profiles").select("id, line_display_name, line_picture_url").in("id", ids)
           : { data: [] };
-        const nameMap = Object.fromEntries((profiles || []).map((p) => [p.id, p.line_display_name]));
-        return sendJson(res, 200, { employers: data.map((e) => ({ ...e, line_name: nameMap[e.owner_id] || "" })) });
+        const byId = Object.fromEntries((profiles || []).map((p) => [p.id, p]));
+        return sendJson(res, 200, { employers: data.map((e) => ({ ...e, line_name: byId[e.owner_id]?.line_display_name || "", line_picture: byId[e.owner_id]?.line_picture_url || "" })) });
       }
 
       case "employers.review": {

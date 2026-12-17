@@ -72,6 +72,28 @@
     .hidden { display:none !important; }
 
     .row .meta a { color:var(--brand-text); text-decoration:none; font-weight:600; }
+    .row[data-rv-emp], .row[data-rv-job] { cursor:pointer; }
+    dialog.rv { border:0; padding:0; width:min(560px,100vw); max-height:92dvh; border-radius:20px; }
+    dialog.rv::backdrop { background:rgba(10,20,30,.45); }
+    .rv-in { display:flex; flex-direction:column; max-height:92dvh; }
+    #rv-body { padding:20px 18px 8px; overflow-y:auto; flex:1; }
+    #rv-body h3 { margin:0 0 4px; font-size:19px; } #rv-body h4 { margin:18px 0 6px; font-size:14px; color:var(--muted); }
+    .rv-actions { display:flex; gap:8px; padding:12px 18px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+    .rv-actions .btn { flex:1; padding:12px 8px; }
+    .rv-head { display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+    .rv-logo { width:56px; height:56px; border-radius:14px; object-fit:cover; flex:none; }
+    .rv-logo.ph { background:var(--brand-soft); color:var(--brand-text); display:grid; place-items:center; font-weight:700; font-size:22px; }
+    .rv-photos { display:flex; gap:8px; margin:0 0 12px; overflow-x:auto; }
+    .rv-photos img { height:90px; border-radius:12px; display:block; }
+    .rv-sub { color:var(--muted); font-size:14px; margin-bottom:4px; } .rv-pay { font-weight:700; color:var(--brand-text); margin-bottom:8px; }
+    .dl { display:grid; grid-template-columns:110px 1fr; gap:8px 12px; margin:10px 0; font-size:14px; }
+    .dl dt { color:var(--muted); } .dl dd { margin:0; overflow-wrap:anywhere; } .dl a { color:var(--brand-text); font-weight:600; text-decoration:none; }
+    .pre { white-space:pre-wrap; font-size:14.5px; line-height:1.6; }
+    .mini { width:20px; height:20px; border-radius:50%; vertical-align:middle; }
+    .checks { list-style:none; margin:14px 0 4px; padding:12px 14px; background:var(--bg); border-radius:12px; display:grid; gap:4px; font-size:14px; }
+    .checks .ok { color:#0a6b43; } .checks .no { color:#b45309; }
+    .plain { margin:0; padding-left:20px; font-size:14.5px; line-height:1.6; } .muted-s { color:var(--muted); font-size:14px; }
+    .rv-note { margin-top:12px; background:#fff7ed; border-radius:12px; padding:10px 12px; font-size:13.5px; }
     /* mobile */
     @media (max-width:560px) {
       main { padding:14px 12px 96px; }
@@ -87,6 +109,8 @@
       .grid2 { grid-template-columns:1fr; }
       .cards { grid-template-columns:1fr 1fr; }
       .stat { padding:14px; } .stat b { font-size:24px; }
+      dialog.rv { margin:auto 0 0; border-radius:20px 20px 0 0; }
+      .dl { grid-template-columns:96px 1fr; }
       dialog:not(.sheet) { width:100vw; max-width:100vw; max-height:92dvh; margin:auto 0 0; border-radius:20px 20px 0 0; }
       dialog:not(.sheet)::backdrop { background:rgba(10,20,30,.45); }
     }
@@ -119,6 +143,13 @@
       <button class="sheet-item" id="pw-btn">เปลี่ยนรหัสผ่าน</button>
       <button class="sheet-item danger" id="logout-btn">ออกจากระบบ</button>
       <button class="sheet-item muted" id="more-close">ปิด</button>
+    </div>
+  </dialog>
+
+  <dialog id="review-dialog" class="rv">
+    <div class="rv-in">
+      <div id="rv-body"></div>
+      <div class="rv-actions" id="rv-actions"></div>
     </div>
   </dialog>
 
@@ -349,29 +380,23 @@
       const pendingJobs = jobs.filter((j) => j.status === "pending");
       const pendingEmp = employers.filter((e) => e.status === "pending");
       const otherEmp = employers.filter((e) => e.status !== "pending");
+      empCache = employers;
+      const EMP_ST = { pending: "รออนุมัติ", approved: "อนุมัติแล้ว", suspended: "ถูกระงับ" };
       const empRow = (e) => `
-        <div class="row">
+        <div class="row" data-rv-emp="${esc(e.id)}">
           <div class="info">
-            <div class="title">${esc(e.company_name)} <span class="badge ${e.status === "approved" ? "" : "admin"}">${esc({ pending: "รออนุมัติ", approved: "อนุมัติแล้ว", suspended: "ถูกระงับ" }[e.status])}</span></div>
-            <div class="meta">${esc(e.province)} · <a href="tel:${esc(e.phone)}">โทร ${esc(e.phone)}</a>${e.contact_name ? ` · ผู้ติดต่อ ${esc(e.contact_name)}` : ""}${e.line_name ? ` · LINE ${esc(e.line_name)}` : ""}</div>
-            ${e.description ? `<div class="meta">${esc(e.description)}</div>` : ""}
+            <div class="title">${esc(e.company_name)} <span class="badge ${e.status === "approved" ? "" : "admin"}">${esc(EMP_ST[e.status])}</span></div>
+            <div class="meta">${esc(e.province)} · สมัครเมื่อ ${esc(new Date(e.created_at).toLocaleDateString("th-TH"))}</div>
           </div>
-          <div class="actions">
-            ${e.status !== "approved" ? `<button class="btn primary" data-emp="${esc(e.id)}" data-st="approved">อนุมัติ</button>` : ""}
-            ${e.status !== "suspended" ? `<button class="btn danger" data-emp="${esc(e.id)}" data-st="suspended">ระงับ</button>` : ""}
-          </div>
+          <div class="actions"><button class="btn ${e.status === "pending" ? "primary" : ""}" data-rv-emp="${esc(e.id)}">${e.status === "pending" ? "ตรวจสอบและอนุมัติ" : "ดูรายละเอียด"}</button></div>
         </div>`;
       const jobRow = (j) => `
-        <div class="row">
+        <div class="row" data-rv-job="${esc(j.id)}">
           <div class="info">
             <div class="title">${esc(j.title)} <span class="badge">${esc(j.category)}</span></div>
-            <div class="meta">${esc(j.company)} · ${esc(j.location)} · ${esc(j.mode)} · ${esc(j.salary)}</div>
-            <div class="meta">${esc((j.description || "").slice(0, 160))}</div>
+            <div class="meta">${esc(j.company)} · ${esc(j.location)} · ${esc(j.salary)}</div>
           </div>
-          <div class="actions">
-            <button class="btn primary" data-jobreview="${esc(j.id)}" data-decision="approve">เผยแพร่</button>
-            <button class="btn danger" data-jobreview="${esc(j.id)}" data-decision="reject">ไม่ผ่าน</button>
-          </div>
+          <div class="actions"><button class="btn primary" data-rv-job="${esc(j.id)}">ตรวจสอบและเผยแพร่</button></div>
         </div>`;
       view.innerHTML =
         `<div class="bar"><h2>นายจ้างรออนุมัติ (${pendingEmp.length})</h2></div>` +
@@ -382,6 +407,90 @@
     };
 
     // Identity verification queue
+    let empCache = [];
+    // ── Review sheets: admin sees every detail before approving ──
+    const fmtDate = (d) => (d ? new Date(d).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" }) : "-");
+    const dl = (rows) => `<dl class="dl">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+    const check = (ok, label) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${esc(label)}</li>`;
+    function showReview(bodyHtml, actions) {
+      $("#rv-body").innerHTML = bodyHtml;
+      const bar = $("#rv-actions"); bar.innerHTML = "";
+      [{ label: "ปิด", cls: "", fn: () => {} }, ...actions].forEach((a) => {
+        const b = document.createElement("button"); b.className = "btn " + a.cls; b.textContent = a.label;
+        b.onclick = async () => { b.disabled = true; try { if ((await a.fn()) !== false) $("#review-dialog").close(); } catch (err) { toast(err.message); } b.disabled = false; };
+        bar.appendChild(b);
+      });
+      if (!$("#review-dialog").open) $("#review-dialog").showModal();
+      $("#rv-body").scrollTop = 0;
+    }
+    const setEmp = async (e, status, note = "") => { await api("employers.review", { id: e.id, status, note }); toast(status === "approved" ? "อนุมัติแล้ว" : "ไม่อนุมัติ/ระงับแล้ว"); await views.approvals(); };
+
+    function openEmployerReview(e) {
+      const imgs = e.images || [];
+      const myJobs = jobsCache.filter((j) => j.employer_id === e.id);
+      const phoneOk = /^[0-9]{9,10}$/.test(e.phone || "");
+      const body = `
+        <div class="rv-head">${imgs[0] ? `<img class="rv-logo" src="${esc(imgs[0])}" alt="โลโก้">` : `<div class="rv-logo ph">${esc((e.company_name || "?")[0])}</div>`}
+          <div><h3>${esc(e.company_name)}</h3><span class="badge ${e.status === "approved" ? "" : "admin"}">${esc({ pending: "รออนุมัติ", approved: "อนุมัติแล้ว", suspended: "ถูกระงับ" }[e.status])}</span></div></div>
+        ${imgs.length > 1 ? `<div class="rv-photos">${imgs.slice(1).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="รูปร้าน"></a>`).join("")}</div>` : ""}
+        ${dl([
+          ["จังหวัด", esc(e.province)],
+          ["ผู้ติดต่อ", esc(e.contact_name || "ไม่ได้กรอก")],
+          ["เบอร์โทร", `<a href="tel:${esc(e.phone)}">${esc(e.phone)}</a>`],
+          ["บัญชี LINE", e.line_name ? `${e.line_picture ? `<img class="mini" src="${esc(e.line_picture)}" alt="" referrerpolicy="no-referrer"> ` : ""}${esc(e.line_name)}` : "ไม่ได้เชื่อมต่อ"],
+          ["สมัครเมื่อ", esc(fmtDate(e.created_at))],
+          ["จำนวนประกาศงาน", `${myJobs.length} งาน`],
+          ["เกี่ยวกับร้าน", e.description ? `<span class="pre">${esc(e.description)}</span>` : "ไม่ได้กรอก"],
+          e.review_note ? ["หมายเหตุที่ส่งให้นายจ้าง", esc(e.review_note)] : null,
+        ])}
+        <ul class="checks">${check(phoneOk, "เบอร์โทรรูปแบบถูกต้อง")}${check(!!e.line_name, "เชื่อมต่อ LINE (รับแจ้งผลได้)")}${check(!!e.description, "มีคำอธิบายร้าน")}${check(imgs.length > 0, "มีโลโก้/รูปร้าน")}</ul>`;
+      const actions = [];
+      if (e.status !== "suspended") actions.push({ label: e.status === "pending" ? "ไม่อนุมัติ" : "ระงับ", cls: "danger", fn: async () => {
+        if (e.status === "approved" && !confirm("ระงับนายจ้างนี้? งานที่เปิดอยู่ทั้งหมดของเขาจะถูกปิด")) return false;
+        const note = await ask(e.status === "pending" ? "ไม่อนุมัติ" : "ระงับนายจ้าง", "เหตุผล (นายจ้างจะเห็น)");
+        if (note === null) return false;
+        await setEmp(e, "suspended", note);
+      } });
+      if (e.status !== "approved") actions.push({ label: "อนุมัติ", cls: "primary", fn: () => setEmp(e, "approved") });
+      showReview(body, actions);
+    }
+
+    function openJobReview(j) {
+      const emp = empCache.find((x) => x.id === j.employer_id);
+      const reqs = Array.isArray(j.requirements) ? j.requirements : [];
+      const tags = Array.isArray(j.tags) ? j.tags : [];
+      const body = `
+        <h3>${esc(j.title)}</h3>
+        <div class="rv-sub">${esc(j.company)} · <span class="badge">${esc(j.category)}</span></div>
+        <div class="rv-pay">${esc(j.salary)}</div>
+        ${dl([
+          ["รูปแบบงาน", esc(j.mode)],
+          ["สถานที่", esc(j.location)],
+          ["เงินเดือน (ตัวเลข)", `${Number(j.salary_min).toLocaleString("th-TH")} – ${Number(j.salary_max).toLocaleString("th-TH")} บาท`],
+          tags.length ? ["แท็ก", tags.map((t) => `<span class="badge">${esc(t)}</span>`).join(" ")] : null,
+          ["ส่งเมื่อ", esc(fmtDate(j.created_at))],
+        ])}
+        <h4>รายละเอียดงาน</h4><div class="pre">${esc(j.description)}</div>
+        <h4>คุณสมบัติ</h4>${reqs.length ? `<ul class="plain">${reqs.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : '<div class="muted-s">ไม่ได้ระบุ</div>'}
+        <h4>นายจ้าง</h4>
+        ${emp ? dl([
+          ["ร้าน", esc(emp.company_name)],
+          ["สถานะ", esc({ pending: "รออนุมัติ", approved: "อนุมัติแล้ว", suspended: "ถูกระงับ" }[emp.status])],
+          ["ผู้ติดต่อ", esc(emp.contact_name || "-")],
+          ["เบอร์โทร", `<a href="tel:${esc(emp.phone)}">${esc(emp.phone)}</a>`],
+          ["LINE", esc(emp.line_name || "ไม่ได้เชื่อมต่อ")],
+        ]) : '<div class="muted-s">งานที่แอดมินสร้างเอง</div>'}
+        ${j.review_note ? `<div class="rv-note">หมายเหตุครั้งก่อน: ${esc(j.review_note)}</div>` : ""}`;
+      showReview(body, [
+        { label: "ส่งกลับให้แก้ไข", cls: "danger", fn: async () => {
+          const note = await ask("ส่งกลับให้นายจ้างแก้ไข", "เหตุผลที่ไม่ผ่าน (นายจ้างจะเห็น)");
+          if (note === null) return false;
+          await api("jobs.review", { id: j.id, decision: "reject", note }); toast("ส่งกลับให้นายจ้างแก้ไขแล้ว"); await views.approvals();
+        } },
+        { label: "เผยแพร่", cls: "primary", fn: async () => { await api("jobs.review", { id: j.id, decision: "approve", note: "" }); toast("เผยแพร่งานแล้ว (อายุ 30 วัน)"); await views.approvals(); } },
+      ]);
+    }
+
     let verifyFilter = "pending";
     views.verify = async () => {
       const { verifications } = await api("verifications.list", { status: verifyFilter });
@@ -647,6 +756,11 @@
 
       const up = e.target.closest("[data-upage]");
       if (up && !up.disabled) { usersPage = Number(up.dataset.upage); await views.users(); return; }
+
+      const rve = e.target.closest("[data-rv-emp]");
+      if (rve) { const x = empCache.find((q) => q.id === rve.dataset.rvEmp); if (x) openEmployerReview(x); return; }
+      const rvj = e.target.closest("[data-rv-job]");
+      if (rvj) { const x = jobsCache.find((q) => q.id === rvj.dataset.rvJob); if (x) openJobReview(x); return; }
 
       const emp = e.target.closest("[data-emp]");
       if (emp) {
