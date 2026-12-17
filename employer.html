@@ -84,11 +84,24 @@
     .flow li.now::before { box-shadow:0 0 0 5px rgba(var(--brand-rgb),.2); }
     @media (max-width:480px) { .landing { border:0; padding:8px 0; margin-top:12px; } }
     .bnav { position:fixed; left:0; right:0; bottom:0; z-index:20; background:rgba(255,255,255,.97); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
-    .bnav-in { max-width:720px; margin:0 auto; display:grid; grid-template-columns:repeat(3,1fr); }
+    .bnav-in { max-width:720px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr); }
     .bnav button { display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 8px; border:0; background:none; font:inherit; font-size:12px; color:var(--muted); cursor:pointer; }
     .bnav button.active { color:var(--brand-text); font-weight:700; }
     .bnav button.active svg { stroke-width:2.2; }
     main { padding-bottom:96px; }
+    .hsec { font-size:14px; color:var(--muted); font-weight:600; margin:22px 0 8px; }
+    .hsec:first-child { margin-top:2px; }
+    .todo { display:grid; gap:8px; }
+    .todo button { display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; width:100%; border:0; border-left:4px solid var(--orange); background:#fff7ed; border-radius:12px; padding:12px 14px; font:inherit; font-size:14.5px; cursor:pointer; color:var(--ink); }
+    .todo i { font-style:normal; color:var(--muted); font-size:20px; }
+    .okline { color:#0a6b43; margin:0; }
+    .statline { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center; }
+    .statline b { display:block; font-size:22px; color:var(--brand-text); } .statline span { font-size:11.5px; color:var(--muted); }
+    .jline { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left; border:0; border-top:1px solid var(--line); background:none; padding:12px 0; font:inherit; cursor:pointer; color:var(--ink); }
+    .jline.plain { cursor:default; }
+    .jline small { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+    .btn.wide { width:100%; margin-top:16px; }
+    #all-apps { display:block; margin:10px 0 0; }
     .gallery { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
     .gimg { position:relative; width:96px; height:96px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#f4f6f8; }
     .gimg img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -205,7 +218,7 @@
     const STATUS = { submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์", accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก" };
     const JOB_BADGE = { pending: ["รออนุมัติ", "warn"], published: ["เผยแพร่อยู่", ""], draft: ["ต้องแก้ไข", "warn"], closed: ["ปิดแล้ว", "off"] };
 
-    let regFiles = [], supabase, me = null, jobs = [], tab = "jobs";
+    let regFiles = [], supabase, me = null, jobs = [], tab = "home";
 
     function toast(msg) {
       const t = $("#toast"); t.textContent = msg; t.classList.add("show");
@@ -348,6 +361,7 @@
         <button type="button" id="logo-btn" class="logo-btn" aria-label="โลโก้และรูปร้าน" title="โลโก้และรูปร้าน">${(me.employer.images || [])[0] ? `<img src="${esc(me.employer.images[0])}" alt="">` : "+"}</button>
         <div><b>${esc(me.employer.company_name)}</b><small>${esc(me.employer.province)} · เผยแพร่ ${open} · รออนุมัติ ${pend} · ผู้สมัคร ${total}</small></div></div>
         <nav class="bnav" aria-label="เมนูนายจ้าง"><div class="bnav-in">
+          <button data-t="home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg><span>ภาพรวม</span></button>
           <button data-t="jobs"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span>งานของฉัน</span></button>
           <button data-t="apps"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>ผู้สมัคร</span></button>
           <button data-t="shop"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9v11h16V9"/><path d="M4 9a3 3 0 0 0 5.3 1.9A3 3 0 0 0 12 12a3 3 0 0 0 2.7-1.1A3 3 0 0 0 20 9"/></svg><span>ร้านของฉัน</span></button>
@@ -358,7 +372,42 @@
         b.classList.toggle("active", b.dataset.t === tab);
         b.onclick = () => { tab = b.dataset.t; showDashboard(); };
       });
-      await ({ jobs: renderJobs, apps: renderApps, shop: renderShop }[tab] || renderJobs)();
+      await ({ home: renderHome, jobs: renderJobs, apps: renderApps, shop: renderShop }[tab] || renderHome)();
+    }
+
+    // Overview: what needs attention, status of every posting, latest applicants.
+    async function renderHome() {
+      const panel = $("#panel");
+      let apps = [];
+      try { ({ applications: apps } = await api("applications.list")); } catch { /* shown as empty */ }
+      const now = Date.now(), DAY = 864e5;
+      const count = (st) => jobs.filter((j) => j.status === st).length;
+      const expired = (j) => j.status === "published" && j.expires_at && new Date(j.expires_at) < now;
+      const soon = jobs.filter((j) => j.status === "published" && j.expires_at && !expired(j) && new Date(j.expires_at) - now < 5 * DAY);
+      const sentBack = jobs.filter((j) => j.status === "draft");
+      const newApps = apps.filter((a) => a.status === "submitted");
+      const todo = [
+        newApps.length ? { t: `ผู้สมัครใหม่ ${newApps.length} คนรอการตอบกลับ`, go: () => { appsFilter = ""; tab = "apps"; showDashboard(); } } : null,
+        ...sentBack.map((j) => ({ t: `“${j.title}” ถูกส่งกลับให้แก้ไข${j.review_note ? `: ${j.review_note}` : ""}`, go: () => showJobForm(j) })),
+        ...soon.map((j) => ({ t: `“${j.title}” ใกล้หมดอายุ (${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })})`, go: () => showJobForm(j) })),
+        ...jobs.filter(expired).map((j) => ({ t: `“${j.title}” หมดอายุแล้ว กดเพื่อต่ออายุ`, go: () => showJobForm(j) })),
+      ].filter(Boolean);
+      const BADGE = (j) => (expired(j) ? ["หมดอายุ", "off"] : JOB_BADGE[j.status] || [j.status, ""]);
+      panel.innerHTML = `
+        <h2 class="hsec">ต้องดำเนินการ</h2>
+        ${todo.length ? `<div class="todo">${todo.map((x, i) => `<button type="button" data-todo="${i}"><span>${esc(x.t)}</span><i>›</i></button>`).join("")}</div>` : `<p class="muted okline">✓ ไม่มีงานค้าง ทุกอย่างเรียบร้อย</p>`}
+        <h2 class="hsec">สถานะ</h2>
+        <div class="statline"><div><b>${count("published")}</b><span>เผยแพร่อยู่</span></div><div><b>${count("pending")}</b><span>รอแอดมินตรวจ</span></div><div><b>${apps.length}</b><span>ผู้สมัครทั้งหมด</span></div><div><b>${newApps.length}</b><span>รอตอบ</span></div></div>
+        <h2 class="hsec">ประกาศของฉัน</h2>
+        ${jobs.length ? jobs.map((j) => { const [l, c] = BADGE(j); return `<button type="button" class="jline" data-jv="${esc(j.id)}"><span><b>${esc(j.title)}</b><small>ผู้สมัคร ${j.applicants} คน</small></span><span class="badge ${c}">${l}</span></button>`; }).join("") : `<p class="muted">ยังไม่มีประกาศ</p>`}
+        <button class="btn primary wide" id="new-job">+ ลงประกาศงานใหม่</button>
+        ${apps.length ? `<h2 class="hsec">ผู้สมัครล่าสุด</h2>${apps.slice(0, 3).map((a) => `<div class="jline plain"><span><b>${esc(a.applicant_name || "-")}</b><small>${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</small></span><span class="badge ${a.status === "submitted" ? "warn" : ""}">${esc(STATUS[a.status] || STATUS.submitted)}</span></div>`).join("")}<button class="linkbtn" id="all-apps">ดูผู้สมัครทั้งหมด</button>` : ""}`;
+      panel.onclick = (e) => {
+        const t = e.target.closest("[data-todo]"); if (t) return todo[+t.dataset.todo].go();
+        const v = e.target.closest("[data-jv]"); if (v) { appsFilter = v.dataset.jv; tab = "apps"; return showDashboard(); }
+        if (e.target.closest("#new-job")) return showJobForm();
+        if (e.target.closest("#all-apps")) { appsFilter = ""; tab = "apps"; showDashboard(); }
+      };
     }
 
     async function renderJobs() {
@@ -418,9 +467,9 @@
 
     function showJobDone() {
       app.innerHTML = `<div class="landing"><h1>ส่งประกาศแล้ว</h1>
-        <p class="muted">แอดมินจะตรวจสอบ แล้วประกาศจะขึ้นหน้าเว็บ ดูสถานะได้ที่แท็บ "งานของฉัน"</p>
-        <button class="btn primary" id="back">ไปที่งานของฉัน</button> <button class="btn" id="more">ลงประกาศอีกงาน</button></div>`;
-      $("#back").onclick = () => { tab = "jobs"; showDashboard(); };
+        <p class="muted">แอดมินจะตรวจสอบ แล้วประกาศจะขึ้นหน้าเว็บ ดูสถานะได้ที่หน้า "ภาพรวม"</p>
+        <button class="btn primary" id="back">ดูสถานะประกาศ</button> <button class="btn" id="more">ลงประกาศอีกงาน</button></div>`;
+      $("#back").onclick = () => { tab = "home"; showDashboard(); };
       $("#more").onclick = () => showJobForm();
     }
 

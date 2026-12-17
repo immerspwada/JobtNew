@@ -18,7 +18,7 @@ const esc = (v) =>
 function employerCta(v) {
   const isEmployer = v && v.role === "employer";
   return `<a class="employer-cta" href="/employer">
-      <span class="employer-cta-text"><strong>${isEmployer ? "จัดการประกาศงานของคุณ" : "เป็นนายจ้าง? ลงประกาศหางานฟรี"}</strong><small>${isEmployer ? "ดูผู้สมัครและแก้ไขประกาศ" : "หาคนทำงานในชายแดนใต้ได้ทันที"}</small></span>
+      <span class="employer-cta-text"><strong>${isEmployer ? "สถานะประกาศงานของคุณ" : "เป็นนายจ้าง? ลงประกาศหางานฟรี"}</strong><small>${isEmployer ? "ผู้สมัครใหม่ ผลการตรวจสอบ และงานที่ต้องดำเนินการ" : "หาคนทำงานในชายแดนใต้ได้ทันที"}</small></span>
       <span class="employer-cta-go" aria-hidden="true">›</span>
     </a>`;
 }
