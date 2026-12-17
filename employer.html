@@ -60,6 +60,15 @@
     .pick-prev { display:contents; }
     .pick-add { width:88px; height:88px; border-radius:14px; border:1.5px dashed var(--brand-text); color:var(--brand-text); display:grid; place-content:center; text-align:center; font-size:13px; font-weight:600; cursor:pointer; margin:0; }
     .pick-add span { font-size:26px; line-height:1; font-weight:400; }
+    .slots { display:flex; gap:14px; }
+    .slot { text-align:center; } .slot small { display:block; margin-top:6px; font-size:13px; color:var(--muted); }
+    .slotbox { position:relative; width:96px; height:96px; border-radius:18px; overflow:hidden; display:grid; place-items:center; }
+    .slotbox.open { border:2px dashed var(--brand-text); color:var(--brand-text); cursor:pointer; background:var(--brand-softer); }
+    .slotbox.locked { border:2px dashed var(--line); color:#c3cbd1; }
+    .slotbox.filled { border:1px solid var(--line); }
+    .slotbox .plus { font-size:34px; line-height:1; font-weight:300; }
+    .slotbox img { width:100%; height:100%; object-fit:cover; display:block; }
+    .slotbox .gdel { width:30px; height:30px; font-size:20px; top:5px; right:5px; }
     .gallery { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
     .gimg { position:relative; width:96px; height:96px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#f4f6f8; }
     .gimg img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -176,7 +185,7 @@
     const STATUS = { submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์", accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก" };
     const JOB_BADGE = { pending: ["รออนุมัติ", "warn"], published: ["เผยแพร่อยู่", ""], draft: ["ต้องแก้ไข", "warn"], closed: ["ปิดแล้ว", "off"] };
 
-    let supabase, me = null, jobs = [], tab = "jobs";
+    let regFiles = [], supabase, me = null, jobs = [], tab = "jobs";
 
     function toast(msg) {
       const t = $("#toast"); t.textContent = msg; t.classList.add("show");
@@ -233,17 +242,23 @@
       onReady?.(form);
     }
 
-    // Image picker for signup: shows thumbnails, keeps at most 3 files.
-    function wirePicker() {
-      const input = $("#reg-imgs"), prev = $("#pick-prev");
-      let files = [];
+    // Three labelled slots: logo, shop photo 1, shop photo 2. Each slot unlocks after the previous is filled.
+    function slotPicker(box, { get, onAdd, onRemove }) {
+      const LABELS = ["โลโก้", "รูปร้าน 1", "รูปร้าน 2"];
       const draw = () => {
-        prev.innerHTML = files.map((f, k) => `<div class="gimg"><img src="${URL.createObjectURL(f)}" alt=""><button type="button" class="gdel" data-k="${k}" aria-label="ลบรูป">×</button>${k === 0 ? '<span class="gtag">โลโก้</span>' : ""}</div>`).join("");
-        $("#pick-add").classList.toggle("hidden", files.length >= 3);
+        const items = get();
+        box.innerHTML = `<div class="slots">${LABELS.map((l, i) => {
+          const src = items[i], open = i === items.length;
+          return `<div class="slot"><div class="slotbox ${src ? "filled" : open ? "open" : "locked"}" ${open ? `data-add="${i}" role="button" tabindex="0" aria-label="เพิ่ม${l}"` : ""}>${src
+            ? `<img src="${esc(src)}" alt="${l}"><button type="button" class="gdel" data-del="${i}" aria-label="ลบ${l}">×</button>`
+            : `<span class="plus">+</span>`}</div><small>${l}</small></div>`;
+        }).join("")}</div><input type="file" accept="image/*" hidden>`;
+        const inp = box.querySelector("input");
+        box.querySelectorAll("[data-add]").forEach((el) => { el.onclick = () => inp.click(); });
+        inp.onchange = async () => { const f = inp.files[0]; inp.value = ""; if (f) { try { await onAdd(f); } catch (e) { toast(e.message); } draw(); } };
+        box.querySelectorAll("[data-del]").forEach((b) => { b.onclick = async (e) => { e.stopPropagation(); try { await onRemove(+b.dataset.del); } catch (er) { toast(er.message); } draw(); }; });
       };
-      input.onchange = () => { files = [...files, ...input.files].filter((f) => f.type.startsWith("image/")).slice(0, 3); input.value = ""; draw(); };
-      prev.onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) { files.splice(+b.dataset.k, 1); draw(); } };
-      wirePicker.files = () => files;
+      draw();
     }
 
     // ── Screens ──
@@ -270,7 +285,7 @@
       $("#logout").classList.remove("hidden");
       wizard({
         submitLabel: "ส่งขออนุมัติ",
-        onReady: wirePicker,
+        onReady: () => { regFiles = []; slotPicker($("#reg-slots"), { get: () => regFiles.map((f) => URL.createObjectURL(f)), onAdd: async (f) => { if (!f.type.startsWith("image/")) throw new Error("กรุณาเลือกไฟล์รูปภาพ"); regFiles.push(f); }, onRemove: async (i) => { regFiles.splice(i, 1); } }); },
         onCancel: () => { location.href = "/"; },
         steps: [
           { title: "ร้านของคุณชื่ออะไร", html: `<label>ชื่อร้าน / บริษัท</label><input name="company_name" required minlength="2" maxlength="120" autocomplete="organization">
@@ -278,12 +293,12 @@
           { title: "ให้ผู้สมัครติดต่อใคร", html: `<label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" autocomplete="name">
             <label>เบอร์โทร</label><input name="phone" required inputmode="numeric" maxlength="12" autocomplete="tel" placeholder="08x xxx xxxx">
             <label>เกี่ยวกับร้าน <span class="muted">(ไม่บังคับ)</span></label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>` },
-          { title: "เพิ่มโลโก้หรือรูปร้าน", hint: "ไม่บังคับ ใส่ได้สูงสุด 3 รูป รูปแรกเป็นโลโก้ เพิ่มทีหลังได้", html: `<div class="pick"><label class="pick-add" id="pick-add"><span>+</span>เลือกรูป<input type="file" id="reg-imgs" accept="image/*" multiple hidden></label><div id="pick-prev" class="pick-prev"></div></div>
+          { title: "เพิ่มโลโก้หรือรูปร้าน", hint: "ไม่บังคับ แตะช่อง + เพื่อเลือกรูป ใส่โลโก้ก่อน แล้วค่อยเพิ่มรูปร้าน (รวมสูงสุด 3 รูป) เพิ่มทีหลังได้", html: `<div id="reg-slots"></div>
             <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลเป็นความจริง จะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>` },
         ],
         onSubmit: async (form) => {
           const fd = new FormData(form); fd.delete("consent");
-          const imgs = []; for (const f of wirePicker.files()) imgs.push(await compressJpeg(f));
+          const imgs = []; for (const f of regFiles) imgs.push(await compressJpeg(f));
           await api("register", Object.fromEntries(fd));
           for (const image of imgs) { try { await api("employer.image.add", { image }); } catch { /* optional */ } }
           await start();
@@ -402,7 +417,7 @@
       const em = me.employer;
       $("#panel").innerHTML = `<div class="card">
         <p class="muted" style="margin-top:0"><b>${esc(em.company_name)}</b> · ${esc(em.province)}<br>เปลี่ยนชื่อร้านหรือจังหวัด ติดต่อแอดมินทาง LINE bearjob</p>
-        <label>โลโก้และรูปร้าน <span class="muted">(สูงสุด 3 รูป รูปแรกคือโลโก้)</span></label>
+        <label>โลโก้และรูปร้าน</label>
         <div id="gallery" class="gallery"></div>
         <form id="shop">
           <label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" value="${esc(em.contact_name)}" autocomplete="name">
@@ -410,33 +425,11 @@
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000">${esc(em.description)}</textarea>
           <div class="formbar"><button class="btn primary" type="submit">บันทึก</button></div>
         </form></div>`;
-      const imgs = () => (me.employer.images || []);
-      function drawGallery() {
-        const list = imgs();
-        $("#gallery").innerHTML = list.map((u, i) => `<div class="gimg"><img src="${esc(u)}" alt="${i === 0 ? "โลโก้" : "รูปร้าน"}">
-            ${i === 0 ? '<span class="gtag">โลโก้</span>' : `<button type="button" class="gbtn" data-logo="${esc(u)}">ตั้งเป็นโลโก้</button>`}
-            <button type="button" class="gdel" data-del="${esc(u)}" aria-label="ลบรูป">×</button></div>`).join("")
-          + (list.length < 3 ? `<label class="gadd">+ เพิ่มรูป<input type="file" id="gfile" accept="image/*" hidden></label>` : "");
-        const f = $("#gfile");
-        if (f) f.onchange = async () => {
-          const file = f.files[0]; if (!file) return;
-          try {
-            const image = await compressJpeg(file);
-            const r = await api("employer.image.add", { image }); me.employer = r.employer; drawGallery(); toast("เพิ่มรูปแล้ว");
-          } catch (err) { toast(err.message); }
-          f.value = "";
-        };
-      }
-      $("#gallery").onclick = async (ev) => {
-        const del = ev.target.closest("[data-del]"), logo = ev.target.closest("[data-logo]");
-        if (!del && !logo) return;
-        if (del && !confirm("ลบรูปนี้?")) return;
-        try {
-          const r = await api(del ? "employer.image.remove" : "employer.image.logo", { url: (del || logo).dataset.del || logo.dataset.logo });
-          me.employer = r.employer; drawGallery();
-        } catch (err) { toast(err.message); }
-      };
-      drawGallery();
+      slotPicker($("#gallery"), {
+        get: () => me.employer.images || [],
+        onAdd: async (f) => { const r = await api("employer.image.add", { image: await compressJpeg(f) }); me.employer = r.employer; toast("เพิ่มรูปแล้ว"); },
+        onRemove: async (i) => { const r = await api("employer.image.remove", { url: me.employer.images[i] }); me.employer = r.employer; },
+      });
       $("#shop").onsubmit = async (ev) => {
         ev.preventDefault();
         const btn = ev.target.querySelector("button"); btn.disabled = true;
