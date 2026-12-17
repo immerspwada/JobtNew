@@ -1433,3 +1433,10 @@ button,[role=button],a,.chip{touch-action:manipulation}
 .company-logo:has(img) { background: #fff; padding: 0; overflow: hidden; }
 .shop-photos { display: flex; gap: 8px; margin: 12px 0; overflow-x: auto; }
 .shop-photos img { height: 120px; border-radius: 14px; object-fit: cover; flex: none; max-width: 70%; }
+
+/* Home: the area selector lives inside the search row, so the separate top bar (and its empty space) is gone */
+body[data-view="home"] .topbar { display: none; }
+.search-row { align-items: center; }
+.location.inline { height: 54px; flex: none; max-width: 40%; padding: 0 12px; gap: 6px; border: 1px solid var(--line); border-radius: 16px; background: #fafbfc; display: flex; align-items: center; cursor: pointer; font: inherit; }
+.location.inline strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+body[data-view="home"] .hero { padding-top: calc(14px + env(safe-area-inset-top)); }

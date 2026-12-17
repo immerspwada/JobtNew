@@ -95,7 +95,12 @@ const jobSheet  = document.getElementById("job-sheet");
 const filterSheet = document.getElementById("filter-sheet");
 const applySheet  = document.getElementById("apply-sheet");
 const toastEl     = document.getElementById("toast");
-const locationBtn = document.querySelector(".location strong");
+/** Keep every area selector (top bar and the one inside the search row) in sync. */
+function updateLocationLabel() {
+  document.querySelectorAll(".location strong").forEach((el) => { el.textContent = `${state.location}⌄`; });
+}
+const locationChip = () =>
+  `<button class="location inline" aria-label="เปลี่ยนพื้นที่ค้นหางาน"><span class="pin">●</span><strong>${esc(state.location)}⌄</strong></button>`;
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
@@ -239,6 +244,7 @@ function renderSkeleton() {
     <section class="hero">
       <h1 class="sr-only">ค้นหางานที่ใช่ เริ่มอนาคตใหม่วันนี้</h1>
       <div class="search-row">
+        ${locationChip()}
         <label class="search-box">
           <span class="search-icon">${iconSearch()}</span>
           <input type="search" placeholder="กำลังโหลด…" disabled aria-label="กำลังโหลด">
@@ -312,10 +318,11 @@ function renderHome() {
     <section class="hero">
       <h1 class="sr-only">ค้นหางานที่ใช่ เริ่มอนาคตใหม่วันนี้</h1>
       <div class="search-row">
+        ${locationChip()}
         <label class="search-box">
           <span class="search-icon">${iconSearch()}</span>
           <input id="search" type="search" value="${esc(state.search)}"
-            placeholder="ตำแหน่ง, บริษัท หรือพื้นที่" aria-label="ค้นหางาน">
+            placeholder="ค้นหางาน บริษัท" aria-label="ค้นหางาน">
         </label>
         <button id="filters" class="filter-button" aria-label="กรองงาน">
           <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
@@ -500,7 +507,8 @@ function render() {
     btn.classList.toggle("active", btn.dataset.view === state.view)
   );
   // Update location button text
-  if (locationBtn) locationBtn.textContent = `${state.location}⌄`;
+  updateLocationLabel();
+  document.body.dataset.view = state.view;
 
   switch (state.view) {
     case "home":         return renderHome();
@@ -592,6 +600,7 @@ function showPlace(label) {
   const el = document.getElementById("place-label");
   if (!el) return;
   el.textContent = label ? `ตำแหน่งของคุณ: ${label}` : "";
+  document.querySelectorAll(".location").forEach((b) => { b.title = label ? `ตำแหน่งของคุณ: ${label}` : ""; });
   el.hidden = !label;
 }
 
@@ -622,7 +631,7 @@ function applyGpsDefaultLocation() {
       const province = nearestProvince(coords.latitude, coords.longitude);
       if (!province || province === state.location) return;
       state.location = province;
-      if (locationBtn) locationBtn.textContent = `${state.location}⌄`;
+      updateLocationLabel();
       render();
       showToast(`ใช้ตำแหน่งของคุณ: ${province}`);
       track("location_gps", { province });
@@ -663,7 +672,7 @@ function showLocationPicker() {
     if (!btn) return;
     state.location = btn.dataset.loc;
     try { localStorage.setItem(STORAGE_LOCATION_KEY, JSON.stringify({ value: state.location })); } catch { /* private mode */ }
-    if (locationBtn) locationBtn.textContent = `${state.location}⌄`;
+    updateLocationLabel();
     backdrop.classList.add("hidden");
     document.body.style.overflow = "";
     locSheet.remove();
@@ -1369,6 +1378,7 @@ async function loadLineState() {
 
 async function bootstrap() {
   state.view = viewFromUrl();
+  document.body.dataset.view = state.view;
   syncUrl(state.view, true);
   renderSkeleton();
 
