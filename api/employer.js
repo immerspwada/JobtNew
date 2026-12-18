@@ -83,6 +83,7 @@ function parseJob(input, employer) {
     .map(([, label]) => label);
   if (missing.length) return { error: `กรอกข้อมูลไม่ครบ: ${missing.join(", ")}` };
   if (!Number.isInteger(job.salary_min) || job.salary_min < 0) return { error: "เงินเดือนต่ำสุดไม่ถูกต้อง" };
+  if (job.salary_max > 1000000) return { error: "เงินเดือนสูงเกินจริง (ไม่เกิน 1,000,000 บาท/เดือน)" };
   if (!Number.isInteger(job.salary_max) || job.salary_max < job.salary_min)
     return { error: "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" };
 
@@ -301,7 +302,7 @@ module.exports = async function handler(req, res) {
         const { data: app } = await supabase
           .from("applications")
           .select("id, status, user_id, job_id")
-          .eq("id", body.id)
+          .eq("id", Number.isSafeInteger(Number(body.id)) ? Number(body.id) : -1)
           .maybeSingle();
         if (!app) return sendJson(res, 404, { error: "not_found" });
         const { data: job } = await supabase.from("jobs").select("owner_id").eq("id", app.job_id).maybeSingle();
