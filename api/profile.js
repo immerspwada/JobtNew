@@ -9,6 +9,7 @@
 const { getSupabase, sendJson } = require("./_db");
 const { decodeJpeg, pathsFor, upload, remove, signedUrl } = require("./_identity");
 const tickets = require("./_tickets");
+const { isLineFriend, LINE_OA_ADD_URL } = require("./_line");
 
 const MIN_SECONDS_BETWEEN_SUBMITS = 20;
 const digits = (v) => String(v || "").replace(/\D/g, "");
@@ -39,7 +40,7 @@ module.exports = async function handler(req, res) {
   try {
     const { data: p } = await supabase
       .from("profiles")
-      .select("full_name, phone, email, role, verification_status, verification_note, verification_submitted_at, selfie_path")
+      .select("full_name, phone, email, role, line_id, verification_status, verification_note, verification_submitted_at, selfie_path")
       .eq("id", uid)
       .maybeSingle();
     if (!p) return sendJson(res, 404, { error: "no_profile" });
@@ -48,6 +49,9 @@ module.exports = async function handler(req, res) {
       case "me":
         return sendJson(res, 200, {
           role: p.role,
+          // false = LINE linked but the OA isn't a friend yet, so status updates can't reach them.
+          lineFriend: await isLineFriend(supabase, p.line_id),
+          lineAddUrl: LINE_OA_ADD_URL,
           verification: {
             status: p.verification_status,
             note: p.verification_note,

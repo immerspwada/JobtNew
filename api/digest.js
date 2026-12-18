@@ -73,8 +73,8 @@ module.exports = async function handler(req, res) {
       const lines = Object.entries(perJob).map(([t, n]) => `• ${t} — ${n} คน`).join("\n");
       const r = await pushLine(supabase, lineOf[owner], `📬 มีผู้สมัครใหม่ ${ids.length} คน\n${lines}\n\nดูรายละเอียดและตอบรับได้ที่ ${SITE_URL}/employer`);
       if (r.sent) { sent++; applicants += ids.length; budget--; doneIds.push(...ids); }
-      else if (r.reason === "quota") break;
-      else if (r.reason === "rejected") doneIds.push(...ids); // e.g. employer never added the OA — don't retry forever
+      else if (["quota", "bad_token", "no_token"].includes(r.reason)) break; // nothing will get through today
+      else if (["not_friend", "rejected", "forbidden"].includes(r.reason)) doneIds.push(...ids); // e.g. employer never added the OA — don't retry forever
     }
 
     if (doneIds.length) {

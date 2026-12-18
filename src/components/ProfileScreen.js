@@ -47,6 +47,16 @@ export function renderMatchRow(job) {
 
 const legal = '<p class="legal-links"><a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></p>';
 
+/** Shown only when LINE is linked but the OA isn't a friend: without it, no result notifications arrive. */
+function lineFriendCard(v) {
+  if (!v || v.lineFriend !== false || !v.lineAddUrl) return "";
+  return `<a class="pf-notify" href="${esc(v.lineAddUrl)}" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span><b>รับแจ้งผลสมัครทาง LINE</b><small>เพิ่มเพื่อน LINE ของเรา แล้วนายจ้างตอบเมื่อไรจะเด้งแจ้งทันที</small></span>
+      <em>เพิ่มเพื่อน</em>
+    </a>`;
+}
+
 function verificationCard(v) {
   if (!v || !v.loaded) return "";
   const status = v.status || "none";
@@ -135,6 +145,7 @@ export function renderProfileScreen(profile, completionPct, lineState = {}) {
       <button class="pf-stat" data-goto="saved"><strong>${stats.saved}</strong><span>งานที่บันทึก</span></button>
     </div>
 
+    ${lineFriendCard(lineState.verification)}
     ${verificationCard(lineState.verification)}
 
     ${matches.length ? `<section class="pf-matches"><h3>งานที่ตรงกับคุณ</h3><p class="pf-sub">คัดจากตำแหน่งและพื้นที่ที่คุณกรอก</p><div class="pf-jobs" id="pf-jobs">${matches.map(renderMatchRow).join("")}</div>${moreMatches > 0 ? `<button class="pf-more" id="pf-more" data-more-matches="1">ดูงานที่ตรงกับคุณเพิ่ม <span>(${moreMatches})</span></button>` : ""}</section>` : ""}

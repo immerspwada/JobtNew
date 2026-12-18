@@ -1480,6 +1480,11 @@ body[data-view="profile"] .topbar { display: none; }
 /* Profile: missing-field chips, stats tiles, matched jobs */
 .pf-todo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pf-chip { border: 1px dashed var(--brand); background: var(--brand-softer); color: var(--brand-text); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pf-notify { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid #06c755; border-radius: 14px; background: #effaf3; color: inherit; text-decoration: none; }
+.pf-notify > svg { color: #06c755; flex: none; }
+.pf-notify span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pf-notify small { color: var(--muted, #667085); font-size: 13px; }
+.pf-notify em { font-style: normal; font-weight: 700; font-size: 14px; color: #fff; background: #06c755; padding: 8px 12px; border-radius: 999px; white-space: nowrap; }
 .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
 .pf-stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 6px; text-align: center; cursor: pointer; color: var(--ink); }
 .pf-stat strong { display: block; font-size: 22px; line-height: 1.2; }

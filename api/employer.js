@@ -12,7 +12,7 @@
  */
 
 const { getSupabase, sendJson } = require("./_db");
-const { APPLICATION_STATUSES, changeApplicationStatus } = require("./_line");
+const { APPLICATION_STATUSES, changeApplicationStatus, isLineFriend, LINE_OA_ADD_URL } = require("./_line");
 const { signedUrls, decodeJpeg } = require("./_identity");
 const crypto = require("node:crypto");
 
@@ -110,10 +110,12 @@ module.exports = async function handler(req, res) {
     if (body.action === "me") {
       const { data: profile } = await supabase
         .from("profiles")
-        .select("line_display_name, full_name, line_picture_url")
+        .select("line_display_name, full_name, line_picture_url, line_id")
         .eq("id", uid)
         .maybeSingle();
-      return sendJson(res, 200, { profile: profile || {}, employer: employer || null });
+      const lineFriend = await isLineFriend(supabase, profile?.line_id);
+      if (profile) delete profile.line_id;
+      return sendJson(res, 200, { profile: profile || {}, employer: employer || null, lineFriend, lineAddUrl: LINE_OA_ADD_URL });
     }
 
     if (body.action === "register") {

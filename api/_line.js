@@ -1,4 +1,5 @@
 /** Shared LINE + application-status helpers for /api/admin and /api/employer. */
+const SITE_URL = (process.env.SITE_URL || "https://jobt-new.vercel.app").replace(/\/$/, "");
 const APPLICATION_STATUSES = ["submitted", "reviewed", "interview", "accepted", "rejected"];
 
 
@@ -26,41 +27,86 @@ async function lineToken(supabase) {
   return data?.value || process.env.LINE_MESSAGING_TOKEN || "";
 }
 
-/** Push a text message through the LINE Messaging API. Never throws. */
+const LINE_TIMEOUT_MS = 5000;
+async function lineFetch(url, init = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), LINE_TIMEOUT_MS);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(timer); }
+}
+
+/** Why a push failed, in words the admin/employer can act on. */
+const PUSH_REASON = { 400: "not_friend", 401: "bad_token", 403: "forbidden", 429: "quota" };
+
+/**
+ * Push a text message through the LINE Messaging API. Never throws.
+ * One retry on a network error or LINE 5xx, with the same X-Line-Retry-Key so LINE never delivers it twice.
+ */
 async function pushLine(supabase, to, text) {
   const token = await lineToken(supabase);
   if (!token) return { sent: false, reason: "no_token" };
-  try {
-    const res = await fetch("https://api.line.me/v2/bot/message/push", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ to, messages: [{ type: "text", text }] }),
-    });
-    if (res.ok) return { sent: true };
-    const body = await res.json().catch(() => ({}));
-    console.error("[admin] LINE push failed", res.status, body.message);
-    return { sent: false, reason: res.status === 429 ? "quota" : "rejected" };
-  } catch (err) {
-    console.error("[admin] LINE push error", err.message);
-    return { sent: false, reason: "network" };
+  const retryKey = require("node:crypto").randomUUID();
+  const body = JSON.stringify({ to, messages: [{ type: "text", text: String(text).slice(0, 4900) }] });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await lineFetch("https://api.line.me/v2/bot/message/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "X-Line-Retry-Key": retryKey },
+        body,
+      });
+      if (res.ok || res.status === 409) return { sent: true }; // 409 = this retry key was already accepted
+      if (res.status >= 500 && attempt === 0) continue;
+      const err = await res.json().catch(() => ({}));
+      console.error("[line] push failed", res.status, err.message);
+      return { sent: false, reason: PUSH_REASON[res.status] || "rejected" };
+    } catch (err) {
+      if (attempt === 0 && err.name !== "AbortError") continue; // a quick blip is retried; a 5 s hang is not (Vercel time limit)
+      console.error("[line] push error", err.message);
+      return { sent: false, reason: "network" };
+    }
   }
+  return { sent: false, reason: "network" };
 }
 
+// The quota rarely changes and the admin overview refreshes every minute: ask LINE at most every 5 minutes.
+let quotaCache = { at: 0, value: null };
 async function lineQuota(supabase) {
+  if (Date.now() - quotaCache.at < 300000) return quotaCache.value;
   const token = await lineToken(supabase);
   if (!token) return null;
   try {
     const headers = { Authorization: `Bearer ${token}` };
     const [q, c] = await Promise.all([
-      fetch("https://api.line.me/v2/bot/message/quota", { headers }).then((r) => r.json()),
-      fetch("https://api.line.me/v2/bot/message/quota/consumption", { headers }).then((r) => r.json()),
+      lineFetch("https://api.line.me/v2/bot/message/quota", { headers }),
+      lineFetch("https://api.line.me/v2/bot/message/quota/consumption", { headers }),
     ]);
-    return { limit: q.type === "limited" ? q.value : null, used: c.totalUsage ?? null };
+    if (!q.ok || !c.ok) return { limit: null, used: null, error: q.status === 401 ? "bad_token" : "unavailable" };
+    const [qj, cj] = await Promise.all([q.json(), c.json()]);
+    quotaCache = { at: Date.now(), value: { limit: qj.type === "limited" ? qj.value : null, used: cj.totalUsage ?? null } };
+    return quotaCache.value;
   } catch {
     return null;
   }
 }
 
+const LINE_OA_ADD_URL = process.env.LINE_OA_ADD_URL || "https://line.me/R/ti/p/@065dwirp";
+
+/**
+ * Can the OA push to this LINE user? Only people who added the OA as a friend receive messages.
+ * true / false, or null when it can't be told (no token, LINE down). Never throws.
+ */
+async function isLineFriend(supabase, lineId) {
+  if (!lineId) return null;
+  const token = await lineToken(supabase);
+  if (!token) return null;
+  try {
+    const res = await lineFetch(`https://api.line.me/v2/bot/profile/${encodeURIComponent(lineId)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.status === 200) return true;
+    if (res.status === 404) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /** Change an application's status and notify the applicant on LINE (only on a real change). */
 async function changeApplicationStatus(supabase, app, status) {
@@ -78,14 +124,13 @@ async function changeApplicationStatus(supabase, app, status) {
       ? await pushLine(
           supabase,
           profile.line_id,
-          `🔔 อัปเดตใบสมัครงาน\nตำแหน่ง: ${job?.title || "-"}\nบริษัท: ${job?.company || "-"}\nสถานะ: ${STATUS_LABEL[status]}\n\n${STATUS_NOTE[status]}`
+          `🔔 อัปเดตใบสมัครงาน\nตำแหน่ง: ${job?.title || "-"}\nบริษัท: ${job?.company || "-"}\nสถานะ: ${STATUS_LABEL[status]}\n\n${STATUS_NOTE[status]}\n\nดูใบสมัครของคุณ: ${SITE_URL}/applications`
         )
       : { sent: false, reason: "no_line" };
   }
   return notify;
 }
 
-const SITE_URL = (process.env.SITE_URL || "https://jobt-new.vercel.app").replace(/\/$/, "");
 
 /** Push a text message to a user (by profile id) if they have LINE linked. Never throws. */
 async function notifyUser(supabase, userId, text) {
@@ -94,4 +139,4 @@ async function notifyUser(supabase, userId, text) {
   return pushLine(supabase, data.line_id, text);
 }
 
-module.exports = { SITE_URL, notifyUser, APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };
+module.exports = { LINE_OA_ADD_URL, isLineFriend, SITE_URL, notifyUser, APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };

@@ -1253,8 +1253,8 @@ async function loadVerificationInner() {
     return;
   }
   try {
-    const { verification, role } = await profileApi("me");
-    state.verification = { role, loaded: true, status: verification.status, note: verification.note, selfieUrl: verification.selfieUrl };
+    const { verification, role, lineFriend, lineAddUrl } = await profileApi("me");
+    state.verification = { role, loaded: true, status: verification.status, note: verification.note, selfieUrl: verification.selfieUrl, lineFriend, lineAddUrl };
   } catch (err) {
     console.warn("[verify] load failed:", err.message);
   }

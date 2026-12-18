@@ -432,7 +432,7 @@ module.exports = async function handler(req, res) {
           supabase,
           id,
           approve
-            ? "✅ ยืนยันตัวตนสำเร็จ\nคุณสมัครงานบน JobThai Go ได้เต็มรูปแบบแล้ว"
+            ? `✅ ยืนยันตัวตนสำเร็จ\nใบสมัครของคุณจะมีป้ายยืนยันตัวตน และขึ้นก่อนในรายชื่อผู้สมัครของนายจ้าง\n${SITE_URL}`
             : `⚠️ ยืนยันตัวตนไม่ผ่าน\nเหตุผล: ${note}\nส่งรูปใหม่ได้ที่หน้าโปรไฟล์ ${SITE_URL}/profile`
         );
         return sendJson(res, 200, { ok: true, notify });

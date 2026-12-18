@@ -949,7 +949,7 @@ const paintJobs = () => {
       if (!sel) return;
       try {
         const r = await api("applications.setStatus", { id: sel.dataset.app, status: sel.value });
-        const why = { no_line: "ผู้สมัครไม่ได้ผูก LINE", rejected: "ผู้สมัครยังไม่ได้เพิ่มเพื่อนบัญชี LINE OA", quota: "โควตาข้อความ LINE เต็ม", no_token: "ยังไม่ได้ตั้งค่า LINE Messaging", network: "เชื่อมต่อ LINE ไม่ได้" };
+        const why = { no_line: "ผู้สมัครไม่ได้ผูก LINE", not_friend: "ผู้สมัครยังไม่ได้เพิ่มเพื่อนบัญชี LINE OA", rejected: "LINE ไม่รับข้อความ", bad_token: "LINE Messaging token ไม่ถูกต้อง (ตั้งค่าใหม่ที่หน้าตั้งค่า)", forbidden: "บัญชี LINE OA ไม่มีสิทธิ์ส่ง", quota: "โควตาข้อความ LINE เต็ม", no_token: "ยังไม่ได้ตั้งค่า LINE Messaging", network: "เชื่อมต่อ LINE ไม่ได้" };
         toast("อัปเดตสถานะแล้ว" + (r.notify.sent ? " · ส่งแจ้งเตือน LINE แล้ว" : r.notify.reason === "unchanged" ? "" : ` · ไม่ได้ส่ง LINE (${why[r.notify.reason] || r.notify.reason})`));
       }
       catch (err) { toast(err.message); await views.applications(); }
