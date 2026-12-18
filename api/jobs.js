@@ -3,7 +3,9 @@ const { getSupabase, jobsSeed, sendJson } = require("./_db.js");
 // This route uses the service-role client (bypasses RLS), so it must apply the public-visibility
 // rule itself: only published, unexpired jobs, and never internal columns.
 const PUBLIC_COLUMNS =
-  "id, title, company, logo, salary, salary_min, salary_max, location, mode, category, tags, description, requirements, employer_id, created_at";
+  "id, title, company, logo, salary, salary_min, salary_max, location, mode, category, tags, description, requirements, employer_id, created_at, expires_at";
+// expires_at is public on purpose: the page (and its saved copy of the list) hides a job the moment it expires,
+// instead of showing it until the next refresh and then refusing the application.
 const openJobs = (q) =>
   q.eq("status", "published").or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
