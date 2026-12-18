@@ -7,6 +7,8 @@
  * @module components/JobDetailSheet
  */
 
+import { MODE_TH, modeLabel, postedLabel, closingLabel } from "../lib/jobInfo.js";
+
 const esc = (v) =>
   String(v).replace(
     /[&<>"']/g,
@@ -25,9 +27,12 @@ const iconSave = () =>
  * @returns {string} HTML string safe to assign to element.innerHTML
  */
 export function renderJobDetailSheet(job, saved, applied) {
-  const requirementsList = Array.isArray(job.requirements)
-    ? job.requirements.map((r) => `<li>${esc(r)}</li>`).join("")
-    : "";
+  const requirements = Array.isArray(job.requirements) ? job.requirements.filter(Boolean) : [];
+  const requirementsList = requirements.map((r) => `<li>${esc(r)}</li>`).join("");
+  // Facts people ask first: type of hire and field. When it went up and until when: is it still worth applying?
+  const facts = [...(job.tags || []).filter((t) => !MODE_TH[t]).slice(0, 3), job.category].filter(Boolean);
+  const posted = postedLabel(job);
+  const dates = [posted && `ลงประกาศ ${posted}`, closingLabel(job)].filter(Boolean);
 
   const applyBtn = applied
     ? `<button class="primary" disabled style="opacity:.6;cursor:default">สมัครงานนี้แล้ว</button>`
@@ -40,16 +45,17 @@ export function renderJobDetailSheet(job, saved, applied) {
       <div>
         <h2>${esc(job.title)}</h2>
         <p>${esc(job.company)}${job.employer_id ? ' <span class="verified">✓ นายจ้างยืนยันแล้ว</span>' : ""}</p>
-        <p class="detail-meta">${esc(job.location)} · ${esc(job.mode)}</p>
+        <p class="detail-meta">${esc(job.location)} · ${esc(modeLabel(job.mode))}</p>
       </div>
     </div>
     ${Array.isArray(job.photos) && job.photos.length ? `<div class="shop-photos">${job.photos.map((u) => `<img src="${esc(u)}" alt="รูปร้าน" loading="lazy">`).join("")}</div>` : ""}
     <div class="detail-pay">${esc(job.salary)}</div>
+    ${facts.length ? `<div class="detail-facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div>` : ""}
     <div class="description">
       <h3>รายละเอียดงาน</h3>
       <p>${esc(job.description)}</p>
-      <h3>คุณสมบัติ</h3>
-      <ul>${requirementsList}</ul>
+      ${requirementsList ? `<h3>คุณสมบัติ</h3><ul>${requirementsList}</ul>` : ""}
+      ${dates.length ? `<p class="detail-dates">${esc(dates.join(" · "))}</p>` : ""}
     </div>
     <div class="sheet-actions">
       <button class="save-large save ${saved ? "saved" : ""}" data-save="${esc(job.id)}"

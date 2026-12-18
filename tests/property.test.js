@@ -1,3 +1,4 @@
+import { modeLabel, tagLabel } from '../src/lib/jobInfo.js';
 /**
  * Property-Based Tests for JobThai Go
  *
@@ -70,20 +71,20 @@ test('Property 4: job detail sheet displays all required fields for every job', 
     assert.ok(html.includes(job.company), `Missing company for ${job.id}`);
     assert.ok(html.includes(job.salary),  `Missing salary for ${job.id}`);
     assert.ok(html.includes(job.location),`Missing location for ${job.id}`);
-    assert.ok(html.includes(job.mode),    `Missing mode for ${job.id}`);
+    assert.ok(html.includes(modeLabel(job.mode)), `Missing work mode (in Thai) for ${job.id}`);
     assert.ok(html.length > 200,          `Detail sheet too short for ${job.id}`);
   }
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Property 5 — Job Tag Rendering Completeness
-// For any job, card must include all tags
+// For any job, the card shows its first 3 tags (work mode in Thai) — a short card stays readable
 // ─────────────────────────────────────────────────────────────────────────────
-test('Property 5: job card renders all tags for every job', () => {
+test('Property 5: job card renders its first three tags for every job', () => {
   for (const job of jobsSeed) {
     const html = renderCard(job, false, false);
-    for (const tag of job.tags) {
-      assert.ok(html.includes(tag), `Missing tag "${tag}" for ${job.id}`);
+    for (const tag of job.tags.slice(0, 3)) {
+      assert.ok(html.includes(tagLabel(tag)), `Missing tag "${tag}" for ${job.id}`);
     }
   }
 });

@@ -1548,3 +1548,12 @@ body[data-view="profile"] .topbar { display: none; }
 /* "More jobs are hidden by your filters" line under the job list */
 .hidden-note { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:4px 0 16px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--muted); font-size:14px; line-height:1.5; }
 .hidden-note .secondary { min-height:40px; }
+
+/* Job freshness, facts and dates (card + detail) */
+.new-badge { display:inline-block; padding:1px 8px; border-radius:8px; background:var(--brand-soft); color:var(--brand-text); font-weight:600; font-size:12px; }
+.detail-facts { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
+.detail-facts span { padding:4px 10px; border:1px solid var(--line); border-radius:999px; font-size:13px; color:var(--ink); background:var(--card); }
+.detail-dates { margin-top:16px; color:var(--muted); font-size:13px; }
+.empty-actions { margin-top:16px; display:flex; justify-content:center; }
+.empty-actions .primary { min-height:44px; padding:0 24px; }
+.sheet:focus, [role="dialog"]:focus { outline:none; }

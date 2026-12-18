@@ -317,7 +317,7 @@
     // ── Screens ──
     function showLogin(msg = "") {
       $("#logout").classList.add("hidden");
-      app.innerHTML = `<div class="landing"><h1>ลงประกาศหางานฟรี</h1>
+      app.innerHTML = `<div class="landing"><h1>ลงประกาศหาคนทำงาน</h1>
         <p class="muted">ถึงคนหางานใน ปัตตานี ยะลา นราธิวาส ผู้สมัครติดต่อคุณผ่าน LINE</p>
         <ol class="flow"><li><b>กรอกข้อมูลร้านและงานแรก</b><span>5 ขั้นตอนสั้นๆ ในครั้งเดียว</span></li>
           <li><b>แอดมินตรวจสอบ</b><span>ภายใน 1 วันทำการ แจ้งผลทาง LINE</span></li>
@@ -439,6 +439,13 @@
       const banner = st === "approved" ? "" : st === "suspended"
         ? `<div class="note bad"><b>บัญชีถูกระงับ</b><br>ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล${me.employer.review_note ? `<br>เหตุผล: ${esc(me.employer.review_note)}` : ""}</div>`
         : `<div class="note"><b>แอดมินกำลังตรวจสอบร้าน${jobs.length ? "และงานแรก" : ""}ของคุณ</b><br>แจ้งผลทาง LINE ภายใน 1 วันทำการ · ${jobs.length ? "อนุมัติแล้วงานขึ้นหน้าเว็บทันที แก้ไขงานได้ระหว่างรอ" : "ใส่งานแรกไว้เลย จะได้ขึ้นหน้าเว็บพร้อมกันตอนอนุมัติ"}${me.employer.review_note ? `<br>${esc(me.employer.review_note)}` : ""}<br><button type="button" class="linkbtn" id="recheck">ตรวจสอบสถานะอีกครั้ง</button></div>`;
+      if (!jobs.length && st === "approved") {
+        panel.innerHTML = `<div class="card center"><h2>ลงประกาศงานแรกของคุณ</h2>
+          <p class="muted">ใช้เวลาไม่ถึง 2 นาที แอดมินตรวจแล้วงานขึ้นหน้าเว็บ ผู้สมัครติดต่อคุณผ่านเบอร์โทรและ LINE</p>
+          <button class="btn primary wide" id="new-job">+ ลงประกาศงาน</button></div>`;
+        panel.onclick = (e) => { if (e.target.closest("#new-job")) showJobForm(); };
+        return;
+      }
       panel.innerHTML = `${banner}
         <h2 class="hsec">ต้องดำเนินการ</h2>
         ${todo.length ? `<div class="todo">${todo.map((x, i) => `<button type="button" data-todo="${i}"><span>${esc(x.t)}</span><i>›</i></button>`).join("")}</div>` : `<p class="muted okline">✓ ไม่มีงานค้าง ทุกอย่างเรียบร้อย</p>`}

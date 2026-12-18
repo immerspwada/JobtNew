@@ -35,7 +35,8 @@ export function renderApplicationsScreen(applications, getJob) {
       <div class="empty">
         <div class="circle">${ICONS.doc}</div>
         <h2>ยังไม่มีใบสมัคร</h2>
-        <p>งานใหม่รอให้คุณส่งใบสมัครแรกอยู่</p>
+        <p>เลือกงานที่สนใจ แล้วกด "สมัครด่วน" ใช้เวลาไม่ถึงนาที</p>
+        <div class="empty-actions"><button class="primary" data-goto="home">ดูงานทั้งหมด</button></div>
       </div>`;
   }
 

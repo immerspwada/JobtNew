@@ -1,3 +1,4 @@
+import { modeLabel, tagLabel } from '../src/lib/jobInfo.js';
 /**
  * Integration tests — render paths that remain active in the app.
  */
@@ -147,11 +148,11 @@ test('job card shows saved state when saved', () => {
   assert.ok(html.includes('นำออกจากงานที่บันทึก'));
 });
 
-test('job card renders all tags', () => {
+test('job card renders its first three tags', () => {
   reset();
   const job = jobsSeed[0];
   const html = renderCard(job, false, false);
-  job.tags.forEach((tag) => assert.ok(html.includes(tag)));
+  job.tags.slice(0, 3).forEach((tag) => assert.ok(html.includes(tagLabel(tag))));
 });
 
 test('main.js defines the filter-sheet option lists (regression: filter button once threw ReferenceError)', async () => {

@@ -13,6 +13,8 @@ const esc = (v) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
   );
 
+import { tagLabel, isNewJob } from "../lib/jobInfo.js";
+
 const iconSave = () =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`;
 
@@ -25,7 +27,12 @@ const iconSave = () =>
  * @returns {string} HTML string safe to assign to element.innerHTML
  */
 export function renderCard(job, saved, applied) {
-  const meta = [...job.tags.map((t) => esc(t)), ...(applied ? ['<span class="applied-badge">สมัครแล้ว</span>'] : [])].join(" · ");
+  // Card stays short: a "ใหม่" badge for jobs posted today/yesterday; the exact date is in the detail sheet.
+  const meta = [
+    ...(isNewJob(job) && !applied ? ['<span class="new-badge">ใหม่</span>'] : []),
+    ...(job.tags || []).slice(0, 3).map((t) => esc(tagLabel(t))),
+    ...(applied ? ['<span class="applied-badge">สมัครแล้ว</span>'] : []),
+  ].join(" · ");
 
   // The whole card opens the job detail (where the single "apply" button lives); only "save" is a separate control.
   return `

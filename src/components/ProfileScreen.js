@@ -30,7 +30,7 @@ function row(href, icon, title, sub) {
 function linkList(v) {
   const isEmployer = v && v.role === "employer";
   return `<nav class="pf-list" aria-label="เมนูอื่น ๆ">
-    ${row("/employer", ICON.store, isEmployer ? "สถานะประกาศงานของคุณ" : "เป็นนายจ้าง? ลงประกาศหางาน", isEmployer ? "ผู้สมัครใหม่ ผลการตรวจสอบ และงานที่ต้องดำเนินการ" : "หาคนทำงานในชายแดนใต้ได้ทันที")}
+    ${row("/employer", ICON.store, isEmployer ? "สถานะประกาศงานของคุณ" : "เป็นนายจ้าง? ลงประกาศหางาน", isEmployer ? "ผู้สมัครใหม่ ผลการตรวจสอบ และงานที่ต้องดำเนินการ" : "กรอกข้อมูลร้านและงานแรก แอดมินตรวจแล้วขึ้นหน้าเว็บ")}
     ${row("/support", ICON.help, "แจ้งปัญหา / ติดต่อแอดมิน", "ส่งเรื่องแล้วรอรับคำตอบทาง LINE")}
   </nav>`;
 }

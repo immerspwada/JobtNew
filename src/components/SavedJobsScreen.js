@@ -28,7 +28,8 @@ export function renderSavedJobsScreen(savedJobs, savedIds, appliedIds) {
     : `<div class="empty">
          <div class="circle">${ICONS.bookmark}</div>
          <h2>ยังไม่มีงานที่บันทึก</h2>
-         <p>แตะไอคอนบันทึกบนงานที่สนใจ</p>
+         <p>แตะไอคอนบันทึกบนงานที่สนใจ แล้วกลับมาดูได้ที่นี่</p>
+         <div class="empty-actions"><button class="primary" data-goto="home">ดูงานทั้งหมด</button></div>
        </div>`;
 
   return `

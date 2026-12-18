@@ -169,10 +169,11 @@ function openLayer(layer) {
   backdrop.classList.remove("hidden");
   layer.classList.remove("hidden");
   document.body.style.overflow = "hidden";
-  // Focus trap: focus first focusable element
+  // Move focus into the sheet itself (screen readers start at its top), not onto its first control:
+  // focusing a button made it look selected, and focusing a pre-filled field popped the phone keyboard over the form.
   setTimeout(() => {
-    const first = layer.querySelector("button, input, select, textarea, [tabindex]");
-    if (first) first.focus();
+    if (!layer.hasAttribute("tabindex")) layer.setAttribute("tabindex", "-1");
+    layer.focus({ preventScroll: true });
   }, 200);
 }
 
