@@ -139,7 +139,22 @@
     @media (min-width:900px) { .bc-send { bottom:0; } }
     .bc-send .btn { flex:1; min-height:48px; }
     .bc-hist { margin-top:24px; }
-    .rv-sub { margin:16px 0 8px; font-size:15px; }
+    .role-dlg { max-width:420px; width:calc(100% - 32px); border:0; border-radius:16px; padding:20px; }
+    .role-dlg::backdrop { background:rgba(0,0,0,.45); }
+    .role-who { display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+    .role-who h3 { margin:0; font-size:18px; }
+    .role-who p { margin:2px 0 0; }
+    .role-warn { background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:12px; padding:12px; font-size:14px; line-height:1.55; margin-bottom:14px; }
+    .role-warn ul { margin:6px 0 0; padding-left:18px; }
+    #role-form label { display:block; font-size:14px; margin-bottom:6px; }
+    #role-input { width:100%; box-sizing:border-box; font:inherit; min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; }
+    #role-input:focus { outline:none; border-color:#ef4444; }
+    .role-bar { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+    .role-bar .btn { min-height:44px; }
+    .btn.danger-solid { background:#dc2626; border-color:#dc2626; color:#fff; }
+    .btn.danger-solid:disabled { background:#fca5a5; border-color:#fca5a5; cursor:not-allowed; }
+    .btn.quiet { font-size:13px; padding:8px 12px; color:var(--muted); }
+    .rv-h4 { margin:16px 0 8px; font-size:15px; }
     .rv-job { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
     .rv-job p { margin:8px 0 0; font-size:14px; line-height:1.55; }
     .rv-job ul { margin:6px 0 0; padding-left:18px; font-size:14px; }
@@ -319,6 +334,15 @@
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="ask-cancel">ยกเลิก</button><button class="btn primary" value="ok">ตกลง</button></div>
     </form>
   </dialog>
+  <dialog id="role-dialog" class="role-dlg" aria-labelledby="role-title">
+    <form id="role-form" method="dialog">
+      <div class="role-who"><span id="role-pic"></span><div><h3 id="role-title"></h3><p id="role-name" class="muted-s"></p></div></div>
+      <div id="role-warn" class="role-warn"></div>
+      <label for="role-input" id="role-label"></label>
+      <input id="role-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="role-bar"><button type="button" class="btn" id="role-cancel">ยกเลิก</button><button class="btn danger-solid" id="role-ok" value="ok" disabled></button></div>
+    </form>
+  </dialog>
   <dialog id="job-dialog">
     <form id="job-form" method="dialog">
       <h3 id="job-dialog-title">เพิ่มงาน</h3>
@@ -485,6 +509,28 @@
       dlg.onclose = () => resolve(result);
       dlg.showModal();
       input.focus();
+    });
+
+    // Admin rights open everything, so changing them needs a deliberate, typed confirmation (never one tap).
+    // The server checks the same phrase, so a stray click or a scripted call can't skip this step.
+    const confirmRole = ({ make, name, pic }) => new Promise((resolve) => {
+      const dlg = $("#role-dialog"), input = $("#role-input"), ok = $("#role-ok");
+      const phrase = make ? "ตั้งแอดมิน" : "ถอนสิทธิ์";
+      $("#role-pic").innerHTML = pic ? `<img class="avatar" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : `<div class="avatar">${esc((name || "?").slice(0, 1))}</div>`;
+      $("#role-title").textContent = make ? "ตั้งเป็นแอดมิน?" : "ถอนสิทธิ์แอดมิน?";
+      $("#role-name").textContent = name || "ผู้ใช้";
+      $("#role-warn").innerHTML = make
+        ? `<b>คนนี้จะทำได้ทุกอย่างเหมือนคุณ</b><ul><li>เห็นชื่อ เบอร์โทร และบัตรยืนยันตัวตนของผู้ใช้ทุกคน</li><li>อนุมัติ ปิด และลบงานหรือร้านค้า</li><li>ส่งข้อความ LINE ถึงผู้ใช้ทุกคน</li><li>ตั้งหรือถอนแอดมินคนอื่น</li></ul>ตั้งเฉพาะคนที่คุณรู้จักตัวจริงและไว้ใจเท่านั้น`
+        : `คนนี้จะเข้าหน้าแอดมินไม่ได้อีก ตั้งกลับได้ภายหลัง`;
+      $("#role-label").innerHTML = `พิมพ์คำว่า <b>${phrase}</b> เพื่อยืนยัน`;
+      input.value = ""; ok.disabled = true; ok.textContent = make ? "ตั้งเป็นแอดมิน" : "ถอนสิทธิ์";
+      input.oninput = () => { ok.disabled = input.value.trim() !== phrase; };
+      let result = null;
+      $("#role-form").onsubmit = (e) => { if (input.value.trim() !== phrase) { e.preventDefault(); return; } result = phrase; };
+      $("#role-cancel").onclick = () => dlg.close();
+      dlg.onclose = () => resolve(result);
+      dlg.showModal();
+      $("#role-cancel").focus(); // the safe choice has focus, not the input or the confirm button
     });
 
     $("#pw-btn").onclick = async () => {
@@ -670,7 +716,7 @@
       await refresh();
     };
     // A new shop's first job is reviewed on the shop sheet and goes live with the shop's approval.
-    const firstJobsHtml = (list) => list.length ? `<h4 class="rv-sub">งานที่จะขึ้นเว็บพร้อมอนุมัติ</h4>${list.map((j) => `<div class="rv-job"><b>${esc(j.title)}</b>
+    const firstJobsHtml = (list) => list.length ? `<h4 class="rv-h4">งานที่จะขึ้นเว็บพร้อมอนุมัติ</h4>${list.map((j) => `<div class="rv-job"><b>${esc(j.title)}</b>
       <div class="muted-s">${esc(j.category)} · ${esc(j.location)} · ${esc(j.salary)}</div>
       <p class="pre">${esc(j.description)}</p>${(j.requirements || []).length ? `<ul>${j.requirements.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}</div>`).join("")}` : "";
 
@@ -982,7 +1028,7 @@
         <button class="btn" data-upage="${usersPage - 1}" ${usersPage === 0 ? "disabled" : ""}>‹ ก่อนหน้า</button>
         <span>หน้า ${usersPage + 1} / ${pages}</span>
         <button class="btn" data-upage="${usersPage + 1}" ${usersPage >= pages - 1 ? "disabled" : ""}>ถัดไป ›</button></div>`;
-      view.innerHTML = `<div class="head2"><div><h2>ผู้ใช้ ${total} คน</h2><p>ตั้งหรือถอนสิทธิ์ผู้ดูแลได้ที่ปุ่มของแต่ละคน</p></div></div>` +
+      view.innerHTML = `<div class="head2"><div><h2>ผู้ใช้ ${total} คน</h2><p>สิทธิ์แอดมินเปิดดูข้อมูลทุกคนได้ ทุกการเปลี่ยนต้องพิมพ์ยืนยันและถูกบันทึกไว้</p></div></div>` +
         chipbar("users", [["line", "ล็อกอิน LINE แล้ว"], ["all", "ทั้งหมด (รวมผู้เยี่ยมชม)"]], usersLineOnly ? "line" : "all") +
         searchBox("users-search", "ค้นหาชื่อ เบอร์โทร หรืออีเมล", usersQuery) +
         (users.length ? "" : `<div class="empty">${usersQuery ? "ไม่พบผู้ใช้ที่ตรงกับคำค้น" : "ไม่พบผู้ใช้"}</div>`) +
@@ -999,7 +1045,7 @@
               <div class="meta">สมัครสมาชิก ${esc(new Date(u.created_at).toLocaleString("th-TH"))}</div>
             </div>
             <div class="actions">
-              ${u.line_id && !isMe ? `<button class="btn" data-admin="${esc(u.id)}" data-make="${u.is_admin ? 0 : 1}">${u.is_admin ? "ถอนสิทธิ์ Admin" : "ตั้งเป็น Admin"}</button>` : ""}
+              ${u.line_id && !isMe ? `<button class="btn quiet" data-admin="${esc(u.id)}" data-make="${u.is_admin ? 0 : 1}" data-name="${esc(name)}" data-pic="${esc(u.line_picture_url || "")}">${u.is_admin ? "ถอนสิทธิ์ Admin…" : "สิทธิ์ Admin…"}</button>` : ""}
             </div>
           </div>`;
         }).join("") + (pages > 1 ? pager : "");
@@ -1359,9 +1405,13 @@
       const adm = e.target.closest("[data-admin]");
       if (adm) {
         const make = adm.dataset.make === "1";
-        if (!confirm(make ? "ตั้งผู้ใช้นี้เป็นผู้ดูแลระบบ?" : "ถอนสิทธิ์ผู้ดูแลระบบของผู้ใช้นี้?")) return;
-        try { await api("users.setAdmin", { id: adm.dataset.admin, isAdmin: make }); toast("อัปเดตสิทธิ์แล้ว"); await views.users(); }
-        catch (err) { toast(err.message); }
+        const confirmText = await confirmRole({ make, name: adm.dataset.name, pic: adm.dataset.pic });
+        if (!confirmText) return;
+        try {
+          await api("users.setAdmin", { id: adm.dataset.admin, isAdmin: make, confirm: confirmText });
+          toast(make ? `ตั้ง ${adm.dataset.name} เป็นแอดมินแล้ว` : `ถอนสิทธิ์แอดมินของ ${adm.dataset.name} แล้ว`);
+          await views.users();
+        } catch (err) { toast(err.message); }
       }
     });
 

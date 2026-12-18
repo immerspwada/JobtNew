@@ -20,6 +20,14 @@ const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQ
 const notify = require("./_notify");
 const broadcast = require("./_broadcast");
 const { withVisibility } = require("./_visibility");
+
+const ADMIN_GRANT_PHRASE = "ตั้งแอดมิน";
+const ADMIN_REVOKE_PHRASE = "ถอนสิทธิ์";
+const ADMIN_LOG_KEY = "admin_role_log";
+async function readJsonConfig(supabase, key) {
+  const { data } = await supabase.from("app_config").select("value").eq("key", key).maybeSingle();
+  try { const v = JSON.parse(data?.value || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
 const { sendEventToUser } = notify;
 
 async function requireAdmin(req, supabase) {
@@ -536,16 +544,39 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 200, { users: data, total: count || 0, page, pageSize: PAGE_SIZE });
       }
 
+      // Admin rights open everything (all users' phones and ID cards, jobs, LINE to everyone, other admins),
+      // so a change needs the typed phrase from the confirm dialog, a real signed-in person as target,
+      // never the caller and never the last admin; every change is logged.
       case "users.setAdmin": {
-        if (body.id === auth.user.id)
+        const make = body.isAdmin === true;
+        const phrase = make ? ADMIN_GRANT_PHRASE : ADMIN_REVOKE_PHRASE;
+        if (String(body.confirm || "").trim() !== phrase)
+          return sendJson(res, 400, { error: "confirm_required", message: `พิมพ์คำว่า “${phrase}” เพื่อยืนยัน` });
+        const targetId = str(body.id, 60);
+        if (targetId === auth.user.id)
           return sendJson(res, 400, { error: "invalid_input", message: "ไม่สามารถเปลี่ยนสิทธิ์ของตัวเองได้" });
-        const { error } = await supabase
-          .from("profiles")
-          .update({ is_admin: Boolean(body.isAdmin) })
-          .eq("id", body.id);
+        const { data: target } = await supabase.from("profiles")
+          .select("id, is_admin, line_id, email, line_display_name, full_name").eq("id", targetId).maybeSingle();
+        if (!target) return sendJson(res, 404, { error: "not_found", message: "ไม่พบผู้ใช้" });
+        if (make && !target.line_id && !target.email)
+          return sendJson(res, 400, { error: "invalid_input", message: "ตั้งเป็นแอดมินได้เฉพาะผู้ใช้ที่ล็อกอินแล้ว" });
+        if (target.is_admin === make) return sendJson(res, 200, { ok: true, unchanged: true });
+        if (!make) {
+          const { count } = await supabase.from("profiles").select("id", { count: "exact", head: true }).eq("is_admin", true);
+          if ((count || 0) <= 1) return sendJson(res, 400, { error: "last_admin", message: "ต้องมีแอดมินอย่างน้อย 1 คน" });
+        }
+        const { error } = await supabase.from("profiles").update({ is_admin: make }).eq("id", targetId);
         if (error) throw error;
+        const name = target.line_display_name || target.full_name || target.email || "ผู้ใช้";
+        const log = await readJsonConfig(supabase, ADMIN_LOG_KEY);
+        log.unshift({ at: new Date().toISOString(), by: auth.user.id, byName: auth.profile?.line_display_name || auth.profile?.full_name || auth.user.email || "", target: targetId, targetName: name, make });
+        await supabase.from("app_config").upsert({ key: ADMIN_LOG_KEY, value: JSON.stringify(log.slice(0, 100)), updated_by: auth.user.id }, { onConflict: "key" });
+        console.warn("[admin] role change", { by: auth.user.id, target: targetId, make });
         return sendJson(res, 200, { ok: true });
       }
+
+      case "users.adminLog":
+        return sendJson(res, 200, { log: (await readJsonConfig(supabase, ADMIN_LOG_KEY)).slice(0, 30) });
 
       default:
         return sendJson(res, 400, { error: "unknown_action" });
