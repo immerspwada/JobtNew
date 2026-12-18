@@ -634,6 +634,8 @@ async function openSharedJob() {
 
 function showDetail(job) {
   if (!job) return;
+  // Count a view only when the sheet opens (not when it re-renders after "save").
+  if (jobSheet.classList.contains("hidden") || state.selectedJob?.id !== job.id) track("job_view", { jobId: job.id });
   state.selectedJob = job;
   const saved = state.saved.includes(job.id);
   const applied = state.applications.some((a) => a.jobId === job.id);
@@ -938,6 +940,7 @@ async function startApply(job) {
   if (!job) return;
   if (!isOpenJob(job)) { showToast("ประกาศนี้ปิดรับสมัครแล้ว"); return; }
   if ((await jobStillOpen(job.id)) === false) { dropClosedJob(job.id); return; }
+  track("apply_start", { jobId: job.id });
   // Don't mistake "login still loading" for "not logged in".
   await Promise.race([authReadyPromise, new Promise((r) => setTimeout(r, 6000))]);
   if (!isRealUser(getSession())) {
@@ -984,7 +987,9 @@ function renderApplyStep() {
       <div class="field"><textarea id="cover" maxlength="500" placeholder="เช่น มีประสบการณ์ขายหน้าร้าน 2 ปี บ้านอยู่ใกล้ร้าน">${esc(state.draft.cover)}</textarea></div>
     </details>
     ${verified ? "" : `<p class="field-hint qa-tip">ยืนยันตัวตนที่หน้าโปรไฟล์ภายหลังได้ ผู้สมัครที่ยืนยันแล้วจะมีป้ายและขึ้นก่อนในรายชื่อของนายจ้าง</p>`}
-    <p class="consent-note">เมื่อกดส่ง ถือว่าคุณยอมรับ<a href="/terms" target="_blank" rel="noopener">ข้อกำหนดการใช้งาน</a> และให้นายจ้างเห็นชื่อและเบอร์โทรของคุณ</p>
+    <label class="consent-check apply-consent"><input type="checkbox" id="apply-consent">
+      <span>ฉันยินยอมให้นายจ้างของงานนี้เห็นชื่อ เบอร์โทร และข้อความของฉัน เพื่อติดต่อเรื่องงาน ตาม<a href="/terms" target="_blank" rel="noopener">ข้อกำหนด</a>และ<a href="/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a></span>
+    </label>
     <div class="apply-nav">
       <button class="secondary" id="cancel-apply">ยกเลิก</button>
       <button class="primary apply-next-btn" id="next-apply">ส่งใบสมัคร</button>
@@ -1178,6 +1183,7 @@ document.addEventListener("click", async (e) => {
         { requireName: true, requireEmail: false, requirePhone: true }
       );
       if (validationError) { showToast(validationError); return; }
+      if (!document.getElementById("apply-consent")?.checked) { showToast("กรุณาติ๊กยินยอมก่อนส่งใบสมัคร"); return; }
       persistProfile({ name, phone }); // next application is pre-filled
       state.draft.cover = cleanText(document.getElementById("cover")?.value).slice(0, 500);
       if (!isRealUser(getSession())) { renderApplyLoginGate(state.selectedJob); return; }
@@ -1479,6 +1485,18 @@ async function loadLineState() {
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 
+/** One "visit" per page load: where the visitor came from (no personal data). */
+function trackVisit() {
+  const q = new URLSearchParams(location.search);
+  let from = "";
+  try { from = document.referrer ? new URL(document.referrer).hostname : ""; } catch { /* bad referrer */ }
+  track("visit", {
+    view: state.view,
+    source: q.get("utm_source") || (/\bLine\//i.test(navigator.userAgent) ? "line_app" : from || "direct"),
+    sharedJob: q.has("job"),
+  });
+}
+
 async function bootstrap() {
   state.view = viewFromUrl();
   document.body.dataset.view = state.view;
@@ -1496,6 +1514,7 @@ async function bootstrap() {
     }
   } catch { /* ignore a corrupt cache */ }
   const jobsRequest = jobService.listJobs().then((jobs) => ({ jobs }), (err) => ({ err }));
+  trackVisit();
 
   // 1. Load runtime config — must complete before any Supabase call
   await loadConfig();

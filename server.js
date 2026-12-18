@@ -137,7 +137,7 @@ function serveRuntimeConfig(response) {
     supabaseUrl: process.env.SUPABASE_URL || "",
     supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || "",
     liffId: process.env.LIFF_ID || "",
-    analyticsEnabled: false,
+    analyticsEnabled: true, // local events are stored with dev=true
     errorTrackingEnabled: false
   };
   response.writeHead(200, {

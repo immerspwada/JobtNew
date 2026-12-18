@@ -3,7 +3,7 @@
   Admin Configuration Page (Standalone)
   
   This page is separate from the main SPA and can be accessed directly at /admin
-  It allows setting up LINE LIFF credentials without requiring authentication.
+  It sets the LINE LIFF credentials. Admins only: the API answers 403 to anyone else.
   
   Local: http://localhost:4173/admin
   Production: https://jobt-th-git-master-immerspwadas-projects.vercel.app/admin
@@ -116,13 +116,16 @@
     // For production: use Supabase client
     if (!isLocalMode && cfg.supabaseUrl && cfg.supabasePublishableKey) {
       supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, {
-        auth: { persistSession: false, autoRefreshToken: false } // Admin page doesn't need persistent auth
+        // Same session as /admin (log in there first); read-only use here.
+        auth: { storageKey: "jobthai-admin-auth", persistSession: true, autoRefreshToken: true }
       });
     }
 
     async function getToken() {
-      // Admin page doesn't require auth for first-time setup
-      return null;
+      // The API is admins only: send the session from /admin.
+      if (!supabaseClient) return null;
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      return session?.access_token || null;
     }
 
     function headers(token) {
@@ -141,6 +144,10 @@
       try {
         const token = await getToken();
         const res = await fetch('/api/admin-config', { headers: headers(token) });
+        if (res.status === 401 || res.status === 403) {
+          document.body.insertAdjacentHTML('afterbegin', '<p style="margin:12px;padding:12px 14px;border-radius:12px;background:#fff3e6;color:#8a4b00">หน้านี้สำหรับแอดมินเท่านั้น กรุณา<a href="/admin">เข้าสู่ระบบที่หน้าแอดมิน</a>ก่อน แล้วกลับมาที่หน้านี้</p>');
+          return;
+        }
         if (!res.ok) return;
         const { configs } = await res.json();
         for (const c of configs || []) {

@@ -1580,3 +1580,8 @@ body[data-view="home"] .hero { position: sticky; top: 0; z-index: 6; background:
 .save:active { background: var(--brand-soft); }
 .tags { white-space: normal; overflow: visible; line-height: 1.5; }
 .nav-item { color: var(--muted); }
+
+/* Apply: explicit consent (PDPA) and "report this job" in the job detail */
+.apply-consent { margin: 4px 0 12px; }
+.report-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--muted); text-decoration: underline; }
+.apply-consent input { width: 20px; height: 20px; flex: none; }

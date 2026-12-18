@@ -166,7 +166,7 @@
       app.querySelectorAll("[data-id]").forEach((b) => { b.onclick = () => showThread(b.dataset.id); });
     }
 
-    function showNew() {
+    function showNew(prefill = {}) {
       setTitle("แจ้งปัญหาใหม่", showList);
       let cat = "";
       app.innerHTML = `<form id="f" novalidate><label style="margin-top:0">เรื่องอะไร</label>
@@ -176,6 +176,12 @@
         <div id="att-box"></div>
         <button class="btn primary" type="submit" style="margin-top:18px">ส่งให้แอดมิน</button></form>`;
       const att = picker($("#att-box"));
+      if (prefill.cat) {
+        cat = prefill.cat;
+        $("#cats").querySelector(`[data-c="${prefill.cat}"]`)?.classList.add("on");
+        $("#f").subject.value = prefill.subject || "";
+        $("#f").message.placeholder = prefill.hint || $("#f").message.placeholder;
+      }
       let auto = ""; // the category label we last put into the subject, so we never overwrite what the user typed
       $("#cats").onclick = (e) => {
         const b = e.target.closest("[data-c]"); if (!b) return;
@@ -223,8 +229,15 @@
         return showLogin();
       }
       try {
-        const t = new URLSearchParams(location.search).get("t");
+        const q = new URLSearchParams(location.search);
+        const t = q.get("t");
         if (t) { await api("tickets.list").then((r) => { categories = r.categories; }); return await showThread(t); }
+        const report = (q.get("report") || "").slice(0, 80);
+        if (report) {
+          // "แจ้งประกาศนี้ไม่ถูกต้อง" from a job: open a new ticket about that job, ready to send.
+          await api("tickets.list").then((r) => { categories = r.categories; });
+          return showNew({ cat: "job", subject: `แจ้งประกาศไม่ถูกต้อง (งาน ${report})`, hint: "ผิดอย่างไร เช่น งานปลอม ขอเงินก่อนเริ่มงาน ข้อมูลไม่ตรง ติดต่อไม่ได้" });
+        }
         await showList();
       } catch (err) {
         if (err.status === 401 || err.status === 403) return showLogin();

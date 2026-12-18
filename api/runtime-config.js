@@ -28,7 +28,7 @@ module.exports = async function handler(req, res) {
     supabaseUrl,
     supabasePublishableKey,
     liffId,
-    analyticsEnabled: Boolean(process.env.ANALYTICS_ENABLED),
+    analyticsEnabled: process.env.ANALYTICS_ENABLED !== "false", // on unless switched off
     errorTrackingEnabled: Boolean(process.env.ERROR_TRACKING_ENABLED),
   };
 

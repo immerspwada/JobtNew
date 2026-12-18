@@ -56,6 +56,7 @@ export function renderJobDetailSheet(job, saved, applied) {
       <p>${esc(job.description)}</p>
       ${requirementsList ? `<h3>คุณสมบัติ</h3><ul>${requirementsList}</ul>` : ""}
       ${dates.length ? `<p class="detail-dates">${esc(dates.join(" · "))}</p>` : ""}
+      <a class="report-link" href="/support?report=${encodeURIComponent(job.id)}">แจ้งประกาศนี้ไม่ถูกต้อง</a>
     </div>
     <div class="sheet-actions">
       <button class="save-large save ${saved ? "saved" : ""}" data-save="${esc(job.id)}"
