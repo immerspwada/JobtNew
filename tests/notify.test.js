@@ -45,3 +45,12 @@ test("text fallback carries the same facts and link", () => {
   const t = n.buildText(parts);
   assert.ok(t.includes("กรุณาระบุเงินเดือนให้ชัดเจน") && t.includes("/employer"));
 });
+
+const bc = createRequire(import.meta.url)("../api/_broadcast.js");
+test("broadcast message: title required, https links only, site paths expanded", () => {
+  assert.ok(bc.cleanMessage({ title: "" }).error);
+  assert.ok(bc.cleanMessage({ title: "x", link: "http://a.test" }).error);
+  assert.ok(bc.cleanMessage({ title: "x", link: "javascript:alert(1)" }).error);
+  assert.match(bc.cleanMessage({ title: "x", link: "/employer" }).value.link, /^https:\/\/.+\/employer$/);
+  assert.equal(bc.cleanMessage({ title: "x" }).value.button, "เปิดดู");
+});

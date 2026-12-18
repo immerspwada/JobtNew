@@ -71,10 +71,47 @@ async function pushLine(supabase, to, message) {
   return { sent: false, reason: "network" };
 }
 
+/**
+ * Send the same messages to many LINE users (multicast, max 500 per call). Never throws.
+ * Returns { sent: number of recipients accepted, failed, reason? }. Each recipient uses 1 message of quota.
+ */
+async function multicastLine(supabase, ids, messages) {
+  const token = await lineToken(supabase);
+  if (!token) return { sent: 0, failed: ids.length, reason: "no_token" };
+  let sent = 0, failed = 0, reason;
+  for (let i = 0; i < ids.length; i += 500) {
+    const to = ids.slice(i, i + 500);
+    const retryKey = require("node:crypto").randomUUID();
+    let ok = false;
+    for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+      try {
+        const res = await lineFetch("https://api.line.me/v2/bot/message/multicast", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "X-Line-Retry-Key": retryKey },
+          body: JSON.stringify({ to, messages }),
+        });
+        if (res.ok || res.status === 409) { ok = true; break; }
+        if (res.status >= 500 && attempt === 0) continue;
+        const err = await res.json().catch(() => ({}));
+        console.error("[line] multicast failed", res.status, err.message);
+        reason = PUSH_REASON[res.status] || "rejected";
+        break;
+      } catch (err) {
+        if (attempt === 0 && err.name !== "AbortError") continue;
+        reason = "network";
+        break;
+      }
+    }
+    if (ok) sent += to.length; else { failed += ids.length - i; break; } // stop: the rest would fail the same way
+  }
+  quotaCache.at = 0; // the quota just changed
+  return { sent, failed, reason };
+}
+
 // The quota rarely changes and the admin overview refreshes every minute: ask LINE at most every 5 minutes.
 let quotaCache = { at: 0, value: null };
-async function lineQuota(supabase) {
-  if (Date.now() - quotaCache.at < 300000) return quotaCache.value;
+async function lineQuota(supabase, { fresh = false } = {}) {
+  if (!fresh && Date.now() - quotaCache.at < 300000) return quotaCache.value;
   const token = await lineToken(supabase);
   if (!token) return null;
   try {
@@ -139,4 +176,4 @@ async function notifyUser(supabase, userId, text) {
   return pushLine(supabase, data.line_id, text);
 }
 
-module.exports = { LINE_OA_ADD_URL, isLineFriend, SITE_URL, notifyUser, APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };
+module.exports = { multicastLine, LINE_OA_ADD_URL, isLineFriend, SITE_URL, notifyUser, APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };

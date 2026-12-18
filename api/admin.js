@@ -18,6 +18,7 @@ const { signedUrl, remove: removeImages } = require("./_identity");
 const tickets = require("./_tickets");
 const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, isLineFriend } = require("./_line");
 const notify = require("./_notify");
+const broadcast = require("./_broadcast");
 const { sendEventToUser } = notify;
 
 async function requireAdmin(req, supabase) {
@@ -277,6 +278,16 @@ module.exports = async function handler(req, res) {
           users: checked.filter((x) => x.friend).map(({ p }) => ({ id: p.id, name: p.line_display_name || p.full_name || "ผู้ใช้ LINE", picture: p.line_picture_url || "" })),
         });
       }
+
+      // ── Broadcast: one card to a group (segment) of LINE users ──
+      case "line.audience": {
+        const r = await broadcast.audience(supabase, body);
+        if (r.error) return sendJson(res, 400, { error: "invalid_input", message: r.error });
+        return sendJson(res, 200, r);
+      }
+      case "line.broadcast": { const r = await broadcast.send(supabase, auth.user.id, body); return sendJson(res, r.status, r.body); }
+      case "line.broadcast.test": { const r = await broadcast.test(supabase, body); return sendJson(res, r.status, r.body); }
+      case "line.broadcast.history": return sendJson(res, 200, { history: await broadcast.history(supabase) });
 
       case "line.templates.reset": {
         const key = String(body.key || "");

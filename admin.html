@@ -119,6 +119,26 @@
     .fx-rows dt { color:#6b7280; } .fx-rows dd { margin:0; }
     .fx-body { margin-top:12px; color:#374151; white-space:pre-wrap; word-break:break-word; line-height:1.5; }
     .fx-btn { margin:0 12px 12px; border-radius:12px; padding:10px; text-align:center; font-weight:700; }
+    /* Broadcast composer */
+    .bc-seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .bc-seg button { text-align:left; font:inherit; border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 12px; min-height:56px; cursor:pointer; color:var(--ink); }
+    .bc-seg button b { display:block; font-size:14.5px; } .bc-seg button small { color:var(--muted); font-size:12px; }
+    .bc-seg button.on { border-color:var(--brand); background:var(--brand-soft); }
+    .bc-seg button.on b { color:var(--brand-text); }
+    .bc-step { font-weight:700; margin:20px 0 8px; font-size:15px; }
+    .bc-count { margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--bg); font-size:14px; line-height:1.5; }
+    .bc-count b { color:var(--brand-text); }
+    .bc-people { max-height:260px; overflow:auto; border:1px solid var(--line); border-radius:12px; margin-top:8px; }
+    .bc-people label { display:flex; align-items:center; gap:10px; padding:8px 12px; min-height:44px; border-bottom:1px solid var(--line); cursor:pointer; }
+    .bc-people label:last-child { border-bottom:0; }
+    .bc-people img, .bc-people .ph { width:32px; height:32px; border-radius:50%; object-fit:cover; background:var(--brand-soft); flex:none; }
+    .bc-days { display:flex; gap:6px; margin-top:8px; }
+    .bc-days button { font:inherit; font-size:13px; border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; min-height:36px; cursor:pointer; }
+    .bc-days button.on { border-color:var(--brand); background:var(--brand-soft); color:var(--brand-text); font-weight:700; }
+    .bc-send { position:sticky; bottom:calc(62px + env(safe-area-inset-bottom)); background:var(--bg); padding:12px 0; display:flex; gap:8px; z-index:2; }
+    @media (min-width:900px) { .bc-send { bottom:0; } }
+    .bc-send .btn { flex:1; min-height:48px; }
+    .bc-hist { margin-top:24px; }
     .rv-note { margin-top:12px; background:#fff7ed; border-radius:12px; padding:10px 12px; font-size:13.5px; }
     .todo { display:grid; gap:8px; margin-bottom:22px; }
     .todo-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; font:inherit; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px; cursor:pointer; color:var(--ink); }
@@ -244,6 +264,7 @@
         <button data-tab="users"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><span>ผู้ใช้</span></button>
         <button data-tab="verify"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span>ยืนยันตัวตน</span></button>
         <button data-tab="tickets"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>แจ้งปัญหา</span></button>
+        <button data-tab="broadcast"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg><span>ส่งข้อความ</span></button>
         <button data-tab="messages"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg><span>ข้อความ LINE</span></button>
         <button data-tab="settings"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>ตั้งค่า</span></button>
       </div>
@@ -258,6 +279,7 @@
       <button class="sheet-item" data-tab="users">ผู้ใช้</button>
       <button class="sheet-item" data-tab="verify">ยืนยันตัวตน (ประวัติ)</button>
       <button class="sheet-item" data-tab="tickets">แจ้งปัญหา (ทั้งหมด)</button>
+      <button class="sheet-item" data-tab="broadcast">ส่งข้อความ LINE ถึงกลุ่ม</button>
       <button class="sheet-item" data-tab="messages">ข้อความแจ้งเตือน LINE</button>
       <button class="sheet-item" data-tab="settings">ตั้งค่า (สีธีม, LINE)</button>
       <hr>
@@ -986,7 +1008,7 @@
     views.messages = async () => {
       msgEvents = (await api("line.templates")).events;
       const on = msgEvents.filter((e) => e.template.enabled).length;
-      view.innerHTML = `<div class="head2"><div><h2>ข้อความแจ้งเตือน LINE</h2><p>ส่งเป็นการ์ด (Flex) ทุกข้อความ · เปิดอยู่ ${on} จาก ${msgEvents.length} แบบ · แตะเพื่อแก้ข้อความ ดูตัวอย่าง หรือส่งทดสอบ</p></div></div>
+      view.innerHTML = `<div class="head2"><div><h2>ข้อความแจ้งเตือน LINE</h2><p>ส่งเป็นการ์ด (Flex) ทุกข้อความ · เปิดอยู่ ${on} จาก ${msgEvents.length} แบบ · แตะเพื่อแก้ข้อความ ดูตัวอย่าง หรือส่งทดสอบ</p></div><button class="btn primary" data-go="broadcast">ส่งถึงกลุ่ม</button></div>
         <div class="list">${msgEvents.map((e, i) => `<button class="qrow" data-msg="${i}">
           <span class="qt"><b>${esc(e.label)}</b><small>${esc(e.who)}</small></span>
           ${e.customized ? badge(["แก้ไขแล้ว", ""]) : ""}${badge(e.template.enabled ? ["เปิดอยู่", "ok"] : ["ปิดอยู่", "off"])}${CHEV}</button>`).join("")}</div>
@@ -1037,6 +1059,125 @@
         el.focus(); el.selectionStart = el.selectionEnd = at + b.dataset.v.length; form.oninput();
       };
     }
+
+    // ── Broadcast: admin sends one card to a group of LINE users ──
+    const SEGS = [
+      ["all", "ทุกคน", "ทุกคนที่ใช้ LINE"],
+      ["new", "สมัครใหม่", "เข้าเว็บครั้งแรกเมื่อไม่นาน"],
+      ["waiting", "รอผลสมัคร", "มีใบสมัครที่ยังไม่รู้ผล"],
+      ["no_apply", "ยังไม่เคยสมัคร", "ใช้ LINE แต่ยังไม่สมัครงาน"],
+      ["employers", "นายจ้าง", "ร้านที่อนุมัติแล้ว"],
+      ["custom", "เลือกเอง", "ติ๊กเลือกทีละคน"],
+    ];
+    const LINKS = [[`${location.origin}/`, "หน้าหางาน"], [`${location.origin}/employer`, "หน้านายจ้าง"], [`${location.origin}/profile`, "โปรไฟล์"], ["", "ลิงก์อื่น"]];
+    const bc = { segment: "all", days: 7, picked: new Set(), aud: null, msg: { title: "", body: "", button: "ดูงานเลย", link: `${location.origin}/` } };
+    function bcPreview() {
+      const brand = getComputedStyle(document.documentElement).getPropertyValue("--brand").trim() || "#00BFFF";
+      return `<div class="lchat"><div class="fx"><div class="fx-b"><div class="fx-k">JobThai Go</div>
+        <div class="fx-t">${esc(bc.msg.title || "หัวข้อข้อความ")}</div>
+        ${bc.msg.body ? `<div class="fx-body">${esc(bc.msg.body)}</div>` : ""}</div>
+        <div class="fx-btn" style="background:${brand};color:${onColor(brand)}">${esc(bc.msg.button || "เปิดดู")}</div></div></div>`;
+    }
+    function bcCount() {
+      const a = bc.aud;
+      if (!a) return `<div class="bc-count">กำลังนับผู้รับ…</div>`;
+      const n = bc.segment === "custom" ? bc.picked.size : a.reachable;
+      const left = a.quota?.left;
+      return `<div class="bc-count">${bc.segment === "custom" ? `เลือกแล้ว <b>${n}</b> คน` : `ส่งถึงได้ <b>${n}</b> คน`}${bc.segment !== "custom" && a.total > a.reachable ? ` จาก ${a.total} คนในกลุ่ม (อีก ${a.total - a.reachable} คนยังไม่ได้เพิ่มเพื่อน LINE OA)` : ""}
+        <br>ใช้โควตา ${n} ข้อความ${left != null ? ` · เหลือ ${left} ข้อความเดือนนี้` : ""}${left != null && n > left ? ' <span class="badge bad">โควตาไม่พอ</span>' : ""}</div>`;
+    }
+    async function bcLoad() {
+      bc.aud = null; $("#bc-count").innerHTML = bcCount();
+      $("#bc-days").style.display = bc.segment === "new" ? "flex" : "none";
+      $("#bc-people").style.display = "none"; $("#bc-go").disabled = true;
+      const seg = bc.segment === "custom" ? "all" : bc.segment; // custom picks from everyone reachable
+      try { bc.aud = await api("line.audience", { segment: seg, days: bc.days }); }
+      catch (err) { $("#bc-count").innerHTML = `<div class="bc-count">นับผู้รับไม่สำเร็จ: ${esc(err.message)}</div>`; return; }
+      if (bc.segment === "custom") bc.picked = new Set([...bc.picked].filter((id) => bc.aud.people.some((p) => p.id === id)));
+      bcRender();
+    }
+    function bcRender() {
+      const a = bc.aud;
+      $("#bc-count").innerHTML = bcCount();
+      $("#bc-days").style.display = bc.segment === "new" ? "flex" : "none";
+      const box = $("#bc-people");
+      box.style.display = bc.segment === "custom" && a ? "block" : "none";
+      if (bc.segment === "custom" && a) box.innerHTML = a.people.length
+        ? a.people.map((p) => `<label><input type="checkbox" data-pick="${esc(p.id)}" ${bc.picked.has(p.id) ? "checked" : ""}>${p.picture ? `<img src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="ph"></span>`}${esc(p.name)}</label>`).join("")
+        : `<div class="muted-s" style="padding:12px">ยังไม่มีใครเพิ่มเพื่อน LINE OA</div>`;
+      const n = bc.segment === "custom" ? bc.picked.size : a?.reachable || 0;
+      const btn = $("#bc-go");
+      btn.textContent = a ? `ส่งถึง ${n} คน` : "ส่ง";
+      btn.disabled = !a || !n || !bc.msg.title.trim() || (a.quota?.left != null && n > a.quota.left);
+    }
+    views.broadcast = async () => {
+      let hist = [];
+      try { hist = (await api("line.broadcast.history")).history; } catch {}
+      const sameLink = LINKS.find(([u]) => u && u === bc.msg.link);
+      view.innerHTML = `<div class="head2"><div><h2>ส่งข้อความ LINE ถึงกลุ่ม</h2><p>เลือกกลุ่ม เขียนข้อความ แล้วส่งเป็นการ์ดเข้า LINE</p></div></div>
+        <div class="bc-step">1. ส่งถึงใคร</div>
+        <div class="bc-seg">${SEGS.map(([k, t, d]) => `<button type="button" data-seg="${k}" class="${bc.segment === k ? "on" : ""}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
+        <div class="bc-days" id="bc-days">${[1, 7, 30].map((d) => `<button type="button" data-days="${d}" class="${bc.days === d ? "on" : ""}">${d === 1 ? "วันนี้" : `${d} วัน`}</button>`).join("")}</div>
+        <div id="bc-count"></div>
+        <div class="bc-people" id="bc-people" style="display:none"></div>
+        <div class="bc-step">2. ข้อความ</div>
+        <div class="msg-form" id="bc-form">
+          <label for="bc-title">หัวข้อ</label><input type="text" id="bc-title" maxlength="80" placeholder="เช่น งานใหม่เข้าแล้ว 5 ตำแหน่งในยะลา" value="${esc(bc.msg.title)}">
+          <label for="bc-body">ข้อความ</label><textarea id="bc-body" maxlength="1000" placeholder="รายละเอียดสั้นๆ">${esc(bc.msg.body)}</textarea>
+          <label for="bc-btn">ข้อความบนปุ่ม</label><input type="text" id="bc-btn" maxlength="20" value="${esc(bc.msg.button)}">
+          <label for="bc-linkpick">ปุ่มพาไปที่</label>
+          <select id="bc-linkpick">${LINKS.map(([u, t]) => `<option value="${esc(u)}" ${(sameLink ? sameLink[0] === u : !u) ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <input type="text" id="bc-link" inputmode="url" placeholder="https://..." value="${esc(bc.msg.link)}" style="margin-top:8px;${sameLink ? "display:none" : ""}">
+        </div>
+        <div class="bc-step">ตัวอย่างใน LINE</div><div id="bc-prev">${bcPreview()}</div>
+        <div class="msg-form"><label for="bc-to">ส่งทดสอบถึง (ก่อนส่งจริง · ใช้โควตา 1 ข้อความ)</label>
+          <select id="bc-to"><option value="">เลือกผู้รับข้อความทดสอบ</option></select></div>
+        <div class="bc-send"><button class="btn" type="button" id="bc-test">ส่งทดสอบ</button><button class="btn primary" type="button" id="bc-go" disabled>ส่ง</button></div>
+        ${hist.length ? `<div class="bc-hist"><div class="bc-step">ส่งไปแล้ว</div><div class="list">${hist.map((h) => `<div class="qrow" style="cursor:default"><span class="qt"><b>${esc(h.title)}</b><small>${esc(h.label)} · ${esc(fmtDate(h.at))}</small></span>${badge(h.sent === h.count ? [`ส่งแล้ว ${h.sent} คน`, "ok"] : [`ส่งได้ ${h.sent}/${h.count}`, "warn"])}</div>`).join("")}</div></div>` : ""}`;
+      const read = () => { bc.msg = { title: $("#bc-title").value, body: $("#bc-body").value, button: $("#bc-btn").value, link: $("#bc-link").value }; };
+      $("#bc-form").oninput = (e) => {
+        if (e.target.id === "bc-linkpick") { $("#bc-link").style.display = e.target.value ? "none" : "block"; if (e.target.value) $("#bc-link").value = e.target.value; else $("#bc-link").focus(); }
+        read(); $("#bc-prev").innerHTML = bcPreview(); bcRender();
+      };
+      view.querySelector(".bc-seg").onclick = (e) => {
+        const b = e.target.closest("[data-seg]"); if (!b) return;
+        bc.segment = b.dataset.seg; view.querySelectorAll("[data-seg]").forEach((x) => x.classList.toggle("on", x === b)); bcLoad();
+      };
+      $("#bc-days").onclick = (e) => {
+        const b = e.target.closest("[data-days]"); if (!b) return;
+        bc.days = Number(b.dataset.days); $("#bc-days").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); bcLoad();
+      };
+      $("#bc-people").onchange = (e) => { const id = e.target.dataset.pick; if (!id) return; e.target.checked ? bc.picked.add(id) : bc.picked.delete(id); bcRender(); };
+      api("line.testRecipients").then(({ users }) => {
+        const last = localStorage.getItem("jobthai-test-line");
+        $("#bc-to").innerHTML = `<option value="">เลือกผู้รับข้อความทดสอบ</option>` + users.map((u) => `<option value="${esc(u.id)}" ${u.id === last ? "selected" : ""}>${esc(u.name)}</option>`).join("");
+      }).catch(() => {});
+      $("#bc-test").onclick = async (e) => {
+        read(); const userId = $("#bc-to").value;
+        if (!userId) return toast("เลือกผู้รับข้อความทดสอบก่อน");
+        localStorage.setItem("jobthai-test-line", userId);
+        e.target.disabled = true;
+        try { const r = await api("line.broadcast.test", { userId, message: bc.msg }); toast(r.notify?.sent ? "ส่งทดสอบแล้ว ดูใน LINE ของผู้รับ" : `ส่งไม่สำเร็จ (${r.notify?.reason || "ไม่ทราบสาเหตุ"})`); }
+        catch (err) { toast(err.message); }
+        e.target.disabled = false;
+      };
+      $("#bc-go").onclick = async (e) => {
+        read();
+        const n = bc.segment === "custom" ? bc.picked.size : bc.aud.reachable;
+        const label = bc.segment === "custom" ? "คนที่เลือก" : bc.aud.label;
+        if (!confirm(`ส่ง “${bc.msg.title}”\nถึง ${label} ${n} คน ทาง LINE?\n\nใช้โควตา ${n} ข้อความ และยกเลิกไม่ได้หลังส่ง`)) return;
+        e.target.disabled = true; e.target.textContent = "กำลังส่ง…";
+        try {
+          const r = await api("line.broadcast", bc.segment === "custom"
+            ? { segment: "custom", userIds: [...bc.picked], expected: n, message: bc.msg }
+            : { segment: bc.segment, days: bc.days, expected: n, message: bc.msg });
+          toast(r.failed ? `ส่งได้ ${r.sent} คน ไม่สำเร็จ ${r.failed} คน (${r.reason || ""})` : `ส่งแล้ว ${r.sent} คน`);
+          bc.msg = { title: "", body: "", button: "ดูงานเลย", link: `${location.origin}/` }; bc.picked.clear();
+          await views.broadcast();
+        } catch (err) { toast(err.message); bcLoad(); }
+      };
+      bcLoad();
+    };
 
     views.settings = async () => {
       let st = { configured: false };
