@@ -443,12 +443,19 @@
           return `<div class="job ${expired ? "expired" : j.status}"><div class="row"><div><h3>${esc(j.title)} <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span></h3>
             <div class="meta"><span>${esc(j.location)}</span><span>${esc(j.salary)}</span><span>ผู้สมัคร ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
-            <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;
+            <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `${isLive(j) ? `<button class="btn sm" data-poster="${esc(j.id)}">โปสเตอร์แชร์</button>` : ""}<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;
         }).join("")}` : `<div class="card center"><h2>ลงประกาศงานแรกของคุณ</h2><p class="muted">ใช้เวลาไม่ถึง 2 นาที งานจะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p><button class="btn primary" id="add2">+ ลงประกาศงาน</button></div>`);
       $("#add").onclick = () => showJobForm();
       if ($("#add2")) $("#add2").onclick = () => showJobForm();
       panel.onclick = async (e) => {
         const ed = e.target.closest("[data-edit]"), cl = e.target.closest("[data-close]"), vw = e.target.closest("[data-view]"), rp = e.target.closest("[data-repost]");
+        const ps = e.target.closest("[data-poster]");
+        if (ps) {
+          const job = jobs.find((j) => j.id === ps.dataset.poster);
+          try { (await import("./src/lib/poster.js")).openPosterSheet(job, { logo: (me.employer.images || [])[0] || "" }); }
+          catch { toast("เปิดโปสเตอร์ไม่สำเร็จ ลองใหม่อีกครั้ง"); }
+          return;
+        }
         if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
         if (rp) return showJobForm({ ...jobs.find((j) => j.id === rp.dataset.repost), id: "", status: "new" });
         if (vw) { tab = "apps"; appsOnlyNew = false; appsFilter = vw.dataset.view; return showDashboard(); }

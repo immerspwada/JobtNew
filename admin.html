@@ -696,6 +696,11 @@
         await api("jobs.review", { id: j.id, decision: "close" }); toast("ปิดงานแล้ว"); await refresh();
       } });
       showReview(body, actions, [
+        ...(st === "live" ? [{ label: "โปสเตอร์แชร์", cls: "", fn: async () => {
+          $("#review-dialog").close(); // the sheet can't sit above a modal dialog
+          (await import("/src/lib/poster.js")).openPosterSheet(j, { logo: (emp?.images || [])[0] || "" });
+          return false;
+        } }] : []),
         { label: "แก้ไขข้อมูลงาน", cls: "", fn: () => { $("#review-dialog").close(); openJob(j); return false; } },
         { label: "ลบงาน", cls: "danger", fn: async () => {
           if (!confirm(`ลบงาน “${j.title}” ถาวร?\nใบสมัครและรายการบันทึกที่เกี่ยวข้องจะถูกลบด้วย`)) return false;
