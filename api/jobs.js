@@ -7,6 +7,22 @@ const PUBLIC_COLUMNS =
 const openJobs = (q) =>
   q.eq("status", "published").or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
+// Local development shares this database with the live site. Jobs posted by the local test accounts
+// (…@dev.jobthaigo.app, created only by the local dev server) are therefore hidden from the live site,
+// while the local site still shows them so they can be tested.
+const DEV_EMAIL = "%@dev.jobthaigo.app";
+let devOwners = { at: 0, ids: [] };
+async function loadDevOwners(supabase) {
+  if (!process.env.VERCEL) return [];
+  if (Date.now() - devOwners.at > 600000) {
+    const { data, error } = await supabase.from("profiles").select("id").ilike("email", DEV_EMAIL);
+    if (!error) devOwners = { at: Date.now(), ids: (data || []).map((p) => p.id) };
+  }
+  return devOwners.ids;
+}
+// (Not async: a Supabase query is "thenable", so returning it from an async function would run it.)
+const hideDevJobs = (q, ids) => (ids.length ? q.or(`owner_id.is.null,owner_id.not.in.(${ids.join(",")})`) : q);
+
 module.exports = async function handler(req, res) {
   try {
     await serve(req, res);
@@ -33,12 +49,12 @@ async function serve(req, res) {
 
   if (supabase) {
     if (id) {
-      const { data, error } = await openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS).eq("id", id)).maybeSingle();
+      const { data, error } = await hideDevJobs(openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS).eq("id", id)), await loadDevOwners(supabase)).maybeSingle();
       if (error) throw error;
       if (!data) return sendJson(res, 404, { error: "ไม่พบงาน" });
       return sendJson(res, 200, (await withImages(supabase, [parseJob(data)]))[0]);
     }
-    const { data, error } = await openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS)).order("created_at");
+    const { data, error } = await hideDevJobs(openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS)), await loadDevOwners(supabase)).order("created_at");
     if (error) throw error;
     return sendJson(res, 200, await withImages(supabase, data.map(parseJob)));
   }

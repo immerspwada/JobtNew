@@ -206,11 +206,13 @@ function isLoopbackRequest(request) {
 const DEV_ACCOUNTS = {
   admin: { email: "dev-admin@dev.jobthaigo.app", name: "Dev Admin (ทดสอบ)", isAdmin: true },
   user: { email: "dev-user@dev.jobthaigo.app", name: "ผู้สมัครทดสอบ", isAdmin: false },
+  // A separate employer so testing job posting never touches the shops of other accounts.
+  employer: { email: "dev-employer@dev.jobthaigo.app", name: "นายจ้างทดสอบ", isAdmin: false },
 };
 
 async function devLogin(role) {
   const account = DEV_ACCOUNTS[role];
-  if (!account) throw new Error("role ต้องเป็น admin หรือ user");
+  if (!account) throw new Error("role ต้องเป็น admin, user หรือ employer");
   const { createClient } = cjsRequire("@supabase/supabase-js");
   const url = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
