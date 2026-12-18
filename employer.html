@@ -193,6 +193,7 @@
     .btn.primary.sm { background:var(--brand); color:var(--on-brand); padding:8px 16px; border-radius:99px; }
     .note { background:#fff7ed; }
     .note.bad { background:#fef2f2; }
+    a.btn { text-decoration:none; display:inline-block; }
     #panel > .note:first-child { margin:0 0 6px; }
     .contact { background:#f6f8f9; }
     #panel .card:has(.applicant) { border-top:1px solid var(--line); padding:16px 0; margin:0; }
@@ -234,7 +235,9 @@
     const isNew = (a) => a.status === "submitted" || !STATUS[a.status];
     // A published job past its expiry date is no longer on the site, so it never counts as "live".
     const isExpired = (j) => j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
-    const isLive = (j) => j.status === "published" && !isExpired(j);
+    // The server's visibility (same rule as the public list) is the truth for "is it on the site".
+    const isHidden = (j) => j.status === "published" && !isExpired(j) && j.visibility && !j.visibility.visible;
+    const isLive = (j) => j.status === "published" && !isExpired(j) && !isHidden(j);
     let dataAt = 0; // when jobs/applications were last fetched; tab switches reuse them instead of refetching
 
     function toast(msg) {
@@ -411,7 +414,7 @@
         ...soon.map((j) => ({ t: `“${j.title}” ใกล้หมดอายุ (${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })})`, go: () => showJobForm(j) })),
         ...jobs.filter(expired).map((j) => ({ t: `“${j.title}” หมดอายุแล้ว กดเพื่อต่ออายุ`, go: () => showJobForm(j) })),
       ].filter(Boolean);
-      const BADGE = (j) => (expired(j) ? ["หมดอายุ", "off"] : JOB_BADGE[j.status] || [j.status, ""]);
+      const BADGE = (j) => (expired(j) ? ["หมดอายุ", "off"] : isHidden(j) ? ["ไม่แสดงบนเว็บ", "bad"] : JOB_BADGE[j.status] || [j.status, ""]);
       const st = me.employer.status;
       const banner = st === "approved" ? "" : st === "suspended"
         ? `<div class="note bad"><b>บัญชีถูกระงับ</b><br>ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล${me.employer.review_note ? `<br>เหตุผล: ${esc(me.employer.review_note)}` : ""}</div>`
@@ -438,12 +441,13 @@
       const panel = $("#panel");
       panel.innerHTML = `<div class="section-head"><span class="muted">${jobs.length} ประกาศ</span><button class="btn primary sm" id="add">+ ลงประกาศงาน</button></div>` +
         (jobs.length ? `${jobs.map((j) => {
-          const [label, cls] = JOB_BADGE[j.status] || [j.status, ""];
+          const [label, cls] = isHidden(j) ? ["ไม่แสดงบนเว็บ", "bad"] : JOB_BADGE[j.status] || [j.status, ""];
           const expired = j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
           return `<div class="job ${expired ? "expired" : j.status}"><div class="row"><div><h3>${esc(j.title)} <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span></h3>
             <div class="meta"><span>${esc(j.location)}</span><span>${esc(j.salary)}</span><span>ผู้สมัคร ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
-            <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `${isLive(j) ? `<button class="btn sm" data-poster="${esc(j.id)}">โปสเตอร์แชร์</button>` : ""}<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;
+            ${isHidden(j) ? `<div class="note bad">ยังไม่มีใครเห็นงานนี้: ${esc(j.visibility.note)}</div>` : ""}
+            <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `${isLive(j) ? `<a class="btn sm" href="/?job=${encodeURIComponent(j.id)}" target="_blank" rel="noopener">ดูบนเว็บ</a><button class="btn sm" data-poster="${esc(j.id)}">โปสเตอร์แชร์</button>` : ""}<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;
         }).join("")}` : `<div class="card center"><h2>ลงประกาศงานแรกของคุณ</h2><p class="muted">ใช้เวลาไม่ถึง 2 นาที งานจะขึ้นหน้าเว็บหลังแอดมินอนุมัติ</p><button class="btn primary" id="add2">+ ลงประกาศงาน</button></div>`);
       $("#add").onclick = () => showJobForm();
       if ($("#add2")) $("#add2").onclick = () => showJobForm();

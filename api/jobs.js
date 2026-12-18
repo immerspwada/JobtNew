@@ -9,21 +9,18 @@ const PUBLIC_COLUMNS =
 const openJobs = (q) =>
   q.eq("status", "published").or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-// Local development shares this database with the live site. Jobs posted by the local test accounts
-// (…@dev.jobthaigo.app, created only by the local dev server) are therefore hidden from the live site,
-// while the local site still shows them so they can be tested.
-const DEV_EMAIL = "%@dev.jobthaigo.app";
-let devOwners = { at: 0, ids: [] };
-async function loadDevOwners(supabase) {
-  if (!process.env.VERCEL) return [];
-  if (Date.now() - devOwners.at > 600000) {
-    const { data, error } = await supabase.from("profiles").select("id").ilike("email", DEV_EMAIL);
-    if (!error) devOwners = { at: Date.now(), ids: (data || []).map((p) => p.id) };
-  }
-  return devOwners.ids;
+const { withVisibility } = require("./_visibility.js");
+
+// Short CDN cache: a job the admin just published (or closed) shows up / goes away within ~30 s.
+const CACHE = "public, s-maxage=30, stale-while-revalidate=60";
+const setCache = (res, v) => { for (const h of ["Cache-Control", "CDN-Cache-Control", "Vercel-CDN-Cache-Control"]) res.setHeader(h, v); };
+
+/** Rows → only what the shared visibility rule allows, without internal columns. */
+async function visibleOnly(supabase, rows) {
+  return (await withVisibility(supabase, rows))
+    .filter((j) => j.visibility.visible)
+    .map(({ owner_id, status, visibility, test_account, ...pub }) => pub); // eslint-disable-line no-unused-vars
 }
-// (Not async: a Supabase query is "thenable", so returning it from an async function would run it.)
-const hideDevJobs = (q, ids) => (ids.length ? q.or(`owner_id.is.null,owner_id.not.in.(${ids.join(",")})`) : q);
 
 module.exports = async function handler(req, res) {
   try {
@@ -40,25 +37,24 @@ async function serve(req, res) {
   const id = req.query.id;
   const supabase = getSupabase();
 
-  // Edge cache: serve stale while revalidating in background
-  // First visitor: ~1.5s (cold), subsequent: ~50ms (CDN edge)
-  res.setHeader(
-    "Cache-Control",
-    "public, s-maxage=300, stale-while-revalidate=86400"
-  );
-  res.setHeader("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");
-  res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");
-
   if (supabase) {
+    // Same rule as the employer and admin pages (api/_visibility.js), so "published" always means "on the site".
+    const q = openJobs(supabase.from("jobs").select(`${PUBLIC_COLUMNS}, owner_id, status`));
     if (id) {
-      const { data, error } = await hideDevJobs(openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS).eq("id", id)), await loadDevOwners(supabase)).maybeSingle();
+      const { data, error } = await q.eq("id", String(id).slice(0, 80)).limit(1);
       if (error) throw error;
-      if (!data) return sendJson(res, 404, { error: "ไม่พบงาน" });
-      return sendJson(res, 200, (await withImages(supabase, [parseJob(data)]))[0]);
+      const [job] = await visibleOnly(supabase, data || []);
+      if (!job) {
+        setCache(res, "no-store"); // never let a CDN remember "not found": the job may be published a minute later
+        return sendJson(res, 404, { error: "ไม่พบงาน" });
+      }
+      setCache(res, CACHE);
+      return sendJson(res, 200, (await withImages(supabase, [parseJob(job)]))[0]);
     }
-    const { data, error } = await hideDevJobs(openJobs(supabase.from("jobs").select(PUBLIC_COLUMNS)), await loadDevOwners(supabase)).order("created_at");
+    const { data, error } = await q.order("created_at");
     if (error) throw error;
-    return sendJson(res, 200, await withImages(supabase, data.map(parseJob)));
+    setCache(res, CACHE);
+    return sendJson(res, 200, await withImages(supabase, (await visibleOnly(supabase, data || [])).map(parseJob)));
   }
 
   // Local fallback

@@ -347,7 +347,7 @@ function renderHome() {
     </div>
     <div class="job-list">
       ${list.length
-        ? list.map(cardHtml).join("")
+        ? list.map(cardHtml).join("") + hiddenByFiltersNote(found.length)
         : state._jobLoadError
           ? renderEmpty("ไม่สามารถเชื่อมต่อฐานข้อมูลได้", state._jobLoadError, "alert")
           : state.jobs.length === 0
@@ -360,6 +360,14 @@ function renderHome() {
                  <button class="secondary" data-clear-filters="1">ล้างตัวกรอง</button>`
               )}
     </div>`;
+}
+
+/** Open jobs that the current area / category / filters / search hide — never let a job vanish silently. */
+function hiddenByFiltersNote(shown) {
+  const hidden = state.jobs.filter(isOpenJob).length - shown;
+  if (hidden <= 0) return "";
+  return `<div class="hidden-note">มีอีก ${hidden} ตำแหน่งที่ถูกซ่อนด้วย${state.location !== ALL_PROVINCES ? `พื้นที่ (${esc(state.location)}) หรือ` : ""}ตัวกรอง
+    <button class="secondary" data-show-all="1">ดูงานทั้งหมด</button></div>`;
 }
 
 function isRealUser(sessionState) {
@@ -577,12 +585,26 @@ function sharedJobId() {
   return wrapped ? new URLSearchParams(wrapped.replace(/^[^?]*\?/, "")).get("job") : null;
 }
 
-/** Open the job named in ?job=... (shared link), then clean the URL. */
-function openSharedJob() {
+/**
+ * Open the job named in ?job=... (shared link), then clean the URL.
+ * A job missing from the (possibly older) list is asked for directly, so a job published a moment
+ * ago still opens instead of being reported as closed.
+ */
+async function openSharedJob() {
   const id = sharedJobId();
   if (!id) return;
   history.replaceState(history.state, "", location.pathname);
-  const job = getJob(id);
+  let job = getJob(id);
+  if (!job || !isOpenJob(job)) {
+    try {
+      const res = await fetch(`/api/jobs?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (res.ok) {
+        job = await res.json();
+        state.jobs = [job, ...state.jobs.filter((j) => j.id !== job.id)];
+        render();
+      }
+    } catch { /* offline: fall through to the message below */ }
+  }
   if (job && isOpenJob(job)) showDetail(job);
   else showToast("งานนี้ปิดรับสมัครแล้วหรือไม่พบ");
 }
@@ -978,6 +1000,16 @@ document.addEventListener("click", async (e) => {
     if (target.id === "filters") { showFilters(); return; }
 
     // Empty-state: reset search + filters (keeps the chosen province)
+    if (target.dataset.showAll) {
+      state.search = "";
+      state.category = "ทั้งหมด";
+      state.filters = { mode: "ทั้งหมด", salary: "ทั้งหมด" };
+      state.location = ALL_PROVINCES;
+      try { localStorage.setItem(STORAGE_LOCATION_KEY, JSON.stringify({ value: state.location })); } catch { /* private mode */ }
+      render();
+      return;
+    }
+
     if (target.dataset.clearFilters) {
       state.search = "";
       state.category = "ทั้งหมด";

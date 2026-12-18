@@ -19,6 +19,7 @@ const tickets = require("./_tickets");
 const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, isLineFriend } = require("./_line");
 const notify = require("./_notify");
 const broadcast = require("./_broadcast");
+const { withVisibility } = require("./_visibility");
 const { sendEventToUser } = notify;
 
 async function requireAdmin(req, supabase) {
@@ -168,7 +169,8 @@ module.exports = async function handler(req, res) {
           .select("*")
           .order("created_at", { ascending: false });
         if (error) throw error;
-        return sendJson(res, 200, { jobs: data });
+        // Same visibility rule as the public list: the admin sees whether each job is really on the site, and why not.
+        return sendJson(res, 200, { jobs: await withVisibility(supabase, data) });
       }
 
       case "jobs.save": {
@@ -428,7 +430,7 @@ module.exports = async function handler(req, res) {
           await sendEventToUser(supabase, "job_approved", data.owner_id, { job: data.title });
         else if (data.owner_id && body.decision === "reject")
           await sendEventToUser(supabase, "job_rejected", data.owner_id, { job: data.title, reason: data.review_note });
-        return sendJson(res, 200, { job: data });
+        return sendJson(res, 200, { job: (await withVisibility(supabase, [data]))[0] });
       }
 
       case "verifications.list": {

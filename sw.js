@@ -3,13 +3,13 @@
  *
  * Strategy:
  *  - Navigation (HTML): bypass SW completely — let browser fetch fresh
- *  - /api/jobs: stale-while-revalidate for fast repeat loads
+ *  - /api/jobs: network-first (a just-published job must appear on the next load), cached copy only offline
  *  - Other /api/*: bypass SW — always fresh
  *  - CSS/JS: network-first (always fresh), cache only as offline fallback
  */
 
-const STATIC_CACHE = "jobthai-static-v22";
-const DATA_CACHE   = "jobthai-data-v22";
+const STATIC_CACHE = "jobthai-static-v23";
+const DATA_CACHE   = "jobthai-data-v23";
 
 const PRECACHE_ASSETS = ["./icon.svg", "./manifest.webmanifest"];
 
@@ -54,9 +54,11 @@ self.addEventListener("fetch", (event) => {
   // 1. Navigation — ALWAYS bypass SW, let browser/Vercel CDN handle
   if (request.mode === "navigate") return;
 
-  // 2. /api/jobs — stale-while-revalidate
+  // 2. /api/jobs — network first. (Stale-while-revalidate here showed the previous list on every load,
+  //    so a job published a minute ago stayed invisible until a second reload.) The page paints its own
+  //    saved copy instantly anyway; this cache only serves when offline.
   if (path === "/api/jobs") {
-    event.respondWith(swrStrategy(request));
+    event.respondWith(networkFirstData(request));
     return;
   }
 
@@ -87,7 +89,21 @@ async function cacheFirstStrategy(request) {
   }
 }
 
-// ─── Stale-while-revalidate strategy ─────────────────────────────────────────
+// ─── Network-first for data (cached copy only when offline) ───────────────────
+async function networkFirstData(request) {
+  const cache = await caches.open(DATA_CACHE);
+  try {
+    const response = await fetch(request, { cache: "no-store" });
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw err;
+  }
+}
+
+// ─── Stale-while-revalidate strategy (unused; kept for reference) ─────────────
 async function swrStrategy(request) {
   const cache = await caches.open(DATA_CACHE);
   const cached = await cache.match(request);

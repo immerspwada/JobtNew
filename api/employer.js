@@ -13,6 +13,7 @@
 
 const { getSupabase, sendJson } = require("./_db");
 const { APPLICATION_STATUSES, changeApplicationStatus, isLineFriend, LINE_OA_ADD_URL } = require("./_line");
+const { withVisibility } = require("./_visibility");
 const { signedUrls, decodeJpeg } = require("./_identity");
 const crypto = require("node:crypto");
 
@@ -206,7 +207,9 @@ module.exports = async function handler(req, res) {
           const { data: apps } = await supabase.from("applications").select("job_id").in("job_id", ids);
           for (const a of apps || []) counts[a.job_id] = (counts[a.job_id] || 0) + 1;
         }
-        return sendJson(res, 200, { jobs: data.map((j) => ({ ...j, applicants: counts[j.id] || 0 })) });
+        // visibility: the same rule the public list uses, so the employer sees exactly whether a job is on the site.
+        const shown = await withVisibility(supabase, data);
+        return sendJson(res, 200, { jobs: shown.map((j) => ({ ...j, applicants: counts[j.id] || 0 })) });
       }
 
       case "jobs.save": {

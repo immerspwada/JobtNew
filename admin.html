@@ -518,8 +518,11 @@
       return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => `<rect x="${i * w + 1.5}" y="${40 - Math.max(v ? 3 : 1, (v / max) * 38)}" width="${w - 3}" height="${Math.max(v ? 3 : 1, (v / max) * 38)}" rx="2" fill="${i === vals.length - 1 ? "var(--brand)" : "var(--brand-tint)"}"/>`).join("")}</svg>`;
     };
     // ── Shared bits ──
-    const JOB_ST = { live: ["เผยแพร่อยู่", "ok"], pending: ["รออนุมัติ", "warn"], draft: ["ส่งกลับให้แก้ไข", "bad"], closed: ["ปิดแล้ว", "off"], expired: ["หมดอายุ", "off"] };
-    const jobState = (j) => (j.status === "published" ? (j.expires_at && new Date(j.expires_at) <= new Date() ? "expired" : "live") : j.status);
+    const JOB_ST = { hidden: ["เผยแพร่แต่ไม่แสดงบนเว็บ", "bad"], live: ["เผยแพร่อยู่", "ok"], pending: ["รออนุมัติ", "warn"], draft: ["ส่งกลับให้แก้ไข", "bad"], closed: ["ปิดแล้ว", "off"], expired: ["หมดอายุ", "off"] };
+    // The server's visibility (api/_visibility.js) is the truth: "published" but not shown on the site is its own state.
+    const jobState = (j) => (j.status === "published"
+      ? (j.expires_at && new Date(j.expires_at) <= new Date() ? "expired" : j.visibility && !j.visibility.visible ? "hidden" : "live")
+      : j.status);
     const soon = (j) => jobState(j) === "live" && j.expires_at && new Date(j.expires_at) - Date.now() < 3 * 86400000;
     const EMP_ST = { pending: ["รออนุมัติ", "warn"], approved: ["อนุมัติแล้ว", "ok"], suspended: ["ถูกระงับ", "bad"] };
     const APP_ST = { submitted: "warn", reviewed: "ok", interview: "", accepted: "ok", rejected: "bad" };
@@ -725,7 +728,8 @@
           ["เบอร์โทร", `<a href="tel:${esc(emp.phone)}">${esc(emp.phone)}</a>`],
           ["LINE", esc(emp.line_name || "ไม่ได้เชื่อมต่อ")],
         ]) : '<div class="muted-s">งานที่แอดมินสร้างเอง</div>'}
-        ${j.review_note ? `<div class="rv-note">หมายเหตุครั้งก่อน: ${esc(j.review_note)}</div>` : ""}`;
+        ${j.review_note ? `<div class="rv-note">หมายเหตุครั้งก่อน: ${esc(j.review_note)}</div>` : ""}
+        ${jobState(j) === "hidden" ? `<div class="rv-note">ไม่แสดงบนเว็บเพราะ: ${esc(j.visibility.note)}</div>` : ""}`;
       const st = jobState(j), actions = [];
       if (st === "pending") actions.push(
         { label: "ส่งกลับให้แก้ไข", cls: "danger", fn: async () => {
@@ -734,7 +738,7 @@
           await api("jobs.review", { id: j.id, decision: "reject", note }); toast("ส่งกลับให้นายจ้างแก้ไขแล้ว"); await refresh();
         } },
         { label: "เผยแพร่", cls: "primary", fn: async () => { await api("jobs.review", { id: j.id, decision: "approve", note: "" }); toast("เผยแพร่งานแล้ว (อายุ 30 วัน)"); await refresh(); } });
-      if (st === "live") actions.push({ label: "ปิดรับสมัคร", cls: "danger", fn: async () => {
+      if (st === "live" || st === "hidden") actions.push({ label: "ปิดรับสมัคร", cls: "danger", fn: async () => {
         if (!confirm("ปิดงานนี้? งานจะหายจากหน้าเว็บ (ผู้ที่สมัครไว้ยังเห็นในใบสมัครของตัวเอง)")) return false;
         await api("jobs.review", { id: j.id, decision: "close" }); toast("ปิดงานแล้ว"); await refresh();
       } });
@@ -797,7 +801,7 @@
       jobsCache = all; empCache = employers;
       const F = {
         all: ["ทั้งหมด", () => true], live: ["เปิดรับอยู่", (j) => jobState(j) === "live"], pending: ["รออนุมัติ", (j) => j.status === "pending"],
-        soon: ["ใกล้หมดอายุ", soon], draft: ["ส่งกลับให้แก้ไข", (j) => j.status === "draft"], ended: ["ปิด/หมดอายุ", (j) => ["closed", "expired"].includes(jobState(j))],
+        hidden: ["ไม่แสดงบนเว็บ", (j) => jobState(j) === "hidden"], soon: ["ใกล้หมดอายุ", soon], draft: ["ส่งกลับให้แก้ไข", (j) => j.status === "draft"], ended: ["ปิด/หมดอายุ", (j) => ["closed", "expired"].includes(jobState(j))],
       };
       if (!F[jobFilter]) jobFilter = "all";
       view.innerHTML = `<div class="head2"><div><h2>งาน</h2><p>แตะงานเพื่อดูรายละเอียด เผยแพร่ ปิด แก้ไข หรือลบ</p></div><button class="btn primary" id="job-add">+ เพิ่มงาน</button></div>` +

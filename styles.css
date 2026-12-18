@@ -1544,3 +1544,7 @@ body[data-view="profile"] .topbar { display: none; }
 .qa-more[open] summary::before { content: "− "; }
 .qa-tip { margin: 4px 0 6px; }
 #qa-start .option { font-size: 14px; padding: 10px 14px; cursor: pointer; background: #fff; }
+
+/* "More jobs are hidden by your filters" line under the job list */
+.hidden-note { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:4px 0 16px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--muted); font-size:14px; line-height:1.5; }
+.hidden-note .secondary { min-height:40px; }
