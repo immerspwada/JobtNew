@@ -1533,7 +1533,29 @@ function trackVisit() {
   });
 }
 
+/**
+ * A LINE link with a path (liff.line.me/<id>/applications, the rich menu, notification buttons)
+ * arrives as /?liff.state=%2Fapplications. Go there ourselves at once instead of waiting for
+ * liff.init(), which this page may not call (it skips LIFF when the visitor is already signed in).
+ * Returns true when the browser is leaving for another page.
+ */
+function followLiffPath() {
+  const target = new URLSearchParams(location.search).get("liff.state");
+  if (!target || !target.startsWith("/") || target.startsWith("//")) return false; // "?job=…" → openSharedJob
+  let u;
+  try { u = new URL(target, location.origin); } catch { return false; }
+  if (u.origin !== location.origin) return false;
+  if (PATH_TO_VIEW[u.pathname]) {
+    history.replaceState(null, "", u.pathname + u.search + location.hash);
+    return false;
+  }
+  // Separate pages (employer, support, terms, privacy): keep the hash, LIFF passes its tokens there.
+  location.replace(u.pathname + u.search + location.hash);
+  return true;
+}
+
 async function bootstrap() {
+  if (followLiffPath()) return;
   state.view = viewFromUrl();
   document.body.dataset.view = state.view;
   syncUrl(state.view, true);
