@@ -87,7 +87,7 @@ const MODE_TH = { "On-site": "ทำที่สถานที่ทำงา�
 
 /** Link that opens this job on the site. */
 export function jobLink(job, origin = location.origin) {
-  return `${origin}/?job=${encodeURIComponent(job.id)}`;
+  return `${origin}/job/${encodeURIComponent(job.id)}`; // /job/… shows the job in Facebook / LINE previews
 }
 
 /** Ready-to-paste post text for Facebook / LINE. */
@@ -244,7 +244,7 @@ export async function drawJobPoster(job, { logo = "", link = jobLink(job) } = {}
   ctx.font = font(700, 46);
   ctx.fillText("สมัครได้ที่", POSTER_W / 2, by + 50);
   ctx.font = font(600, 38);
-  ctx.fillText(wrapText(ctx, link.replace(/^https?:\/\//, "").replace(/\/\?job=.*$/, ""), POSTER_W - M * 2 - 64, 1)[0], POSTER_W / 2, by + 106);
+  ctx.fillText(wrapText(ctx, link.replace(/^https?:\/\//, "").replace(/\/(?:\?job=|job\/).*$/, ""), POSTER_W - M * 2 - 64, 1)[0], POSTER_W / 2, by + 106);
   ctx.textAlign = "left";
 
   return canvas;

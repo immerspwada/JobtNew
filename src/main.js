@@ -573,7 +573,7 @@ function render() {
 /** Share (or copy) a link that opens this job directly. */
 async function shareJob(job) {
   if (!job) return;
-  const url = `${location.origin}/?job=${encodeURIComponent(job.id)}`;
+  const url = `${location.origin}/job/${encodeURIComponent(job.id)}`; // /job/… carries the job in link previews
   const text = `${job.title} · ${job.company} (${job.location}) ${job.salary}`;
   try {
     if (navigator.share) {
@@ -617,7 +617,7 @@ async function shareToLine(job) {
   if (!job) return;
   const link = config.liffId
     ? `https://liff.line.me/${config.liffId}?job=${encodeURIComponent(job.id)}`
-    : `${location.origin}/?job=${encodeURIComponent(job.id)}`;
+    : `${location.origin}/job/${encodeURIComponent(job.id)}`;
   track("job_share_line", { jobId: job.id });
   if (isLiffConfigured() && /\bLine\//i.test(navigator.userAgent)) {
     try {
@@ -1556,6 +1556,12 @@ function followLiffPath() {
 
 async function bootstrap() {
   if (followLiffPath()) return;
+  // A shared /job/<id> link: carry on as /?job=<id> (the app's own form) before routing reads the path.
+  const sharedPath = location.pathname.match(/^\/job\/([^/]+)\/?$/);
+  if (sharedPath) {
+    history.replaceState(null, "", `/?job=${sharedPath[1]}`);
+    document.title = "JobThai Go | หางานและสมัครทันที"; // the server put the job's name there for the preview
+  }
   state.view = viewFromUrl();
   document.body.dataset.view = state.view;
   syncUrl(state.view, true);

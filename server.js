@@ -497,6 +497,10 @@ const server = createServer(async (request, response) => {
   try {
     if (url.pathname === "/runtime-config.js" || url.pathname === "/api/runtime-config.js") {
       serveRuntimeConfig(response);
+    } else if (/^\/job\/[^/]+\/?$/.test(url.pathname)) {
+      // Same as vercel.json: /job/:id → /api/jobs?share=:id (the page with this job in its link preview)
+      request.url = `/api/jobs?share=${url.pathname.split("/")[2]}`;
+      await runVercelHandler("./api/jobs.js", request, response);
     } else if (url.pathname.startsWith("/api/")) {
       await handleApi(request, response, url);
     } else {
