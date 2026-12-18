@@ -41,7 +41,7 @@ export function renderCard(job, saved, applied) {
         <div class="company-logo">${job.logo_url ? `<img src="${esc(job.logo_url)}" alt="" loading="lazy">` : esc(job.logo)}</div>
         <div class="job-title">
           <h3>${esc(job.title)}</h3>
-          <p>${esc(job.company)}${job.employer_id ? ' <span class="verified" title="นายจ้างผ่านการตรวจสอบจากแอดมิน">✓ ยืนยันแล้ว</span>' : ""} · ${esc(job.location)}</p>
+          <p>${esc(job.company)}${job.employer_id ? ' <span class="verified" title="นายจ้างผ่านการตรวจสอบจากแอดมิน">✓ ยืนยันแล้ว</span>' : ""} · <span class="job-loc">${esc(job.location)}</span></p>
         </div>
         <button class="save ${saved ? "saved" : ""}" data-save="${esc(job.id)}"
           aria-label="${saved ? "นำออกจากงานที่บันทึก" : "บันทึกงาน"}"

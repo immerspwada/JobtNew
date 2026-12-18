@@ -32,6 +32,7 @@ const MATCH_PAGE = 3;
 const MATCH_MAX = 12;
 const STORAGE_PROFILE_KEY = "jobthai-profile";
 // Same list the employer posting form offers, so every posted job is reachable by a chip.
+const savingJobs = new Set();
 const CATEGORIES = ["ทั้งหมด", "ขาย/บริการ", "ช่าง/โรงงาน", "เทคโนโลยี", "ออกแบบ", "การตลาด", "การเงิน", "อื่น ๆ"];
 const WORK_MODES = ["ทั้งหมด", "Remote", "Hybrid", "On-site"];
 const SALARY_OPTIONS = ["ทั้งหมด", "10,000+", "15,000+", "25,000+", "50,000+"];
@@ -1043,7 +1044,11 @@ document.addEventListener("click", async (e) => {
     // Save toggle
     if (target.dataset.save) {
       e.stopPropagation();
-      const result = await savedService.toggleSaved(target.dataset.save);
+      if (savingJobs.has(target.dataset.save)) return; // second tap while the first is still saving
+      savingJobs.add(target.dataset.save);
+      let result;
+      try { result = await savedService.toggleSaved(target.dataset.save); }
+      finally { savingJobs.delete(target.dataset.save); }
       state.saved = result.saved;
       showToast(result.changedToSaved ? "บันทึกงานเรียบร้อย" : "นำออกจากงานที่บันทึกแล้ว");
       render();

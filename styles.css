@@ -14,10 +14,10 @@
   --green-soft: var(--brand-soft);
   --orange: #fb874c;
   --orange-soft: #fff0e7;
-  --ink: #17211d;
-  --muted: #64756f;
-  --line: #e7ebe7;
-  --bg: #f7f8f6;
+  --ink: #202a2d;
+  --muted: #677477; /* spec #758184 is 4.0:1 on white; one step darker passes 4.5:1 */
+  --line: #e5e7eb;
+  --bg: #f8f9f8;
   --card: #fff;
   --shadow: 0 8px 24px rgba(23, 33, 29, 0.10); /* floating layers only (sheets, toast) */
   --radius: 16px;
@@ -55,6 +55,7 @@ button {
   background: var(--bg);
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
   overflow: hidden;
+  overflow: clip; /* browsers that know clip: same look, and position:sticky works inside */
 }
 
 .topbar {
@@ -1568,3 +1569,14 @@ body[data-view="profile"] .topbar { display: none; }
 .nojobs-card .line-btn, .nojobs-card .secondary-link { display:flex; align-items:center; justify-content:center; min-height:48px; margin-top:4px; border-radius:12px; font-weight:600; text-decoration:none; }
 .nojobs-card .line-btn { background:#06C755; color:#fff; }
 .nojobs-card .secondary-link { border:1px solid var(--line); color:var(--ink); background:#fff; }
+
+/* ─── Job search refinement (spec: sticky search, 20px cards, 44px targets, no clipped text) ─── */
+body[data-view="home"] .hero { position: sticky; top: 0; z-index: 6; background: var(--bg); padding-bottom: 8px; }
+.job-card { border-radius: 20px; }
+.job-title h3 { font-weight: 700; overflow-wrap: anywhere; }
+.job-title p { line-height: 1.5; }
+.job-loc { display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.save { width: 44px; height: 44px; min-height: 44px; margin: -8px -10px 0 0; border-radius: 12px; }
+.save:active { background: var(--brand-soft); }
+.tags { white-space: normal; overflow: visible; line-height: 1.5; }
+.nav-item { color: var(--muted); }
