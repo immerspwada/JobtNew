@@ -104,15 +104,16 @@ async function validateAdmin(req, supabase) {
 
 // Export validateConfigValue for unit testing
 module.exports = async function handler(req, res) {
-  // CORS preflight
-  if (req.method === "OPTIONS") {
-    return res.status(204).set(CORS_HEADERS).end();
-  }
-
-  // Set CORS headers for all responses
+  // CORS headers on every response, the preflight included.
+  // (Vercel's res has no Express-style .set(): calling it crashed every OPTIONS request.)
   Object.entries(CORS_HEADERS).forEach(([key, value]) => {
     res.setHeader(key, value);
   });
+
+  // CORS preflight
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
 
   // Get Supabase admin client
   const supabase = getSupabase();
