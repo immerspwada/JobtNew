@@ -16,7 +16,7 @@ const { getSupabase, sendJson } = require("./_db");
 
 const { signedUrl, remove: removeImages } = require("./_identity");
 const tickets = require("./_tickets");
-const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus } = require("./_line");
+const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, isLineFriend } = require("./_line");
 const notify = require("./_notify");
 const { sendEventToUser } = notify;
 
@@ -269,6 +269,15 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 200, { template: await notify.saveTemplate(supabase, key, value) });
       }
 
+      case "line.testRecipients": {
+        // LINE users who can receive a test (added the OA as a friend). Profile lookups are free, no quota.
+        const { data } = await supabase.from("profiles").select("id, line_id, line_display_name, line_picture_url, full_name").not("line_id", "is", null).order("updated_at", { ascending: false }).limit(40);
+        const checked = await Promise.all((data || []).map(async (p) => ({ p, friend: await isLineFriend(supabase, p.line_id) })));
+        return sendJson(res, 200, {
+          users: checked.filter((x) => x.friend).map(({ p }) => ({ id: p.id, name: p.line_display_name || p.full_name || "ผู้ใช้ LINE", picture: p.line_picture_url || "" })),
+        });
+      }
+
       case "line.templates.reset": {
         const key = String(body.key || "");
         if (!notify.EVENTS[key]) return sendJson(res, 400, { error: "invalid_input", message: "ไม่รู้จักข้อความนี้" });
@@ -280,9 +289,11 @@ module.exports = async function handler(req, res) {
         const key = String(body.key || "");
         const { value, error: invalid } = notify.cleanTemplate(key, body.template || {});
         if (invalid) return sendJson(res, 400, { error: "invalid_input", message: invalid });
-        const { data: me } = await supabase.from("profiles").select("line_id").eq("id", auth.user.id).maybeSingle();
-        if (!me?.line_id) return sendJson(res, 400, { error: "no_line", message: "บัญชีแอดมินนี้ยังไม่ได้เข้าสู่ระบบด้วย LINE จึงส่งทดสอบไม่ได้" });
-        const r = await notify.sendEvent(supabase, key, me.line_id, notify.EVENTS[key].sample, { template: value, force: true });
+        // Goes to the LINE user the admin picked (admins sign in with email, so usually have no LINE of their own).
+        const to = typeof body.userId === "string" && body.userId ? body.userId : auth.user.id;
+        const { data: target } = await supabase.from("profiles").select("line_id").eq("id", to).maybeSingle();
+        if (!target?.line_id) return sendJson(res, 400, { error: "no_line", message: "เลือกผู้รับที่เข้าสู่ระบบด้วย LINE ก่อน" });
+        const r = await notify.sendEvent(supabase, key, target.line_id, notify.EVENTS[key].sample, { template: value, force: true });
         return sendJson(res, 200, { notify: r });
       }
 

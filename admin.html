@@ -103,7 +103,7 @@
     .plain { margin:0; padding-left:20px; font-size:14.5px; line-height:1.6; } .muted-s { color:var(--muted); font-size:14px; }
     /* LINE message editor + Flex preview (looks like the bubble people get in LINE) */
     .msg-form label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
-    .msg-form input[type=text], .msg-form textarea { width:100%; box-sizing:border-box; font:inherit; font-size:15px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; color:var(--ink); background:#fff; }
+    .msg-form input[type=text], .msg-form textarea, .msg-form select { width:100%; box-sizing:border-box; font:inherit; font-size:15px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; color:var(--ink); background:#fff; }
     .msg-form input:focus, .msg-form textarea:focus { outline:none; border-color:var(--brand); }
     .msg-form textarea { min-height:110px; resize:vertical; line-height:1.5; }
     .msg-on { display:flex; align-items:center; gap:10px; min-height:44px; font-weight:600; cursor:pointer; }
@@ -1002,12 +1002,18 @@
           <label for="m-title">หัวข้อ</label><input type="text" id="m-title" maxlength="80" value="${esc(t.title)}">${varBtns("m-title")}
           <label for="m-body">ข้อความ</label><textarea id="m-body" maxlength="600">${esc(t.body)}</textarea>${varBtns("m-body")}
           <label for="m-btn">ข้อความบนปุ่ม</label><input type="text" id="m-btn" maxlength="20" value="${esc(t.button)}">
+          <label for="m-to">ส่งทดสอบถึง (คนที่เพิ่มเพื่อน LINE OA แล้ว · ใช้โควตา 1 ข้อความ)</label>
+          <select id="m-to" class="msg-to"><option value="">กำลังโหลดรายชื่อ…</option></select>
         </div>`;
       const read = () => ({ enabled: $("#m-on").checked, title: $("#m-title").value, body: $("#m-body").value, button: $("#m-btn").value });
       showReview(body, [
-        { label: "ส่งทดสอบถึงฉัน", cls: "", fn: async () => {
-          const r = await api("line.templates.test", { key: ev.key, template: read() });
-          toast(r.notify?.sent ? "ส่งแล้ว ดูใน LINE ของคุณ" : r.notify?.reason === "not_friend" ? "ส่งไม่ได้: คุณยังไม่ได้เพิ่มเพื่อน LINE OA" : `ส่งไม่สำเร็จ (${r.notify?.reason || "ไม่ทราบสาเหตุ"})`);
+        { label: "ส่งทดสอบ", cls: "", fn: async () => {
+          const userId = $("#m-to").value;
+          if (!userId) { toast("เลือกผู้รับข้อความทดสอบก่อน"); return false; }
+          localStorage.setItem("jobthai-test-line", userId);
+          const r = await api("line.templates.test", { key: ev.key, template: read(), userId });
+          const why = { not_friend: "ผู้รับยังไม่ได้เพิ่มเพื่อน LINE OA หรือบล็อกไว้", quota: "โควตาข้อความเดือนนี้หมดแล้ว", bad_token: "token LINE ใช้ไม่ได้ (ดูที่ ตั้งค่า)", no_token: "ยังไม่ได้ใส่ token LINE (ดูที่ ตั้งค่า)" };
+          toast(r.notify?.sent ? "ส่งแล้ว เปิด LINE ของผู้รับเพื่อดูการ์ด" : `ส่งไม่สำเร็จ: ${why[r.notify?.reason] || r.notify?.reason || "ไม่ทราบสาเหตุ"}`);
           return false;
         } },
         { label: "บันทึก", cls: "primary", fn: async () => { await api("line.templates.save", { key: ev.key, template: read() }); toast("บันทึกแล้ว"); await views.messages(); } },
@@ -1015,8 +1021,15 @@
         if (!confirm("คืนข้อความนี้เป็นค่าเริ่มต้น?")) return false;
         await api("line.templates.reset", { key: ev.key }); toast("คืนค่าเริ่มต้นแล้ว"); await views.messages();
       } }] : []);
+      api("line.testRecipients").then(({ users }) => {
+        const sel = $("#m-to"); if (!sel) return;
+        const last = localStorage.getItem("jobthai-test-line");
+        sel.innerHTML = users.length
+          ? `<option value="">เลือกผู้รับ</option>` + users.map((u) => `<option value="${esc(u.id)}" ${u.id === last ? "selected" : ""}>${esc(u.name)}</option>`).join("")
+          : `<option value="">ยังไม่มีใครเพิ่มเพื่อน LINE OA — เพิ่มเพื่อน @065dwirp ด้วย LINE ของคุณก่อน</option>`;
+      }).catch(() => { const sel = $("#m-to"); if (sel) sel.innerHTML = `<option value="">โหลดรายชื่อไม่สำเร็จ</option>`; });
       const form = $("#rv-body");
-      form.oninput = () => { $("#msg-prev").innerHTML = flexPreview(ev, read()); };
+      form.oninput = (e) => { if (e?.target?.id === "m-to") return; $("#msg-prev").innerHTML = flexPreview(ev, read()); };
       form.onclick = (e) => {
         const b = e.target.closest("[data-ins]"); if (!b) return;
         const el = $("#" + b.dataset.ins), at = el.selectionStart ?? el.value.length;
