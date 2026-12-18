@@ -221,6 +221,11 @@
 
     async function start() {
       if (!(await isReal())) {
+        // Inside the LINE app: sign in without asking (once per visit, so a failure can't loop).
+        if (/\bLine\//i.test(navigator.userAgent) && !sessionStorage.getItem("line-auto")) {
+          sessionStorage.setItem("line-auto", "1");
+          sessionStorage.setItem("support-login", "1");
+        }
         if (sessionStorage.getItem("support-login") === "1") {
           sessionStorage.removeItem("support-login");
           const r = await loginWithLine();

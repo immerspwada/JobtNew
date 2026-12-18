@@ -129,6 +129,32 @@ async function lineQuota(supabase, { fresh = false } = {}) {
   }
 }
 
+let liffIdCache = null;
+/** The LIFF app id (DB first, like /runtime-config), cached per function instance. "" when not set. */
+async function liffIdOf(supabase) {
+  if (liffIdCache !== null) return liffIdCache;
+  try {
+    const { data } = await supabase.from("app_config").select("value").eq("key", "liff_id").maybeSingle();
+    liffIdCache = String(data?.value || process.env.LIFF_ID || "").trim();
+  } catch {
+    liffIdCache = String(process.env.LIFF_ID || "").trim();
+  }
+  return liffIdCache;
+}
+
+/**
+ * A link to one of our pages, as the LIFF app: tapped in LINE it opens inside LINE, already logged in,
+ * instead of LINE's plain in-app browser (where the visitor would have to log in again).
+ * The LIFF endpoint is the site root with the "concat" link pattern, so /employer → liff.line.me/<id>/employer.
+ * Other sites' links, and everything when no LIFF id is set, are left as they are.
+ */
+function inLine(url, liffId) {
+  if (!liffId || typeof url !== "string" || !url.startsWith(SITE_URL)) return url;
+  const rest = url.slice(SITE_URL.length);
+  if (rest && !/^[/?#]/.test(rest)) return url; // e.g. https://jobt-new.vercel.app.evil.com
+  return `https://liff.line.me/${liffId}${rest === "/" ? "" : rest}`;
+}
+
 const LINE_OA_ADD_URL = process.env.LINE_OA_ADD_URL || "https://line.me/R/ti/p/@065dwirp";
 
 /**
@@ -176,4 +202,4 @@ async function notifyUser(supabase, userId, text) {
   return pushLine(supabase, data.line_id, text);
 }
 
-module.exports = { multicastLine, LINE_OA_ADD_URL, isLineFriend, SITE_URL, notifyUser, APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };
+module.exports = { liffIdOf, inLine, multicastLine, LINE_OA_ADD_URL, isLineFriend, SITE_URL, notifyUser, APPLICATION_STATUSES, STATUS_LABEL, STATUS_NOTE, lineToken, pushLine, lineQuota, changeApplicationStatus };

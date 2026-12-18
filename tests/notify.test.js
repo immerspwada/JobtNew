@@ -54,3 +54,15 @@ test("broadcast message: title required, https links only, site paths expanded",
   assert.match(bc.cleanMessage({ title: "x", link: "/employer" }).value.link, /^https:\/\/.+\/employer$/);
   assert.equal(bc.cleanMessage({ title: "x" }).value.button, "เปิดดู");
 });
+
+test("links to our site open inside LINE (LIFF); other links and no-LIFF setups stay as they are", () => {
+  const { inLine, SITE_URL } = createRequire(import.meta.url)("../api/_line.js");
+  const id = "123-abc";
+  assert.equal(inLine(`${SITE_URL}/`, id), `https://liff.line.me/${id}`);
+  assert.equal(inLine(SITE_URL, id), `https://liff.line.me/${id}`);
+  assert.equal(inLine(`${SITE_URL}/employer`, id), `https://liff.line.me/${id}/employer`);
+  assert.equal(inLine(`${SITE_URL}/support?t=9`, id), `https://liff.line.me/${id}/support?t=9`);
+  assert.equal(inLine("https://example.com/a", id), "https://example.com/a");
+  assert.equal(inLine(`${SITE_URL}.evil.com/a`, id), `${SITE_URL}.evil.com/a`);
+  assert.equal(inLine(`${SITE_URL}/x`, ""), `${SITE_URL}/x`);
+});

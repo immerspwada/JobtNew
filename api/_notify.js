@@ -10,7 +10,7 @@
  *   JobThai Go · title · [status chip] · fact rows · body text · one button
  */
 const { getSupabase } = require("./_db");
-const { SITE_URL, pushLine } = require("./_line");
+const { SITE_URL, pushLine, liffIdOf, inLine } = require("./_line");
 
 const CONFIG_KEY = "line_templates";
 const DEFAULT_BRAND = "#00BFFF";
@@ -267,6 +267,7 @@ function partsOf(key, tpl, vars, brand) {
 async function messagesFor(supabase, key, vars, { template } = {}) {
   const tpl = template || templateOf(key, await loadOverrides(supabase));
   const parts = partsOf(key, tpl, vars, await brandColor(supabase));
+  parts.uri = inLine(parts.uri, await liffIdOf(supabase)); // the button opens the app inside LINE
   return { tpl, parts, flex: buildFlex(parts), text: buildText(parts) };
 }
 

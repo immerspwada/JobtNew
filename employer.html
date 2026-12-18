@@ -632,6 +632,11 @@
     // ── Boot ──
     async function start() {
       if (!(await isRealUser())) {
+        // Inside the LINE app LINE already knows who this is: sign in without asking (once per visit).
+        if (/\bLine\//i.test(navigator.userAgent) && !sessionStorage.getItem("line-auto")) {
+          sessionStorage.setItem("line-auto", "1");
+          sessionStorage.setItem("employer-login", "1");
+        }
         // Returned from the LINE login page: finish signing in automatically.
         if (sessionStorage.getItem("employer-login") === "1") {
           sessionStorage.removeItem("employer-login");

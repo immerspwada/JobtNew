@@ -12,7 +12,7 @@
  * The send is refused when the quota left can't cover everyone (no half-sent broadcasts).
  * History (last 30) is kept in app_config "line_broadcasts".
  */
-const { SITE_URL, isLineFriend, multicastLine, lineQuota } = require("./_line");
+const { SITE_URL, isLineFriend, multicastLine, lineQuota, liffIdOf, inLine } = require("./_line");
 const notify = require("./_notify");
 
 const SEGMENTS = {
@@ -116,7 +116,7 @@ function cleanMessage(m = {}) {
 async function flexOf(supabase, msg) {
   const { data } = await supabase.from("app_config").select("value").eq("key", "theme_color").maybeSingle();
   const brand = /^#[0-9a-fA-F]{6}$/.test(data?.value || "") ? data.value : "#00BFFF";
-  const parts = { title: msg.title, body: msg.body, button: msg.button, uri: msg.link, rows: [], brand };
+  const parts = { title: msg.title, body: msg.body, button: msg.button, uri: inLine(msg.link, await liffIdOf(supabase)), rows: [], brand };
   return { flex: notify.buildFlex(parts), text: notify.buildText(parts) };
 }
 

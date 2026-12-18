@@ -589,15 +589,50 @@ async function shareJob(job) {
   track("job_share", { jobId: job.id });
 }
 
-/** Send a job to a LINE chat. The link is a LIFF URL, so it opens inside the LINE app with login ready. */
-function shareToLine(job) {
+/** A LINE card for one job, with a button that opens it inside LINE. */
+function jobFlex(job, link) {
+  const cut = (s, n) => (String(s || "").length > n ? String(s).slice(0, n - 1) + "…" : String(s || ""));
+  return {
+    type: "flex",
+    altText: cut(`งาน: ${job.title} · ${job.company}`, 380),
+    contents: {
+      type: "bubble",
+      body: { type: "box", layout: "vertical", spacing: "sm", contents: [
+        { type: "text", text: cut(job.title, 80), weight: "bold", size: "lg", wrap: true },
+        { type: "text", text: cut(`${job.company} · ${job.location}`, 120), size: "sm", color: "#677477", wrap: true },
+        ...(job.salary ? [{ type: "text", text: cut(job.salary, 60), size: "md", weight: "bold", color: "#00799b", wrap: true }] : []),
+      ] },
+      footer: { type: "box", layout: "vertical", contents: [
+        { type: "button", style: "primary", color: "#00B8E6", action: { type: "uri", label: "ดูงานและสมัคร", uri: link } },
+      ] },
+    },
+  };
+}
+
+/**
+ * Send a job to a LINE chat. The link is a LIFF URL, so it opens inside the LINE app with login ready.
+ * Inside LINE it goes as a card through LINE's own friend/group picker; elsewhere as text via line.me/R/share.
+ */
+async function shareToLine(job) {
   if (!job) return;
   const link = config.liffId
     ? `https://liff.line.me/${config.liffId}?job=${encodeURIComponent(job.id)}`
     : `${location.origin}/?job=${encodeURIComponent(job.id)}`;
+  track("job_share_line", { jobId: job.id });
+  if (isLiffConfigured() && /\bLine\//i.test(navigator.userAgent)) {
+    try {
+      await initLiff();
+      if (window.liff.isApiAvailable("shareTargetPicker")) {
+        const r = await window.liff.shareTargetPicker([jobFlex(job, link)], { isMultiple: true });
+        if (r) showToast("ส่งงานให้เพื่อนแล้ว");
+        return; // r is false when the person closed the picker
+      }
+    } catch (err) {
+      console.warn("[share]", err?.message || err); // fall back to the share link below
+    }
+  }
   const text = `${job.title} · ${job.company} (${job.location})\n${job.salary}\n${link}`;
   window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener");
-  track("job_share_line", { jobId: job.id });
 }
 
 /** Job id from a shared link: ?job=... directly, or wrapped by LIFF as ?liff.state=?job=... */
