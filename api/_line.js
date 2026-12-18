@@ -38,14 +38,16 @@ async function lineFetch(url, init = {}) {
 const PUSH_REASON = { 400: "not_friend", 401: "bad_token", 403: "forbidden", 429: "quota" };
 
 /**
- * Push a text message through the LINE Messaging API. Never throws.
+ * Push a message through the LINE Messaging API: a string (sent as text) or an array of LINE message
+ * objects (e.g. Flex). Never throws. A refused message body gives reason "bad_message".
  * One retry on a network error or LINE 5xx, with the same X-Line-Retry-Key so LINE never delivers it twice.
  */
-async function pushLine(supabase, to, text) {
+async function pushLine(supabase, to, message) {
   const token = await lineToken(supabase);
   if (!token) return { sent: false, reason: "no_token" };
   const retryKey = require("node:crypto").randomUUID();
-  const body = JSON.stringify({ to, messages: [{ type: "text", text: String(text).slice(0, 4900) }] });
+  const messages = Array.isArray(message) ? message : [{ type: "text", text: String(message).slice(0, 4900) }];
+  const body = JSON.stringify({ to, messages });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await lineFetch("https://api.line.me/v2/bot/message/push", {
@@ -56,7 +58,9 @@ async function pushLine(supabase, to, text) {
       if (res.ok || res.status === 409) return { sent: true }; // 409 = this retry key was already accepted
       if (res.status >= 500 && attempt === 0) continue;
       const err = await res.json().catch(() => ({}));
-      console.error("[line] push failed", res.status, err.message);
+      console.error("[line] push failed", res.status, err.message, JSON.stringify(err.details || []).slice(0, 300));
+      // 400 is also how LINE refuses a malformed message — tell that apart from "not a friend".
+      if (res.status === 400 && /messages\[/.test(`${err.message} ${JSON.stringify(err.details || [])}`)) return { sent: false, reason: "bad_message" };
       return { sent: false, reason: PUSH_REASON[res.status] || "rejected" };
     } catch (err) {
       if (attempt === 0 && err.name !== "AbortError") continue; // a quick blip is retried; a 5 s hang is not (Vercel time limit)
@@ -120,13 +124,9 @@ async function changeApplicationStatus(supabase, app, status) {
       supabase.from("profiles").select("line_id").eq("id", app.user_id).maybeSingle(),
       supabase.from("jobs").select("title, company").eq("id", app.job_id).maybeSingle(),
     ]);
-    notify = profile?.line_id
-      ? await pushLine(
-          supabase,
-          profile.line_id,
-          `🔔 อัปเดตใบสมัครงาน\nตำแหน่ง: ${job?.title || "-"}\nบริษัท: ${job?.company || "-"}\nสถานะ: ${STATUS_LABEL[status]}\n\n${STATUS_NOTE[status]}\n\nดูใบสมัครของคุณ: ${SITE_URL}/applications`
-        )
-      : { sent: false, reason: "no_line" };
+    notify = await require("./_notify").sendEvent(supabase, "app_status", profile?.line_id, {
+      job: job?.title || "-", company: job?.company || "-", status: STATUS_LABEL[status], statusKey: status, note: STATUS_NOTE[status],
+    });
   }
   return notify;
 }

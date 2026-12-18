@@ -9,7 +9,8 @@
  * Without it the endpoint still only sends each applicant once and runs at most every 20 hours.
  */
 const { getSupabase, sendJson } = require("./_db");
-const { SITE_URL, pushLine, lineQuota } = require("./_line");
+const { lineQuota } = require("./_line");
+const { sendEvent } = require("./_notify");
 
 const QUOTA_RESERVE = 60;
 const MIN_INTERVAL_MS = 20 * 3600 * 1000;
@@ -71,10 +72,10 @@ module.exports = async function handler(req, res) {
       if (!lineOf[owner]) { doneIds.push(...ids); continue; } // nobody to tell
       if (budget <= 0) break; // try again tomorrow
       const lines = Object.entries(perJob).map(([t, n]) => `• ${t} — ${n} คน`).join("\n");
-      const r = await pushLine(supabase, lineOf[owner], `📬 มีผู้สมัครใหม่ ${ids.length} คน\n${lines}\n\nดูรายละเอียดและตอบรับได้ที่ ${SITE_URL}/employer`);
+      const r = await sendEvent(supabase, "new_applicants", lineOf[owner], { count: ids.length, list: lines });
       if (r.sent) { sent++; applicants += ids.length; budget--; doneIds.push(...ids); }
       else if (["quota", "bad_token", "no_token"].includes(r.reason)) break; // nothing will get through today
-      else if (["not_friend", "rejected", "forbidden"].includes(r.reason)) doneIds.push(...ids); // e.g. employer never added the OA — don't retry forever
+      else if (["not_friend", "rejected", "forbidden", "disabled"].includes(r.reason)) doneIds.push(...ids); // e.g. employer never added the OA — don't retry forever
     }
 
     if (doneIds.length) {

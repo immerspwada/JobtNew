@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const n = createRequire(import.meta.url)("../api/_notify.js");
+
+test("every event has a valid default template and a link", () => {
+  for (const [key, ev] of Object.entries(n.EVENTS)) {
+    assert.ok(!n.cleanTemplate(key, ev.def).error, key);
+    assert.match(ev.link(ev.sample), /^https:\/\//, key);
+  }
+});
+
+test("variables are filled; unknown braces stay; missing known ones become empty", () => {
+  assert.equal(n.fill("คุณ{name} {x}", { name: "เอ" }, { name: 1 }), "คุณเอ {x}");
+  assert.equal(n.fill("ยินดีต้อนรับ คุณ{name}", {}, { name: 1 }), "ยินดีต้อนรับ คุณ");
+});
+
+test("flex bubble: title, chip, rows, body and a button with readable text", () => {
+  const parts = n.partsOf("app_status", n.EVENTS.app_status.def, n.EVENTS.app_status.sample, "#00BFFF");
+  const m = n.buildFlex(parts);
+  assert.equal(m.type, "flex");
+  assert.ok(m.altText.includes("อัปเดตใบสมัครงาน"));
+  const json = JSON.stringify(m);
+  for (const s of ["นัดสัมภาษณ์", "พนักงานขาย", "ร้านลัคกี้", "ดูใบสมัครของฉัน", "/applications"]) assert.ok(json.includes(s), s);
+  assert.equal(m.contents.footer.contents[0].contents[0].color, "#111827"); // dark text on light blue
+  assert.equal(n.onColor("#10634B"), "#ffffff");
+});
+
+test("admin edits are checked", () => {
+  assert.ok(n.cleanTemplate("nope", {}).error);
+  assert.ok(n.cleanTemplate("welcome", { title: "", body: "x", button: "y" }).error);
+  assert.ok(n.cleanTemplate("welcome", { title: "t", body: "x".repeat(601), button: "y" }).error);
+  assert.deepEqual(n.cleanTemplate("welcome", { enabled: false, title: " t ", body: "b", button: "c" }).value, { enabled: false, title: "t", body: "b", button: "c" });
+});
+
+test("override falls back to default for blank fields; enabled honoured", () => {
+  const t = n.templateOf("welcome", { welcome: { enabled: false, title: "สวัสดี", body: "", button: "" } });
+  assert.equal(t.enabled, false);
+  assert.equal(t.title, "สวัสดี");
+  assert.equal(t.body, n.EVENTS.welcome.def.body);
+});
+
+test("text fallback carries the same facts and link", () => {
+  const parts = n.partsOf("job_rejected", n.EVENTS.job_rejected.def, n.EVENTS.job_rejected.sample, "#00BFFF");
+  const t = n.buildText(parts);
+  assert.ok(t.includes("กรุณาระบุเงินเดือนให้ชัดเจน") && t.includes("/employer"));
+});

@@ -102,6 +102,7 @@ module.exports = async function handler(req, res) {
     const meta = { full_name: name || "", avatar_url: picture || "", line_user_id: lineUserId, provider: "line", line_email: lineProfile.email || null };
     let userId = null;
     let email = null;
+    let isNew = false; // first time this LINE account signs in → welcome message
 
     // ── 3. Find the account: LINE id already linked → upgrade a guest session → create ──
     const { data: linked, error: lookupError } = await adminClient.from("profiles").select("id").eq("line_id", lineUserId).maybeSingle();
@@ -115,6 +116,7 @@ module.exports = async function handler(req, res) {
       email = u.user.email;
       await adminClient.auth.admin.updateUserById(userId, { user_metadata: { ...u.user.user_metadata, ...meta } });
     } else {
+      isNew = true;
       email = lineEmailOf(lineUserId);
       const bearer = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
       if (bearer) {
@@ -165,6 +167,12 @@ module.exports = async function handler(req, res) {
       if (insErr && insErr.code !== "23505") throw insErr;
     } else if (upd?.[0] && !upd[0].full_name && name) {
       await adminClient.from("profiles").update({ full_name: name }).eq("id", userId); // fill, never overwrite the name the user typed
+    }
+
+    if (isNew) {
+      // Only reaches people who added the OA as a friend; never blocks or fails the sign-in.
+      const r = await require("./_notify").sendEvent(adminClient, "welcome", lineUserId, { name: name || "" }).catch(() => null);
+      if (r && !r.sent && r.reason !== "not_friend" && r.reason !== "disabled") console.warn("[line-auth] welcome not sent:", r.reason);
     }
 
     return res.status(200).json({

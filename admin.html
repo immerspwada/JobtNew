@@ -101,6 +101,24 @@
     .checks { list-style:none; margin:14px 0 4px; padding:12px 14px; background:var(--bg); border-radius:12px; display:grid; gap:4px; font-size:14px; }
     .checks .ok { color:#0a6b43; } .checks .no { color:#b45309; }
     .plain { margin:0; padding-left:20px; font-size:14.5px; line-height:1.6; } .muted-s { color:var(--muted); font-size:14px; }
+    /* LINE message editor + Flex preview (looks like the bubble people get in LINE) */
+    .msg-form label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+    .msg-form input[type=text], .msg-form textarea { width:100%; box-sizing:border-box; font:inherit; font-size:15px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; color:var(--ink); background:#fff; }
+    .msg-form input:focus, .msg-form textarea:focus { outline:none; border-color:var(--brand); }
+    .msg-form textarea { min-height:110px; resize:vertical; line-height:1.5; }
+    .msg-on { display:flex; align-items:center; gap:10px; min-height:44px; font-weight:600; cursor:pointer; }
+    .msg-on input { width:22px; height:22px; accent-color:var(--brand); }
+    .vars { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .vars button { font:inherit; font-size:12.5px; border:1px solid var(--line); background:#fff; color:var(--brand-text); border-radius:999px; padding:5px 10px; min-height:32px; cursor:pointer; }
+    .lchat { background:#8cabd9; border-radius:16px; padding:16px; margin:4px 0 8px; }
+    .fx { background:#fff; border-radius:16px; max-width:300px; overflow:hidden; font-size:13px; color:#111827; }
+    .fx-b { padding:16px; } .fx-k { font-size:11px; color:#6b7280; font-weight:700; }
+    .fx-t { font-size:17px; font-weight:700; margin-top:4px; line-height:1.35; white-space:pre-wrap; word-break:break-word; }
+    .fx-chip { display:inline-block; margin-top:8px; border-radius:8px; padding:2px 10px; font-weight:700; font-size:12.5px; }
+    .fx-rows { border-top:1px solid #e5e7eb; margin-top:12px; padding-top:10px; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; }
+    .fx-rows dt { color:#6b7280; } .fx-rows dd { margin:0; }
+    .fx-body { margin-top:12px; color:#374151; white-space:pre-wrap; word-break:break-word; line-height:1.5; }
+    .fx-btn { margin:0 12px 12px; border-radius:12px; padding:10px; text-align:center; font-weight:700; }
     .rv-note { margin-top:12px; background:#fff7ed; border-radius:12px; padding:10px 12px; font-size:13.5px; }
     .todo { display:grid; gap:8px; margin-bottom:22px; }
     .todo-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; font:inherit; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px; cursor:pointer; color:var(--ink); }
@@ -226,6 +244,7 @@
         <button data-tab="users"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><span>ผู้ใช้</span></button>
         <button data-tab="verify"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span>ยืนยันตัวตน</span></button>
         <button data-tab="tickets"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>แจ้งปัญหา</span></button>
+        <button data-tab="messages"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg><span>ข้อความ LINE</span></button>
         <button data-tab="settings"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>ตั้งค่า</span></button>
       </div>
       <button id="more-btn" data-more><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>เพิ่มเติม</span></button>
@@ -239,6 +258,7 @@
       <button class="sheet-item" data-tab="users">ผู้ใช้</button>
       <button class="sheet-item" data-tab="verify">ยืนยันตัวตน (ประวัติ)</button>
       <button class="sheet-item" data-tab="tickets">แจ้งปัญหา (ทั้งหมด)</button>
+      <button class="sheet-item" data-tab="messages">ข้อความแจ้งเตือน LINE</button>
       <button class="sheet-item" data-tab="settings">ตั้งค่า (สีธีม, LINE)</button>
       <hr>
       <button class="sheet-item" id="pw-btn">เปลี่ยนรหัสผ่าน</button>
@@ -603,6 +623,7 @@
     const dl = (rows) => `<dl class="dl">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
     const check = (ok, label) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${esc(label)}</li>`;
     function showReview(bodyHtml, actions, minor = []) {
+      $("#rv-body").oninput = null; $("#rv-body").onclick = null; // editors attach these; never carry them to the next sheet
       $("#rv-body").innerHTML = `<button type="button" class="rv-x" aria-label="ปิด">×</button>` + bodyHtml + (minor.length ? `<div class="rv-minor"></div>` : "");
       $("#rv-body .rv-x").onclick = () => $("#review-dialog").close();
       const wire = (a, b) => { b.onclick = async () => { b.disabled = true; try { if ((await a.fn()) !== false) $("#review-dialog").close(); } catch (err) { toast(err.message); } b.disabled = false; }; };
@@ -948,6 +969,62 @@
     chipHandlers.users = (v) => { usersLineOnly = v === "line"; usersPage = 0; views.users();
     };
 
+    // ── LINE messages: every notification is a Flex card; the admin can switch each off and edit its words ──
+    let msgEvents = [];
+    const onColor = (hex) => { const n = parseInt(String(hex).slice(1), 16); const l = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * l(n >> 16) + 0.7152 * l((n >> 8) & 255) + 0.0722 * l(n & 255) > 0.4 ? "#111827" : "#fff"; };
+    const fillVars = (t, ev) => String(t || "").replace(/\{(\w+)\}/g, (m, k) => (k in ev.vars ? String(ev.sample[k] ?? "") : m));
+    function flexPreview(ev, tpl) {
+      const p = ev.preview, accent = p.chipColor || p.brand;
+      return `<div class="lchat"><div class="fx"><div class="fx-b">
+        <div class="fx-k">JobThai Go</div>
+        <div class="fx-t">${esc(fillVars(tpl.title, ev) || ev.label)}</div>
+        ${p.chip ? `<span class="fx-chip" style="background:${accent}1F;color:${accent}">${esc(p.chip)}</span>` : ""}
+        ${p.rows.filter((r) => r[1]).length ? `<dl class="fx-rows">${p.rows.filter((r) => r[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+        ${tpl.body ? `<div class="fx-body">${esc(fillVars(tpl.body, ev))}</div>` : ""}
+      </div><div class="fx-btn" style="background:${p.brand};color:${onColor(p.brand)}">${esc(fillVars(tpl.button, ev) || "เปิดดู")}</div></div></div>`;
+    }
+    views.messages = async () => {
+      msgEvents = (await api("line.templates")).events;
+      const on = msgEvents.filter((e) => e.template.enabled).length;
+      view.innerHTML = `<div class="head2"><div><h2>ข้อความแจ้งเตือน LINE</h2><p>ส่งเป็นการ์ด (Flex) ทุกข้อความ · เปิดอยู่ ${on} จาก ${msgEvents.length} แบบ · แตะเพื่อแก้ข้อความ ดูตัวอย่าง หรือส่งทดสอบ</p></div></div>
+        <div class="list">${msgEvents.map((e, i) => `<button class="qrow" data-msg="${i}">
+          <span class="qt"><b>${esc(e.label)}</b><small>${esc(e.who)}</small></span>
+          ${e.customized ? badge(["แก้ไขแล้ว", ""]) : ""}${badge(e.template.enabled ? ["เปิดอยู่", "ok"] : ["ปิดอยู่", "off"])}${CHEV}</button>`).join("")}</div>
+        <p class="muted-s" style="margin-top:12px">ข้อความถึงเฉพาะคนที่เพิ่มเพื่อน LINE OA แล้ว · โควตาฟรี 300 ข้อความ/เดือน (ดูที่หน้าภาพรวม)</p>`;
+    };
+    function openMessage(ev) {
+      const t = { ...ev.template };
+      const varBtns = (field) => Object.entries(ev.vars).length ? `<div class="vars">${Object.entries(ev.vars).map(([k, v]) => `<button type="button" data-ins="${field}" data-v="{${k}}">+ ${esc(v)}</button>`).join("")}</div>` : "";
+      const body = `<h3>${esc(ev.label)}</h3><div class="rv-sub">ส่งถึง: ${esc(ev.who)}</div>
+        <div id="msg-prev">${flexPreview(ev, t)}</div>
+        <div class="msg-form">
+          <label class="msg-on"><input type="checkbox" id="m-on" ${t.enabled ? "checked" : ""}> ส่งข้อความนี้</label>
+          <label for="m-title">หัวข้อ</label><input type="text" id="m-title" maxlength="80" value="${esc(t.title)}">${varBtns("m-title")}
+          <label for="m-body">ข้อความ</label><textarea id="m-body" maxlength="600">${esc(t.body)}</textarea>${varBtns("m-body")}
+          <label for="m-btn">ข้อความบนปุ่ม</label><input type="text" id="m-btn" maxlength="20" value="${esc(t.button)}">
+        </div>`;
+      const read = () => ({ enabled: $("#m-on").checked, title: $("#m-title").value, body: $("#m-body").value, button: $("#m-btn").value });
+      showReview(body, [
+        { label: "ส่งทดสอบถึงฉัน", cls: "", fn: async () => {
+          const r = await api("line.templates.test", { key: ev.key, template: read() });
+          toast(r.notify?.sent ? "ส่งแล้ว ดูใน LINE ของคุณ" : r.notify?.reason === "not_friend" ? "ส่งไม่ได้: คุณยังไม่ได้เพิ่มเพื่อน LINE OA" : `ส่งไม่สำเร็จ (${r.notify?.reason || "ไม่ทราบสาเหตุ"})`);
+          return false;
+        } },
+        { label: "บันทึก", cls: "primary", fn: async () => { await api("line.templates.save", { key: ev.key, template: read() }); toast("บันทึกแล้ว"); await views.messages(); } },
+      ], ev.customized ? [{ label: "คืนค่าเริ่มต้น", cls: "", fn: async () => {
+        if (!confirm("คืนข้อความนี้เป็นค่าเริ่มต้น?")) return false;
+        await api("line.templates.reset", { key: ev.key }); toast("คืนค่าเริ่มต้นแล้ว"); await views.messages();
+      } }] : []);
+      const form = $("#rv-body");
+      form.oninput = () => { $("#msg-prev").innerHTML = flexPreview(ev, read()); };
+      form.onclick = (e) => {
+        const b = e.target.closest("[data-ins]"); if (!b) return;
+        const el = $("#" + b.dataset.ins), at = el.selectionStart ?? el.value.length;
+        el.value = el.value.slice(0, at) + b.dataset.v + el.value.slice(el.selectionEnd ?? at);
+        el.focus(); el.selectionStart = el.selectionEnd = at + b.dataset.v.length; form.oninput();
+      };
+    }
+
     views.settings = async () => {
       let st = { configured: false };
       try { st = await api("line.status"); } catch { /* shown as not configured */ }
@@ -1071,6 +1148,8 @@
       if (rve) { const x = empCache.find((q) => q.id === rve.dataset.rvEmp); if (x) openEmployerReview(x); return; }
       const rvj = e.target.closest("[data-rv-job]");
       if (rvj) { const x = jobsCache.find((q) => q.id === rvj.dataset.rvJob); if (x) openJobReview(x); return; }
+      const msg = e.target.closest("[data-msg]");
+      if (msg) { const ev = msgEvents[Number(msg.dataset.msg)]; if (ev) openMessage(ev); return; }
 
       const emp = e.target.closest("[data-emp]");
       if (emp) {

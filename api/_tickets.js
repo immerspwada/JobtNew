@@ -2,7 +2,7 @@
  * Support tickets — shared logic used by /api/profile (the user's side) and /api/admin (staff side).
  * Every function takes a service-role Supabase client; callers have already authenticated the user / admin.
  */
-const { notifyUser, SITE_URL } = require("./_line");
+const { SITE_URL } = require("./_line");
 const { decodeJpeg } = require("./_identity");
 
 const BUCKET = "support";
@@ -196,8 +196,9 @@ async function adminReply(supabase, adminId, body) {
     status: body.close === true ? "closed" : "answered", user_unread: true, admin_unread: false, last_message_at: new Date().toISOString(),
   }).eq("id", ticket.id);
   // One short LINE message per staff reply (free quota is 300/month).
-  const notify = await notifyUser(supabase, ticket.user_id,
-    `💬 แอดมินตอบเรื่อง “${ticket.subject}” (#${ticket.no})\n${message.slice(0, 120)}${message.length > 120 ? "…" : ""}\nดูและตอบกลับที่ ${SITE_URL}/support?t=${ticket.id}`);
+  const notify = await require("./_notify").sendEventToUser(supabase, "ticket_reply", ticket.user_id, {
+    subject: ticket.subject, no: ticket.no, message: message.length > 160 ? message.slice(0, 159) + "…" : message, ticketId: ticket.id,
+  });
   return ok({ ok: true, notify });
 }
 

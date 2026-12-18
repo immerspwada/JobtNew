@@ -16,7 +16,9 @@ const { getSupabase, sendJson } = require("./_db");
 
 const { signedUrl, remove: removeImages } = require("./_identity");
 const tickets = require("./_tickets");
-const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, notifyUser } = require("./_line");
+const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus } = require("./_line");
+const notify = require("./_notify");
+const { sendEventToUser } = notify;
 
 async function requireAdmin(req, supabase) {
   const match = (req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
@@ -252,6 +254,38 @@ module.exports = async function handler(req, res) {
         }
       }
 
+      // ── LINE message templates (Flex): list · save · reset · test ──
+      case "line.templates": {
+        return sendJson(res, 200, { events: await notify.listTemplates(supabase) });
+      }
+
+      case "line.templates.save": {
+        const key = String(body.key || "");
+        const { value, error: invalid } = notify.cleanTemplate(key, body.template || {});
+        if (invalid) return sendJson(res, 400, { error: "invalid_input", message: invalid });
+        const { flex } = await notify.messagesFor(supabase, key, notify.EVENTS[key].sample, { template: value });
+        const check = await notify.validateWithLine(supabase, [flex]);
+        if (!check.ok) return sendJson(res, 400, { error: "invalid_message", message: `LINE ไม่รับข้อความนี้: ${check.error}` });
+        return sendJson(res, 200, { template: await notify.saveTemplate(supabase, key, value) });
+      }
+
+      case "line.templates.reset": {
+        const key = String(body.key || "");
+        if (!notify.EVENTS[key]) return sendJson(res, 400, { error: "invalid_input", message: "ไม่รู้จักข้อความนี้" });
+        return sendJson(res, 200, { template: await notify.saveTemplate(supabase, key, null) });
+      }
+
+      case "line.templates.test": {
+        // Sends the (possibly unsaved) template, with sample data, to the admin's own LINE. Uses 1 message of quota.
+        const key = String(body.key || "");
+        const { value, error: invalid } = notify.cleanTemplate(key, body.template || {});
+        if (invalid) return sendJson(res, 400, { error: "invalid_input", message: invalid });
+        const { data: me } = await supabase.from("profiles").select("line_id").eq("id", auth.user.id).maybeSingle();
+        if (!me?.line_id) return sendJson(res, 400, { error: "no_line", message: "บัญชีแอดมินนี้ยังไม่ได้เข้าสู่ระบบด้วย LINE จึงส่งทดสอบไม่ได้" });
+        const r = await notify.sendEvent(supabase, key, me.line_id, notify.EVENTS[key].sample, { template: value, force: true });
+        return sendJson(res, 200, { notify: r });
+      }
+
       case "theme.save": {
         // Site-wide brand colour. Empty value resets to the default (#00BFFF).
         const color = str(body.color, 7);
@@ -318,9 +352,9 @@ module.exports = async function handler(req, res) {
         if (!data) return sendJson(res, 404, { error: "not_found" });
         // One short LINE message per decision (free quota is 300/month, so keep it to decisions only).
         if (status === "approved")
-          await notifyUser(supabase, data.owner_id, `✅ ร้าน “${data.company_name}” ได้รับอนุมัติแล้ว\nลงประกาศหางานได้ที่ ${SITE_URL}/employer`);
+          await sendEventToUser(supabase, "shop_approved", data.owner_id, { shop: data.company_name });
         else if (status === "suspended")
-          await notifyUser(supabase, data.owner_id, `⛔ บัญชีนายจ้าง “${data.company_name}” ถูกระงับ\nงานที่เปิดอยู่ถูกปิดแล้ว กรุณาติดต่อผู้ดูแลระบบ`);
+          await sendEventToUser(supabase, "shop_suspended", data.owner_id, { shop: data.company_name });
         // An employer that is not approved (suspended, or sent back to review) has no live jobs on the site.
         if (status !== "approved")
           await supabase.from("jobs").update({ status: "closed" }).eq("employer_id", data.id).in("status", ["pending", "published"]);
@@ -369,9 +403,9 @@ module.exports = async function handler(req, res) {
         const { data, error } = await supabase.from("jobs").update(patch).eq("id", id).select().single();
         if (error) throw error;
         if (data.owner_id && body.decision === "approve")
-          await notifyUser(supabase, data.owner_id, `✅ งาน “${data.title}” ได้รับอนุมัติและขึ้นเว็บแล้ว (อยู่ 30 วัน)`);
+          await sendEventToUser(supabase, "job_approved", data.owner_id, { job: data.title });
         else if (data.owner_id && body.decision === "reject")
-          await notifyUser(supabase, data.owner_id, `⚠️ งาน “${data.title}” ยังไม่ผ่านการตรวจสอบ\nเหตุผล: ${data.review_note}\nแก้ไขแล้วส่งใหม่ได้ที่ ${SITE_URL}/employer`);
+          await sendEventToUser(supabase, "job_rejected", data.owner_id, { job: data.title, reason: data.review_note });
         return sendJson(res, 200, { job: data });
       }
 
@@ -437,13 +471,7 @@ module.exports = async function handler(req, res) {
           .eq("id", id);
         if (error) throw error;
 
-        const notify = await notifyUser(
-          supabase,
-          id,
-          approve
-            ? `✅ ยืนยันตัวตนสำเร็จ\nใบสมัครของคุณจะมีป้ายยืนยันตัวตน และขึ้นก่อนในรายชื่อผู้สมัครของนายจ้าง\n${SITE_URL}`
-            : `⚠️ ยืนยันตัวตนไม่ผ่าน\nเหตุผล: ${note}\nส่งรูปใหม่ได้ที่หน้าโปรไฟล์ ${SITE_URL}/profile`
-        );
+        const notify = await sendEventToUser(supabase, approve ? "verify_approved" : "verify_rejected", id, { reason: note });
         return sendJson(res, 200, { ok: true, notify });
       }
 
