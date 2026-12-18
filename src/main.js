@@ -188,7 +188,7 @@ function closeTransientSheets() {
 }
 
 /** Get job from state by id */
-const getJob = (id) => state.jobs.find((j) => j.id === id);
+const getJob = (id) => state.jobs.find((j) => j.id === id) || state.applications.find((a) => a.jobId === id && a.job)?.job;
 
 // state.jobs can also hold closed/expired jobs the user applied to (so their applications still
 // show the job). Only open jobs are offered for browsing, saving and applying.
@@ -834,11 +834,15 @@ function resumePendingApply() {
   localStorage.removeItem(PENDING_APPLY_KEY);
   if (!pending || Date.now() - pending.at > PENDING_APPLY_TTL_MS) return;
   const job = getJob(pending.jobId);
-  if (job && isRealUser(getSession())) startApply(job);
+  if (!job || !isRealUser(getSession())) return;
+  if (state.applications.some((a) => a.jobId === job.id)) { showToast("คุณเคยสมัครตำแหน่งนี้แล้ว"); return; }
+  if (!isOpenJob(job)) { showToast("ประกาศนี้ปิดรับสมัครแล้ว"); return; }
+  startApply(job);
 }
 
 async function startApply(job) {
   if (!job) return;
+  if (!isOpenJob(job)) { showToast("ประกาศนี้ปิดรับสมัครแล้ว"); return; }
   // Don't mistake "login still loading" for "not logged in".
   await Promise.race([authReadyPromise, new Promise((r) => setTimeout(r, 6000))]);
   if (!isRealUser(getSession())) {

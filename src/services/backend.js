@@ -58,6 +58,9 @@ function mapSupabaseApplication(item) {
     startDateOption: item.start_date_option,
     coverLetter: item.cover_letter,
     status: item.status,
+    // The job itself (RLS lets an applicant read jobs they applied to, even after they close),
+    // so the application stays visible once the posting is closed or expired.
+    job: item.job || null,
     date: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium" }).format(
       new Date(item.created_at)
     ),
@@ -262,7 +265,7 @@ export const applicationService = {
       if (user) {
         const { data, error } = await getSupabaseClient()
           .from("applications")
-          .select("*")
+          .select("*, job:jobs(*)")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false });
         throwIfError(error);
@@ -301,8 +304,15 @@ export const applicationService = {
         applicant_email: payload.applicantEmail ?? "",
       });
       if (error?.code === "23505") return { alreadyApplied: true };
-      if (error?.code === "42501")
+      if (error?.code === "42501") {
+        // Refused by the database rule: say why, instead of always blaming the session.
+        const { data: job } = await getSupabaseClient().from("jobs").select("status, expires_at, owner_id").eq("id", payload.jobId).maybeSingle();
+        if (!job || job.status !== "published" || (job.expires_at && new Date(job.expires_at) <= new Date()))
+          throw fail("ประกาศนี้ปิดรับสมัครแล้ว");
+        if (job.owner_id && job.owner_id === user.id) throw fail("สมัครงานที่คุณประกาศเองไม่ได้");
         throw fail("เซสชันหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง แล้วกดส่งใบสมัครอีกรอบ");
+      }
+      if (error?.code === "23514") throw fail("ข้อมูลยาวเกินไป กรุณาย่อข้อความแล้วลองอีกครั้ง");
       if (error && !error.code)
         throw fail("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");
       throwIfError(error);
