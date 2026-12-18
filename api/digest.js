@@ -23,6 +23,13 @@ module.exports = async function handler(req, res) {
   const supabase = getSupabase();
   if (!supabase) return sendJson(res, 503, { error: "service_unavailable" });
 
+  // Usage events (visits, job views…) are kept 13 months, as the privacy policy says. Best effort.
+  try {
+    await supabase.from("events").delete().lt("created_at", new Date(Date.now() - 396 * 864e5).toISOString());
+  } catch (err) {
+    console.error("[digest] events cleanup", err.message);
+  }
+
   try {
     const { data: last } = await supabase.from("app_config").select("value").eq("key", "last_digest_at").maybeSingle();
     if (last?.value && Date.now() - new Date(last.value).getTime() < MIN_INTERVAL_MS)
