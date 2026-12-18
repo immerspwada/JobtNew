@@ -216,10 +216,10 @@
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script type="module">
-    import { loadConfig } from "./src/config.js";
-    import { getSupabaseClient } from "./src/services/supabase.js";
-    import { loginWithLine, logout } from "./src/services/login.js";
-    import { fetchTimeout } from "./src/lib/http.js";
+    import { loadConfig } from "./m/src/config.js";
+    import { getSupabaseClient } from "./m/src/services/supabase.js";
+    import { loginWithLine, logout } from "./m/src/services/login.js";
+    import { fetchTimeout } from "./m/src/lib/http.js";
 
     const $ = (s) => document.querySelector(s);
     const app = $("#app");
@@ -483,7 +483,7 @@
         const ps = e.target.closest("[data-poster]");
         if (ps) {
           const job = jobs.find((j) => j.id === ps.dataset.poster);
-          try { (await import("./src/lib/poster.js")).openPosterSheet(job, { logo: (me.employer.images || [])[0] || "" }); }
+          try { (await import("./m/src/lib/poster.js")).openPosterSheet(job, { logo: (me.employer.images || [])[0] || "" }); }
           catch { toast("เปิดโปสเตอร์ไม่สำเร็จ ลองใหม่อีกครั้ง"); }
           return;
         }

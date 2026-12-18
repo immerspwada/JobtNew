@@ -77,11 +77,11 @@
   <script type="importmap">{ "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" } }</script>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
   <script type="module">
-    import { loadConfig } from "./src/config.js";
-    import { getSupabaseClient } from "./src/services/supabase.js";
-    import { loginWithLine } from "./src/services/login.js";
-    import { fetchTimeout } from "./src/lib/http.js";
-    import { compressImage } from "./src/services/identity.js";
+    import { loadConfig } from "./m/src/config.js";
+    import { getSupabaseClient } from "./m/src/services/supabase.js";
+    import { loginWithLine } from "./m/src/services/login.js";
+    import { fetchTimeout } from "./m/src/lib/http.js";
+    import { compressImage } from "./m/src/services/identity.js";
 
     const $ = (s) => document.querySelector(s);
     const app = $("#app");

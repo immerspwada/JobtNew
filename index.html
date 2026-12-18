@@ -67,8 +67,8 @@
     </style>
 
     <!-- Full stylesheet loaded async (non-blocking) -->
-    <link rel="preload" href="styles.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-    <noscript><link rel="stylesheet" href="styles.css"></noscript>
+    <link rel="preload" href="/styles.css?v=25" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="/styles.css?v=25"></noscript>
 
     <!-- Preconnect to Supabase for faster cold start -->
     <link rel="preconnect" href="https://qwlkawsbwcflhhltkubz.supabase.co" crossorigin />
@@ -87,30 +87,30 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://static.line-scdn.net" crossorigin />
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" crossorigin />
-    <link rel="modulepreload" href="/src/main.js" />
-    <link rel="modulepreload" href="/src/services/backend.js" />
-    <link rel="modulepreload" href="/src/config.js" />
-    <link rel="modulepreload" href="/src/data/jobs.js" />
-    <link rel="modulepreload" href="/src/lib/safe-storage.js" />
-    <link rel="modulepreload" href="/src/managers/StorageManager.js" />
-    <link rel="modulepreload" href="/src/utils/logger.js" />
-    <link rel="modulepreload" href="/src/services/supabase.js" />
-    <link rel="modulepreload" href="/src/services/analytics.js" />
-    <link rel="modulepreload" href="/src/utils/helpers.js" />
-    <link rel="modulepreload" href="/src/components/FilterSheet.js" />
-    <link rel="modulepreload" href="/src/components/JobCard.js" />
-    <link rel="modulepreload" href="/src/lib/jobInfo.js" />
-    <link rel="modulepreload" href="/src/components/JobDetailSheet.js" />
-    <link rel="modulepreload" href="/src/components/BottomSheet.js" />
-    <link rel="modulepreload" href="/src/components/SavedJobsScreen.js" />
-    <link rel="modulepreload" href="/src/components/ApplicationsScreen.js" />
-    <link rel="modulepreload" href="/src/components/ProfileScreen.js" />
-    <link rel="modulepreload" href="/src/utils/validation.js" />
-    <link rel="modulepreload" href="/src/services/liff.js" />
-    <link rel="modulepreload" href="/src/services/login.js" />
-    <link rel="modulepreload" href="/src/services/session-manager.js" />
-    <link rel="modulepreload" href="/src/lib/geo.js" />
-    <link rel="modulepreload" href="/src/services/identity.js" />
+    <link rel="modulepreload" href="/m/src/main.js" />
+    <link rel="modulepreload" href="/m/src/services/backend.js" />
+    <link rel="modulepreload" href="/m/src/config.js" />
+    <link rel="modulepreload" href="/m/src/data/jobs.js" />
+    <link rel="modulepreload" href="/m/src/lib/safe-storage.js" />
+    <link rel="modulepreload" href="/m/src/managers/StorageManager.js" />
+    <link rel="modulepreload" href="/m/src/utils/logger.js" />
+    <link rel="modulepreload" href="/m/src/services/supabase.js" />
+    <link rel="modulepreload" href="/m/src/services/analytics.js" />
+    <link rel="modulepreload" href="/m/src/utils/helpers.js" />
+    <link rel="modulepreload" href="/m/src/components/FilterSheet.js" />
+    <link rel="modulepreload" href="/m/src/components/JobCard.js" />
+    <link rel="modulepreload" href="/m/src/lib/jobInfo.js" />
+    <link rel="modulepreload" href="/m/src/components/JobDetailSheet.js" />
+    <link rel="modulepreload" href="/m/src/components/BottomSheet.js" />
+    <link rel="modulepreload" href="/m/src/components/SavedJobsScreen.js" />
+    <link rel="modulepreload" href="/m/src/components/ApplicationsScreen.js" />
+    <link rel="modulepreload" href="/m/src/components/ProfileScreen.js" />
+    <link rel="modulepreload" href="/m/src/utils/validation.js" />
+    <link rel="modulepreload" href="/m/src/services/liff.js" />
+    <link rel="modulepreload" href="/m/src/services/login.js" />
+    <link rel="modulepreload" href="/m/src/services/session-manager.js" />
+    <link rel="modulepreload" href="/m/src/lib/geo.js" />
+    <link rel="modulepreload" href="/m/src/services/identity.js" />
     <!-- Inline placeholder — main.js will fetch /api/runtime-config.js via loadConfig() -->
     <script>
     (function(){
@@ -184,6 +184,6 @@
     <script defer src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <!-- main.js fetches /api/runtime-config.js itself in loadConfig() -->
     <script src="/dev-bar.js" defer></script>
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="/m/src/main.js"></script>
   </body>
 </html>

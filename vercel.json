@@ -57,6 +57,19 @@
       ]
     },
     {
+      "source": "/m/src/(.*)\\.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Vary",
+          "value": "Accept-Encoding"
+        }
+      ]
+    },
+    {
       "source": "/(|index.html|profile|saved|applications|admin|admin.html|admin-config.html|employer|employer.html|support|support.html|terms|privacy|terms.html|privacy.html)",
       "headers": [
         {
@@ -103,6 +116,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/m/src/:path*",
+      "destination": "/src/:path*"
+    },
     {
       "source": "/runtime-config.js",
       "destination": "/api/runtime-config"

@@ -458,6 +458,8 @@ async function serveStatic(response, pathname) {
     return response.end(content);
   }
 
+  // /m/src/… is the same file as /src/… (a fresh URL so browsers drop JS cached as "immutable" before 2026-12-16)
+  if (pathname.startsWith("/m/src/")) pathname = pathname.slice(2);
   const requestedPath = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\/+/, "");
   const safePath = normalize(requestedPath);
   if (safePath.startsWith("..") || safePath === "data" || safePath.startsWith(`data/`)) {
