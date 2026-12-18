@@ -862,9 +862,59 @@ function resumePendingApply() {
   startApply(job);
 }
 
+// ─── Is this job still open? (asked of the server, not the list loaded when the page opened) ───
+const JOBS_CACHE_KEY = "jobthai-jobs-cache";
+function saveJobsCache() {
+  try { localStorage.setItem(JOBS_CACHE_KEY, JSON.stringify({ t: Date.now(), jobs: state.jobs })); } catch { /* storage full */ }
+}
+
+/** Drop a job that the server says is closed / expired / gone, everywhere on this page. */
+function dropClosedJob(id) {
+  state.jobs = state.jobs.filter((j) => j.id !== id);
+  saveJobsCache();
+  closeLayers();
+  render();
+  showToast("ประกาศนี้ปิดรับสมัครแล้ว");
+}
+
+/**
+ * true = open, false = closed (or removed), null = couldn't ask (offline). A page left open keeps the
+ * list it loaded, so an admin may have closed the job since: ask the server before showing the form.
+ * The unique query skips the CDN copy, which may be up to 30 s old.
+ */
+async function jobStillOpen(id) {
+  try {
+    const res = await fetch(`/api/jobs?id=${encodeURIComponent(id)}&fresh=${Date.now()}`, { cache: "no-store" });
+    if (res.status === 404) return false;
+    if (!res.ok) return null;
+    return isOpenJob(await res.json());
+  } catch { return null; }
+}
+
+/** Reload the job list when the visitor comes back to a page left open (at most once a minute). */
+let jobsRefreshedAt = Date.now();
+async function refreshJobsIfStale() {
+  if (document.visibilityState !== "visible" || Date.now() - jobsRefreshedAt < 60000) return;
+  jobsRefreshedAt = Date.now();
+  try {
+    const jobs = await jobService.listJobs();
+    if (!Array.isArray(jobs)) return;
+    state.jobs = jobs;
+    saveJobsCache();
+    if (state.selectedJob && !jobs.some((j) => j.id === state.selectedJob.id) && !applySheet.classList.contains("hidden")) {
+      dropClosedJob(state.selectedJob.id);
+      return;
+    }
+    if (state.view === "home") render();
+  } catch { /* keep what we have */ }
+}
+document.addEventListener("visibilitychange", refreshJobsIfStale);
+window.addEventListener("focus", refreshJobsIfStale);
+
 async function startApply(job) {
   if (!job) return;
   if (!isOpenJob(job)) { showToast("ประกาศนี้ปิดรับสมัครแล้ว"); return; }
+  if ((await jobStillOpen(job.id)) === false) { dropClosedJob(job.id); return; }
   // Don't mistake "login still loading" for "not logged in".
   await Promise.race([authReadyPromise, new Promise((r) => setTimeout(r, 6000))]);
   if (!isRealUser(getSession())) {
@@ -1121,6 +1171,7 @@ document.addEventListener("click", async (e) => {
         });
       } catch (err) {
         trackError(err, { scope: "apply_submit" });
+        if (err.expose && err.message === "ประกาศนี้ปิดรับสมัครแล้ว") { dropClosedJob(state.selectedJob.id); return; }
         showToast(err.expose ? err.message : "ส่งใบสมัครไม่สำเร็จ กรุณาลองอีกครั้ง");
         if (btn) { btn.disabled = false; btn.textContent = "ส่งใบสมัคร"; }
         return; // keep the form open so nothing the user typed is lost
@@ -1409,7 +1460,6 @@ async function bootstrap() {
 
   // Start the jobs request immediately (it needs neither config nor login) and paint the last
   // known list at once, so a repeat visitor sees jobs before any network answer arrives.
-  const JOBS_CACHE_KEY = "jobthai-jobs-cache";
   try {
     const cached = JSON.parse(localStorage.getItem(JOBS_CACHE_KEY) || "null");
     if (cached && Array.isArray(cached.jobs) && cached.jobs.length) {
@@ -1462,7 +1512,8 @@ async function bootstrap() {
     const result = await jobsRequest;
     if (result.err) throw result.err;
     state.jobs = result.jobs;
-    try { localStorage.setItem(JOBS_CACHE_KEY, JSON.stringify({ t: Date.now(), jobs: state.jobs })); } catch { /* storage full */ }
+    jobsRefreshedAt = Date.now();
+    saveJobsCache();
     console.log("[bootstrap] jobs loaded:", state.jobs.length);
   } catch (err) {
     trackError(err, { scope: "bootstrap_jobs" });
