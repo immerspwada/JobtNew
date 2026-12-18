@@ -246,6 +246,8 @@ async function devLogin(role) {
 
 async function runVercelHandler(handlerPath, request, response) {
   const handler = cjsRequire(handlerPath);
+  // Vercel gives handlers req.query; do the same here.
+  if (!request.query) request.query = Object.fromEntries(new URL(request.url, "http://localhost").searchParams);
   request.body = request.method === "POST" ? await readJson(request, (handlerPath.endsWith("profile.js") || handlerPath.endsWith("employer.js")) ? 4_000_000 : 100_000) : {};
   response.status = (code) => { response.statusCode = code; return response; };
   response.json = (data) => {
@@ -262,6 +264,12 @@ async function handleApi(request, response, url) {
 
   if (request.method === "GET" && url.pathname === "/api/session") {
     return sendJson(response, 200, { user: localUser, provider: "sqlite" });
+  }
+
+  // With Supabase configured, serve the same jobs as the live site (real database), not the local SQLite seed —
+  // otherwise jobs posted while testing locally never appear on the local job list.
+  if (request.method === "GET" && url.pathname === "/api/jobs" && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return runVercelHandler("./api/jobs.js", request, response);
   }
 
   if (request.method === "GET" && url.pathname === "/api/jobs") {
