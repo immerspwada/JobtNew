@@ -171,6 +171,18 @@
     .allclear { display:flex; align-items:center; gap:12px; background:var(--brand-softer); border:1px solid var(--brand-line); border-radius:14px; padding:14px 16px; margin-bottom:22px; color:var(--brand-text); font-weight:600; }
     .allclear svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; flex:none; }
     .sec { font-size:13px; font-weight:700; color:var(--muted); margin:0 0 8px; }
+    /* สถิติ */
+    .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:8px; }
+    .funnel .stat small { display:block; margin-top:4px; font-size:12px; color:var(--muted); }
+    .funnel .stat small b { display:inline; font-size:12px; color:var(--ink); }
+    .rows { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px 14px; margin-bottom:22px; }
+    .rows .r { display:grid; grid-template-columns:1fr auto; gap:4px 10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; }
+    .rows .r:last-child { border-bottom:0; }
+    .rows .r small { grid-column:1 / -1; color:var(--muted); font-size:12.5px; }
+    .rows .meter { grid-column:1 / -1; height:6px; border-radius:99px; background:var(--brand-soft); overflow:hidden; }
+    .rows .meter i { display:block; height:100%; background:var(--brand); }
+    .usage-note { font-size:12.5px; color:var(--muted); margin:-8px 0 20px; }
+    @media (max-width:640px) { .funnel { grid-template-columns:1fr 1fr; } }
     .trends { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:22px; }
     .trend { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
     .trend b { font-size:22px; color:var(--brand-text); } .trend small { display:block; color:var(--muted); font-size:12.5px; }
@@ -279,6 +291,7 @@
       <button data-tab="jobs"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span>งาน</span></button>
       <button data-tab="applications"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>ใบสมัคร</span><i class="cnt warnc" data-cnt="stale"></i></button>
       <div class="side-extra"><span class="side-sep"></span>
+        <button data-tab="stats"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>สถิติ</span></button>
         <button data-tab="employers"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9v11h16V9"/><path d="M4 9h16"/><path d="M10 20v-5h4v5"/></svg><span>ร้านค้า</span></button>
         <button data-tab="users"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><span>ผู้ใช้</span></button>
         <button data-tab="verify"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span>ยืนยันตัวตน</span></button>
@@ -294,6 +307,7 @@
 
   <dialog id="more-dialog" class="sheet">
     <div class="sheet-in">
+      <button class="sheet-item" data-tab="stats">สถิติการใช้งาน</button>
       <button class="sheet-item" data-tab="employers">ร้านค้า / นายจ้าง</button>
       <button class="sheet-item" data-tab="users">ผู้ใช้</button>
       <button class="sheet-item" data-tab="verify">ยืนยันตัวตน (ประวัติ)</button>
@@ -637,6 +651,53 @@
           ${q ? `<button class="stat" data-go="settings"><b>${esc(q.used ?? "-")}${q.limit ? ` / ${esc(q.limit)}` : ""}</b><span>ข้อความ LINE เดือนนี้</span>${pct !== null ? `<div class="quota ${pct >= 80 ? "warn" : ""}"><i style="width:${pct}%"></i></div>` : ""}</button>` : ""}
         </div>
         <p class="live">อัปเดตอัตโนมัติทุก 1 นาที · ล่าสุด ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</p>`;
+    };
+
+    // ── สถิติการใช้งาน (events table → admin_usage_stats) ──
+    let usageDays = 7;
+    views.stats = async () => {
+      const u = await api("usage.stats", { days: usageDays });
+      const f = u.funnel || {}, n = (v) => Number(v || 0);
+      const pct = (a, b) => (n(b) ? Math.round((n(a) / n(b)) * 100) + "%" : "–");
+      const fmtDate = (d) => new Date(d).toLocaleDateString("th-TH", { day: "numeric", month: "short" });
+      const diff = (now, before) => {
+        if (!n(before)) return n(now) ? "ช่วงก่อนหน้ายังไม่มีข้อมูล" : "";
+        const d = Math.round(((n(now) - n(before)) / n(before)) * 100);
+        return `${d >= 0 ? "+" : ""}${d}% จากช่วงก่อนหน้า (${n(before)})`;
+      };
+      const step = (val, label, sub) => `<div class="stat"><b>${n(val).toLocaleString("th-TH")}</b><span>${esc(label)}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+      const srcMax = Math.max(1, ...(u.sources || []).map((x) => n(x.visitors)));
+      const sources = (u.sources || []).length
+        ? (u.sources || []).map((x) => `<div class="r"><span>${esc(x.source)}</span><b>${n(x.visitors)} คน</b><div class="meter"><i style="width:${Math.round((n(x.visitors) / srcMax) * 100)}%"></i></div></div>`).join("")
+        : '<div class="r"><small>ยังไม่มีคนเข้าในช่วงนี้</small></div>';
+      const jobs = (u.topJobs || []).length
+        ? (u.topJobs || []).map((j) => `<div class="r"><span>${esc(j.title)}</span><b>${n(j.views)} คนดู</b><small>กดสมัคร ${n(j.starts)} · ส่งใบสมัคร ${n(j.submits)}${n(j.views) ? ` · ส่งได้ ${pct(j.submits, j.views)} ของคนดู` : ""}</small></div>`).join("")
+        : '<div class="r"><small>ยังไม่มีคนเปิดดูงานในช่วงนี้</small></div>';
+      const daily = u.daily || [];
+      view.innerHTML = `
+        <div class="bar"><h2>สถิติการใช้งาน</h2>
+          <div class="seg" id="usage-days" style="margin:0;min-width:220px">
+            <button data-days="7" class="${usageDays === 7 ? "on" : ""}">7 วัน</button><button data-days="30" class="${usageDays === 30 ? "on" : ""}">30 วัน</button>
+          </div></div>
+        <p class="usage-note">ตั้งแต่ ${esc(fmtDate(u.since))} · นับเป็นคน (เครื่อง) ไม่ซ้ำ · ไม่รวมการทดสอบจากเครื่องนักพัฒนา${u.firstEventAt ? ` · เริ่มเก็บข้อมูล ${esc(fmtDate(u.firstEventAt))}` : ""}</p>
+        <div class="sec">จากคนเข้าเว็บ จนส่งใบสมัคร</div>
+        <div class="funnel">
+          ${step(f.visitors, "คนเข้าเว็บ", esc(diff(f.visitors, u.prev?.visitors)))}
+          ${step(f.viewers, "เปิดดูงาน", `<b>${pct(f.viewers, f.visitors)}</b> ของคนเข้าเว็บ`)}
+          ${step(f.applyStarts, "กดสมัคร", `<b>${pct(f.applyStarts, f.viewers)}</b> ของคนดูงาน`)}
+          ${step(f.applySubmits, "ส่งใบสมัคร", `<b>${pct(f.applySubmits, f.applyStarts)}</b> ของคนกดสมัคร`)}
+        </div>
+        <p class="usage-note" style="margin-top:6px">ใบสมัครในระบบช่วงนี้ ${n(f.applications)} ใบ (${esc(diff(f.applications, u.prev?.applications) || "–")})</p>
+        <div class="sec">คนเข้าเว็บรายวัน</div>
+        <div class="trend" style="margin-bottom:22px"><b>${daily.reduce((a, b) => a + n(b), 0)}</b><small>รวม ${daily.length} วัน · วันนี้ ${n(daily.at(-1))} คน</small>${spark(daily.map(n))}</div>
+        <div class="sec">มาจากไหน</div><div class="rows">${sources}</div>
+        <div class="sec">งานที่คนดูมากที่สุด</div><div class="rows">${jobs}</div>
+        <div class="sec">การใช้งานอื่น</div>
+        <div class="cards" style="margin-bottom:22px">${step(u.searches, "ครั้งที่ค้นหา")}${step(u.saves, "ครั้งที่บันทึกงาน")}${step(u.shares, "ครั้งที่แชร์งาน")}</div>`;
+      $("#usage-days").onclick = (e) => {
+        const b = e.target.closest("[data-days]"); if (!b) return;
+        usageDays = Number(b.dataset.days); views.stats().catch((err) => toast(err.message));
+      };
     };
 
     // One queue for everything that waits for an admin decision, oldest first.

@@ -1490,6 +1490,7 @@ function trackVisit() {
   const q = new URLSearchParams(location.search);
   let from = "";
   try { from = document.referrer ? new URL(document.referrer).hostname : ""; } catch { /* bad referrer */ }
+  if (from === location.hostname) from = ""; // moving between our own pages is not a source
   track("visit", {
     view: state.view,
     source: q.get("utm_source") || (/\bLine\//i.test(navigator.userAgent) ? "line_app" : from || "direct"),

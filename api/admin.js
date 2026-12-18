@@ -101,6 +101,13 @@ module.exports = async function handler(req, res) {
       case "tickets.reply": { const r = await tickets.adminReply(supabase, auth.user.id, body); return sendJson(res, r.status, r.body); }
       case "tickets.setStatus": { const r = await tickets.adminSetStatus(supabase, body); return sendJson(res, r.status, r.body); }
 
+      case "usage.stats": {
+        // Visitors → job views → apply → applications, sources, top jobs (computed in the DB).
+        const days = [7, 30].includes(Number(body.days)) ? Number(body.days) : 7;
+        const { data, error } = await supabase.rpc("admin_usage_stats", { p_days: days });
+        if (error) throw error;
+        return sendJson(res, 200, data);
+      }
       case "stats": {
         const count = async (table, filter) => {
           let q = supabase.from(table).select("*", { count: "exact", head: true });
