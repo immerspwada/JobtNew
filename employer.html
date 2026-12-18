@@ -554,7 +554,7 @@
     function renderApps() {
       const panel = $("#panel");
       const mine = allApps.filter((a) => !appsFilter || a.job_id === appsFilter);
-      const list = (appsOnlyNew ? mine.filter(isNew) : mine).slice().sort((x, y) => isNew(y) - isNew(x) || new Date(y.created_at) - new Date(x.created_at));
+      const list = (appsOnlyNew ? mine.filter(isNew) : mine).slice().sort((x, y) => isNew(y) - isNew(x) || y.verified - x.verified || new Date(y.created_at) - new Date(x.created_at));
       const title = appsFilter ? jobs.find((j) => j.id === appsFilter)?.title : "";
       const nNew = mine.filter(isNew).length;
       panel.innerHTML = `<div class="section-head"><h2>ผู้สมัคร${title ? ` · ${esc(title)}` : ""}</h2>${appsFilter ? `<button class="btn sm" id="all">ดูทุกงาน</button>` : ""}</div>

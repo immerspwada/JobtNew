@@ -1527,3 +1527,15 @@ body[data-view="profile"] .topbar { display: none; }
 .verify-pending .verify-icon { color: #b45309; }
 .verify-rejected .verify-icon { color: #c0392b; }
 .verify-none .verify-icon { color: var(--brand-text); }
+
+/* Quick apply (one screen) */
+.qa-job { display: grid; gap: 2px; background: var(--brand-softer); border: 1px solid var(--brand-line); border-radius: 12px; padding: 12px 14px; margin: 4px 0 14px; }
+.qa-job b { font-size: 16px; }
+.qa-job span { color: var(--muted); font-size: 13.5px; }
+.qa-more { margin: 2px 0 10px; }
+.qa-more summary { cursor: pointer; color: var(--brand-text); font-weight: 600; font-size: 14px; padding: 6px 0; list-style: none; }
+.qa-more summary::-webkit-details-marker { display: none; }
+.qa-more summary::before { content: "+ "; }
+.qa-more[open] summary::before { content: "− "; }
+.qa-tip { margin: 4px 0 6px; }
+#qa-start .option { font-size: 14px; padding: 10px 14px; cursor: pointer; background: #fff; }

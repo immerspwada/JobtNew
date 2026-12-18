@@ -31,7 +31,7 @@ export function renderJobDetailSheet(job, saved, applied) {
 
   const applyBtn = applied
     ? `<button class="primary" disabled style="opacity:.6;cursor:default">สมัครงานนี้แล้ว</button>`
-    : `<button class="primary" data-apply="${esc(job.id)}">สมัครงานนี้</button>`;
+    : `<button class="primary" data-apply="${esc(job.id)}">สมัครด่วน</button>`;
 
   return `
     <div class="handle" role="presentation"></div>

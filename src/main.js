@@ -818,7 +818,7 @@ function renderApplyLoginGate(job) {
       กรุณาเข้าสู่ระบบด้วย LINE เพื่อให้นายจ้างทราบว่าใครสมัครและติดต่อกลับได้</p>
     <ul class="gate-steps">
       <li>กดปุ่มสีเขียว แล้วอนุญาตใน LINE (ใช้เวลาไม่ถึงนาที)</li>
-      <li>กรอกชื่อและเบอร์โทร 1–2 ขั้นตอน ก็ส่งใบสมัครได้</li>
+      <li>กรอกชื่อและเบอร์โทรหน้าเดียว ก็ส่งใบสมัครได้</li>
       <li>แนะนำให้เพิ่มเพื่อนบัญชี <b>bearjob</b> เมื่อ LINE ถาม เราจะแจ้งผลการสมัครให้คุณทาง LINE (ไม่เพิ่มก็สมัครได้ แต่จะไม่ได้รับแจ้ง)</li>
     </ul>
     <div class="apply-nav">
@@ -847,122 +847,54 @@ async function startApply(job) {
     renderApplyLoginGate(job);
     return;
   }
-  // Applying needs a submitted identity verification (also enforced by the database).
-  if (!state.verification.loaded) await loadVerification();
-  if (!["pending", "approved"].includes(state.verification.status)) {
-    state.selectedJob = job;
-    jobSheet.classList.add("hidden");
-    openVerifySheet(job);
-    return;
-  }
+  // Identity verification is optional: it only earns a "verified" badge that employers see first.
+  if (!state.verification.loaded) loadVerification().catch(() => {});
   state.selectedJob = job;
   state.applyStep = 1;
-  state.draft = {
-    cover: "",
-    start: "ภายใน 30 วัน",
-    expected: job.salary_min ? `${job.salary_min.toLocaleString()}` : "",
-  };
+  state.draft = { cover: "", start: "ทันที", expected: "" };
   jobSheet.classList.add("hidden");
   renderApplyStep();
   openLayer(applySheet);
 }
 
+const START_OPTIONS = ["ทันที", "ภายใน 30 วัน", "มากกว่า 30 วัน"];
+
+/** Quick apply: one screen. Name and phone come from the profile; everything else is optional. */
 function renderApplyStep() {
   const job = state.selectedJob;
   const p = state.profile;
-  const stepLabels = ["ข้อมูลผู้สมัคร", "รายละเอียด", "ยืนยัน"];
-
-  const stepper = `
-    <div class="stepper" role="progressbar" aria-valuenow="${state.applyStep}" aria-valuemin="1" aria-valuemax="3" aria-label="ขั้นตอนที่ ${state.applyStep} จาก 3">
-      ${[1, 2, 3].map((s) =>
-        `<i class="step ${state.applyStep >= s ? "current" : ""}" aria-hidden="true"></i>`
-      ).join("")}
-    </div>
-    <p class="step-label">ขั้นตอนที่ ${state.applyStep}: ${stepLabels[state.applyStep - 1]}</p>`;
-
-  let body = "";
-
-  if (state.applyStep === 1) {
-    // Step 1: Profile review — editable so first-time users can fill in details
-    const hasProfile = p.name && p.email;
-    body = `
-      <div class="field">
-        <label for="app-name">ชื่อ-นามสกุล <span class="required-mark">*</span></label>
-        <input id="app-name" type="text" autocomplete="name" value="${esc(p.name || "")}"
-          placeholder="ชื่อ-นามสกุลของคุณ"
-          ${hasProfile ? 'class="prefilled"' : ""}>
-      </div>
-      <div class="field">
-        <label for="app-email">อีเมล <span class="optional-mark">(ไม่บังคับ)</span></label>
-        <input id="app-email" type="email" autocomplete="email" value="${esc(p.email || "")}"
-          placeholder="email@example.com"
-          inputmode="email"
-          ${hasProfile ? 'class="prefilled"' : ""}>
-      </div>
-      <div class="field">
-        <label for="app-phone">เบอร์โทรศัพท์ <span class="required-mark">*</span></label>
-        <input id="app-phone" type="tel" autocomplete="tel" value="${esc(p.phone || "")}"
-          placeholder="0XX-XXX-XXXX" inputmode="tel">
-      </div>
-      ${hasProfile ? `<p class="field-hint">ข้อมูลจากโปรไฟล์ — <button class="link-btn" data-profile-edit="personal">แก้ไข</button></p>` : ""}
-    `;
-  } else if (state.applyStep === 2) {
-    // Step 2: Job details (salary + availability)
-    body = `
-      <div class="field">
-        <label for="expected">เงินเดือนที่คาดหวัง <span class="optional-mark">(ไม่บังคับ)</span></label>
-        <input id="expected" type="text" value="${esc(state.draft.expected)}" placeholder="เช่น 55,000 บาท" inputmode="numeric">
-      </div>
-      <div class="field">
-        <label for="start">พร้อมเริ่มงานเมื่อใด</label>
-        <select id="start">
-          <option ${state.draft.start === "ทันที" ? "selected" : ""}>ทันที</option>
-          <option ${state.draft.start === "ภายใน 30 วัน" ? "selected" : ""}>ภายใน 30 วัน</option>
-          <option ${state.draft.start === "มากกว่า 30 วัน" ? "selected" : ""}>มากกว่า 30 วัน</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="cover">ข้อความแนะนำตัว <span class="optional-mark">(ไม่บังคับ)</span></label>
-        <textarea id="cover" placeholder="เล่าเหตุผลที่คุณเหมาะกับตำแหน่งนี้…" maxlength="1000">${esc(state.draft.cover)}</textarea>
-        <small class="char-count" id="char-count">${state.draft.cover.length}/1000</small>
-      </div>`;
-  } else {
-    // Step 3: Confirmation summary
-    body = `
-      <p>ตรวจสอบข้อมูลก่อนส่งให้ <strong>${esc(job.company)}</strong></p>
-      <div class="summary">
-        <p><strong>${esc(job.title)}</strong></p>
-        <p>👤 ${esc(p.name)}</p>
-        <p>📞 ${esc(p.phone || "-")}</p>
-        <p>💰 เงินเดือนที่คาดหวัง: ${esc(state.draft.expected || "ไม่ระบุ")}</p>
-        <p>📅 พร้อมเริ่มงาน: ${esc(state.draft.start)}</p>
-        ${state.draft.cover ? `<p>✉️ มีจดหมายแนะนำตัว</p>` : ""}
-      </div>`;
-  }
-
+  const verified = ["pending", "approved"].includes(state.verification?.status);
   applySheet.innerHTML = `
     <div class="handle" role="presentation"></div>
-    <h2 class="sheet-title">สมัครงาน</h2>
-    ${stepper}
-    ${body}
-    ${state.applyStep === 3 ? `<p class="consent-note">เมื่อกดส่งใบสมัคร ถือว่าคุณยอมรับ<a href="/terms" target="_blank" rel="noopener">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank" rel="noopener">นโยบายความเป็นส่วนตัว</a> และยินยอมให้ส่งชื่อ เบอร์โทร และข้อมูลในใบสมัครนี้ให้นายจ้างของตำแหน่งนี้</p>` : ""}
+    <h2 class="sheet-title">สมัครด่วน</h2>
+    <div class="qa-job"><b>${esc(job.title)}</b><span>${esc(job.company)}${job.salary ? ` · ${esc(job.salary)}` : ""}</span></div>
+    <div class="field">
+      <label for="app-name">ชื่อ-นามสกุล <span class="required-mark">*</span></label>
+      <input id="app-name" type="text" autocomplete="name" value="${esc(p.name || "")}" placeholder="ชื่อ-นามสกุลของคุณ">
+    </div>
+    <div class="field">
+      <label for="app-phone">เบอร์โทรที่นายจ้างโทรหาได้ <span class="required-mark">*</span></label>
+      <input id="app-phone" type="tel" autocomplete="tel" inputmode="tel" value="${esc(p.phone || "")}" placeholder="0XX-XXX-XXXX">
+    </div>
+    <div class="field">
+      <label>พร้อมเริ่มงาน</label>
+      <div class="options" id="qa-start" role="radiogroup">${START_OPTIONS.map((o) => `<button type="button" class="option ${state.draft.start === o ? "selected" : ""}" role="radio" aria-checked="${state.draft.start === o}" data-start="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+    </div>
+    <details class="qa-more" ${state.draft.cover ? "open" : ""}>
+      <summary>เพิ่มข้อความถึงนายจ้าง <span class="optional-mark">(ไม่บังคับ)</span></summary>
+      <div class="field"><textarea id="cover" maxlength="500" placeholder="เช่น มีประสบการณ์ขายหน้าร้าน 2 ปี บ้านอยู่ใกล้ร้าน">${esc(state.draft.cover)}</textarea></div>
+    </details>
+    ${verified ? "" : `<p class="field-hint qa-tip">ยืนยันตัวตนที่หน้าโปรไฟล์ภายหลังได้ ผู้สมัครที่ยืนยันแล้วจะมีป้ายและขึ้นก่อนในรายชื่อของนายจ้าง</p>`}
+    <p class="consent-note">เมื่อกดส่ง ถือว่าคุณยอมรับ<a href="/terms" target="_blank" rel="noopener">ข้อกำหนดการใช้งาน</a> และให้นายจ้างเห็นชื่อและเบอร์โทรของคุณ</p>
     <div class="apply-nav">
-      ${state.applyStep > 1
-        ? `<button class="secondary" id="back-apply">← ย้อนกลับ</button>`
-        : `<div></div>`}
-      <button class="primary apply-next-btn" id="next-apply">
-        ${state.applyStep === 3 ? "✓ ยืนยันส่งใบสมัคร" : "ถัดไป →"}
-      </button>
+      <button class="secondary" id="cancel-apply">ยกเลิก</button>
+      <button class="primary apply-next-btn" id="next-apply">ส่งใบสมัคร</button>
     </div>`;
-
-  // Wire up char counter for step 2
-  if (state.applyStep === 2) {
-    const coverEl = document.getElementById("cover");
-    const counterEl = document.getElementById("char-count");
-    coverEl?.addEventListener("input", () => {
-      if (counterEl) counterEl.textContent = `${coverEl.value.length}/1000`;
-    });
-  }
+  document.getElementById("qa-start")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-start]"); if (!b) return;
+    state.draft.start = b.dataset.start;
+    applySheet.querySelectorAll("[data-start]").forEach((x) => { const on = x === b; x.classList.toggle("selected", on); x.setAttribute("aria-checked", on); });
+  });
 }
 
 // ─── Swipe-to-Close ───────────────────────────────────────────────────────────
@@ -1121,72 +1053,51 @@ document.addEventListener("click", async (e) => {
     if (target.id === "verify-open") { openVerifySheet(); return; }
     if (target.id === "verify-delete") { await deleteVerification(); return; }
 
-    // Apply flow: back
-    if (target.id === "back-apply") {
-      state.applyStep--;
-      renderApplyStep();
-      return;
-    }
+    // Quick apply: cancel
+    if (target.id === "cancel-apply") { closeLayers(); return; }
 
-    // Apply flow: next / submit
+    // Quick apply: validate and send
     if (target.id === "next-apply") {
-      if (state.applyStep === 1) {
-        // Collect + validate profile fields
-        const name = readInputValue("app-name");
-        const email = readInputValue("app-email");
-        const phone = readInputValue("app-phone");
-        const validationError = validateProfileInput(
-          { name, email, phone },
-          { requireName: true, requireEmail: false, requirePhone: true }
-        );
-        if (validationError) { showToast(validationError); return; }
-        // Update profile state so Step 3 summary shows correct info
-        persistProfile({
-          name,
-          email,
-          phone,
+      const name = readInputValue("app-name");
+      const phone = readInputValue("app-phone");
+      const validationError = validateProfileInput(
+        { name, email: state.profile.email || "", phone },
+        { requireName: true, requireEmail: false, requirePhone: true }
+      );
+      if (validationError) { showToast(validationError); return; }
+      persistProfile({ name, phone }); // next application is pre-filled
+      state.draft.cover = cleanText(document.getElementById("cover")?.value).slice(0, 500);
+      if (!isRealUser(getSession())) { renderApplyLoginGate(state.selectedJob); return; }
+      if (state._submittingApplication) return; // ignore double taps while a submit is in flight
+      state._submittingApplication = true;
+      const btn = document.getElementById("next-apply");
+      if (btn) { btn.disabled = true; btn.textContent = "กำลังส่ง…"; }
+      let result;
+      try {
+        result = await applicationService.createApplication({
+          jobId: state.selectedJob.id,
+          expectedSalary: state.draft.expected || "ตามที่ประกาศ",
+          startDateOption: state.draft.start,
+          coverLetter: state.draft.cover,
+          applicantName: name,
+          applicantPhone: phone,
+          applicantEmail: state.profile.email,
         });
+      } catch (err) {
+        trackError(err, { scope: "apply_submit" });
+        showToast(err.expose ? err.message : "ส่งใบสมัครไม่สำเร็จ กรุณาลองอีกครั้ง");
+        if (btn) { btn.disabled = false; btn.textContent = "ส่งใบสมัคร"; }
+        return; // keep the form open so nothing the user typed is lost
+      } finally {
+        state._submittingApplication = false;
       }
-      if (state.applyStep === 2) {
-        const expected = readInputValue("expected");
-        if (expected && !validateSalary(expected)) { showToast("กรุณากรอกเงินเดือนที่ถูกต้อง หรือเว้นว่างไว้"); return; }
-        state.draft.expected = expected;
-        state.draft.start = document.getElementById("start")?.value || state.draft.start;
-        state.draft.cover = cleanText(document.getElementById("cover")?.value).slice(0, 1000);
-      }
-      if (state.applyStep < 3) {
-        state.applyStep++;
-        renderApplyStep();
-      } else {
-        // Submit
-        if (!isRealUser(getSession())) { renderApplyLoginGate(state.selectedJob); return; }
-        if (state._submittingApplication) return; // ignore double taps while a submit is in flight
-        state._submittingApplication = true;
-        let result;
-        try {
-          result = await applicationService.createApplication({
-            jobId: state.selectedJob.id,
-            expectedSalary: state.draft.expected || "ไม่ระบุ",
-            startDateOption: state.draft.start,
-            coverLetter: state.draft.cover,
-            applicantName: state.profile.name,
-            applicantPhone: state.profile.phone,
-            applicantEmail: state.profile.email,
-          });
-        } catch (err) {
-          trackError(err, { scope: "apply_submit" });
-          showToast(err.expose ? err.message : "ส่งใบสมัครไม่สำเร็จ กรุณาลองอีกครั้ง");
-          return; // keep the form open so nothing the user typed is lost
-        } finally {
-          state._submittingApplication = false;
-        }
-        state.applications = await applicationService.listApplications().catch(() => state.applications);
-        closeLayers();
-        state.view = "applications";
-        render();
-        showToast(result.alreadyApplied ? "คุณเคยสมัครตำแหน่งนี้แล้ว" : "ส่งใบสมัครสำเร็จ 🎉");
-        track("apply_submit", { jobId: state.selectedJob.id, alreadyApplied: result.alreadyApplied });
-      }
+      state.applications = await applicationService.listApplications().catch(() => state.applications);
+      closeLayers();
+      state.view = "applications";
+      syncUrl(state.view);
+      render();
+      showToast(result.alreadyApplied ? "คุณเคยสมัครตำแหน่งนี้แล้ว" : "ส่งใบสมัครแล้ว นายจ้างจะติดต่อกลับทางโทรศัพท์หรือ LINE");
+      track("apply_submit", { jobId: state.selectedJob.id, alreadyApplied: result.alreadyApplied, quick: true });
       return;
     }
 
@@ -1351,7 +1262,7 @@ async function loadVerificationInner() {
 function openVerifySheet(afterJob = null) {
   const p = state.profile;
   const draft = { selfie: null, idCard: null };
-  const reason = afterJob ? `<p class="field-hint">ต้องยืนยันตัวตนก่อนสมัคร <strong>${escapeHtml(afterJob.title)}</strong></p>` : "";
+  const reason = afterJob ? `<p class="field-hint">ยืนยันตัวตนเพื่อเพิ่มโอกาสได้งาน <strong>${escapeHtml(afterJob.title)}</strong></p>` : "";
   applySheet.innerHTML = `
     <div class="handle" role="presentation"></div>
     <h2 class="sheet-title">ยืนยันตัวตน</h2>

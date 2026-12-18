@@ -52,7 +52,7 @@ function verificationCard(v) {
   const status = v.status || "none";
   const photo = v.selfieUrl ? `<img class="verify-photo" src="${esc(v.selfieUrl)}" alt="รูปถ่ายของคุณ" width="44" height="44">` : "";
   const map = {
-    none: [ICONS.idcard, "ยังไม่ได้ยืนยันตัวตน", "ส่งรูปถ่ายและบัตรประชาชน ก่อนสมัครงาน", `<button class="primary" id="verify-open">ยืนยันตัวตน</button>`],
+    none: [ICONS.idcard, "ยังไม่ได้ยืนยันตัวตน", "ไม่บังคับ · ได้ป้ายยืนยันและขึ้นก่อนในรายชื่อผู้สมัครของนายจ้าง", `<button class="primary" id="verify-open">ยืนยันตัวตน</button>`],
     pending: [ICONS.clock, "รอแอดมินตรวจสอบ", "สมัครงานได้ระหว่างรอ เราจะแจ้งผลทาง LINE", `<button class="link-btn" id="verify-delete">ลบข้อมูลที่ส่ง</button>`],
     approved: [ICONS.check, "ยืนยันตัวตนแล้ว", "นายจ้างเห็นรูปถ่ายและเครื่องหมายยืนยัน ไม่เห็นบัตร", `<button class="link-btn" id="verify-delete">ลบรูปและยกเลิกการยืนยัน</button>`],
     rejected: [ICONS.alert, "ยืนยันตัวตนไม่ผ่าน", v.note ? `เหตุผล: ${v.note}` : "กรุณาส่งรูปใหม่", `<button class="primary" id="verify-open">ส่งใหม่</button>`],
