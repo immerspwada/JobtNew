@@ -126,6 +126,12 @@ module.exports = async function handler(req, res) {
           const by = {}; for (const r of data || []) { const k = dayKey(r.created_at); by[k] = (by[k] || 0) + 1; }
           return days.map((d) => by[d] || 0);
         };
+        // Things that go wrong quietly: jobs about to expire, applications no employer has answered.
+        const nowIso = new Date().toISOString();
+        const [expiringSoon, appsStale] = await Promise.all([
+          count("jobs", (q) => q.eq("status", "published").gt("expires_at", nowIso).lt("expires_at", new Date(Date.now() + 3 * DAY).toISOString())),
+          count("applications", (q) => q.in("status", ["submitted", "กำลังพิจารณา"]).lt("created_at", new Date(Date.now() - 3 * DAY).toISOString())),
+        ]);
         const [wEmp, wJob, wVer, wTix, tUsers, tApps, tTix] = await Promise.all([
           oldest("employers", "created_at", (q) => q.eq("status", "pending")),
           oldest("jobs", "created_at", (q) => q.eq("status", "pending")),
@@ -147,6 +153,8 @@ module.exports = async function handler(req, res) {
           jobsPending,
           verificationsPending,
           ticketsOpen,
+          expiringSoon,
+          appsStale,
           lineQuota: await lineQuota(supabase),
         });
       }
