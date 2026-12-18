@@ -15,7 +15,10 @@ const openJobs = (q) =>
 const { withVisibility } = require("./_visibility.js");
 
 // Short CDN cache: a job the admin just published (or closed) shows up / goes away within ~30 s.
-const CACHE = "public, s-maxage=30, stale-while-revalidate=60";
+// The long stale window matters after a quiet spell: a burst of visitors (a Facebook post) gets the last
+// list at once while one request refreshes it, instead of every visitor waiting on the database together.
+// Apply still re-checks the job is open, and the page hides expired jobs itself.
+const CACHE = "public, s-maxage=30, stale-while-revalidate=86400";
 const setCache = (res, v) => { for (const h of ["Cache-Control", "CDN-Cache-Control", "Vercel-CDN-Cache-Control"]) res.setHeader(h, v); };
 
 /** Rows → only what the shared visibility rule allows, without internal columns. */
