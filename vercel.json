@@ -70,7 +70,7 @@
       ]
     },
     {
-      "source": "/(|index.html|profile|saved|applications|admin|admin.html|admin-config.html|employer|employer.html|support|support.html|terms|privacy|terms.html|privacy.html)",
+      "source": "/(|index.html|profile|saved|applications|admin|admin.html|admin-config|admin-config.html|employer|employer.html|support|support.html|terms|privacy|terms.html|privacy.html)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -155,6 +155,10 @@
     {
       "source": "/admin",
       "destination": "/admin.html"
+    },
+    {
+      "source": "/admin-config",
+      "destination": "/admin-config.html"
     },
     {
       "source": "/employer",
