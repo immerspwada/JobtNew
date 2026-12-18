@@ -197,7 +197,8 @@ async function exchangeToken({ idToken, accessToken }) {
       signal: controller.signal,
     });
 
-    const data = await response.json();
+    // A gateway error page is HTML, not JSON: treat it as a temporary server problem, not a crash.
+    const data = await response.json().catch(() => ({ error: response.status >= 500 ? "service_unavailable" : "bad_response" }));
 
     if (!response.ok) {
       const err = new Error((data.message || data.error || "Token exchange failed") + (data.detail ? ` — ${data.detail}` : ""));
@@ -309,6 +310,14 @@ export async function loginWithLine() {
   } catch (err) {
     logError("LoginService: authentication failed", err.message);
     const error = classifyError(err);
+
+    // LINE rejected the token (expired / revoked). LIFF would keep handing back the same stale token,
+    // so the user could never get in: drop the LINE session so the next tap does a fresh LINE login.
+    if (err?.status === 401 || err?.code === "token_invalid") {
+      try { window.liff?.logout?.(); } catch { /* ignore */ }
+      error.message = "การเข้าสู่ระบบ LINE หมดอายุ กดเข้าสู่ระบบด้วย LINE อีกครั้ง";
+      retryDisabled = false;
+    }
 
     // Increment retry count for retryable errors
     if (isRetryable(error.code)) {

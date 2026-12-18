@@ -1164,9 +1164,11 @@ async function handleLineLogin() {
       // Check login state for error info
       const loginStateNow = getLoginState();
       if (loginStateNow.status === "error") {
-        state.line.loading = false;
+        // Only a real session counts as "linked" (the LINE name may have been shown before the exchange failed).
+        state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
         refreshProfileIfVisible();
-        showToast(`${loginStateNow.error?.message || "เข้าสู่ระบบด้วย LINE ไม่สำเร็จ"} [${loginStateNow.error?.raw || ""}]`);
+        if (loginStateNow.error?.raw) console.warn("[line-login]", loginStateNow.error.raw);
+        showToast(`${loginStateNow.error?.message || "เข้าสู่ระบบด้วย LINE ไม่สำเร็จ"}`);
         // Error UI is rendered via onLoginStateChange listener
       }
       return;
@@ -1201,7 +1203,7 @@ async function handleLineLogin() {
 
   } catch (err) {
     trackError(err, { scope: "line_login" });
-    state.line.loading = false;
+    state.line = { linked: false, loading: false, displayName: "", pictureUrl: "" };
     refreshProfileIfVisible();
     showToast("เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองอีกครั้ง");
   }
