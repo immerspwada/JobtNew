@@ -134,11 +134,32 @@ module.exports = async function handler(req, res) {
       if (!/^[0-9]{9,10}$/.test(row.phone)) return sendJson(res, 400, { error: "invalid_input", message: "เบอร์โทรไม่ถูกต้อง" });
       if (!PROVINCES.includes(row.province)) return sendJson(res, 400, { error: "invalid_input", message: "เลือกจังหวัด" });
 
+      // The first job comes with the registration, so one admin approval puts the shop AND its job on the site.
+      // (Without it, a new employer thought registering the shop was posting a job.) It is checked before
+      // anything is saved, so a bad job never leaves a half-made shop behind.
+      let firstJob = null;
+      if (body.job) {
+        const { job, error: invalid } = parseJob({ ...body.job, province: row.province }, row);
+        if (invalid) return sendJson(res, 400, { error: "invalid_input", message: invalid });
+        firstJob = job;
+      }
+
       const { data, error } = await supabase.from("employers").insert(row).select().single();
       if (error?.code === "23505") return sendJson(res, 409, { error: "already_registered", message: "คุณลงทะเบียนนายจ้างแล้ว" }); // double tap
       if (error) throw error;
+      let job = null;
+      if (firstJob) {
+        const ins = await supabase.from("jobs")
+          .insert({ ...firstJob, id: newJobId(), owner_id: uid, employer_id: data.id, status: "pending" })
+          .select().single();
+        if (ins.error) {
+          await supabase.from("employers").delete().eq("id", data.id); // all or nothing: the user can simply send again
+          throw ins.error;
+        }
+        job = ins.data;
+      }
       await supabase.from("profiles").update({ role: "employer" }).eq("id", uid);
-      return sendJson(res, 200, { employer: data });
+      return sendJson(res, 200, { employer: data, job });
     }
 
     if (body.action === "employer.update") {
@@ -185,9 +206,12 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, { employer: data });
     }
 
-    // Everything below needs an approved employer.
     if (!employer) return sendJson(res, 403, { error: "not_employer" });
-    if (employer.status !== "approved")
+    // A shop waiting for approval can see and correct its first job (sent with the registration, or added
+    // afterwards by a shop that registered before this existed); it is approved together with the shop.
+    const waitingFirstJob = employer.status === "pending" && ["jobs.list", "jobs.save", "jobs.close"].includes(body.action);
+    // Everything else below needs an approved employer.
+    if (employer.status !== "approved" && !waitingFirstJob)
       return sendJson(res, 403, {
         error: employer.status === "suspended" ? "suspended" : "pending_approval",
         message: employer.status === "suspended" ? "บัญชีนายจ้างถูกระงับ" : "บัญชีรอแอดมินอนุมัติ",
@@ -222,6 +246,8 @@ module.exports = async function handler(req, res) {
           if (!existing) return sendJson(res, 404, { error: "not_found" });
           // Re-sending a closed, sent-back or expired job takes a slot again, so it counts toward the limit.
           const holdsSlot = existing.status === "pending" || (existing.status === "published" && (!existing.expires_at || new Date(existing.expires_at) > new Date()));
+          if (!holdsSlot && employer.status === "pending" && (await activeJobCount(supabase, uid, id)) >= 1)
+            return sendJson(res, 403, { error: "pending_approval", message: "ระหว่างรออนุมัติร้าน ลงได้ 1 งาน (งานแรก) แก้ไขงานนั้นได้" });
           if (!holdsSlot && (await activeJobCount(supabase, uid, id)) >= MAX_ACTIVE_JOBS)
             return sendJson(res, 400, { error: "limit", message: `ประกาศงานที่เปิดอยู่ได้สูงสุด ${MAX_ACTIVE_JOBS} งาน ปิดงานเก่าก่อน` });
           // Any edit goes back to review so approved text can't be swapped afterwards.
@@ -236,6 +262,8 @@ module.exports = async function handler(req, res) {
           return sendJson(res, 200, { job: data });
         }
 
+        if (employer.status === "pending" && (await activeJobCount(supabase, uid)) >= 1)
+          return sendJson(res, 403, { error: "pending_approval", message: "ระหว่างรออนุมัติร้าน ลงได้ 1 งาน (งานแรก) แก้ไขงานนั้นได้" });
         if ((await activeJobCount(supabase, uid)) >= MAX_ACTIVE_JOBS)
           return sendJson(res, 400, { error: "limit", message: `ประกาศงานที่เปิดอยู่ได้สูงสุด ${MAX_ACTIVE_JOBS} งาน ปิดงานเก่าก่อน` });
 

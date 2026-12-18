@@ -361,6 +361,8 @@ module.exports = async function handler(req, res) {
         const status = body.status;
         if (!["approved", "suspended", "pending"].includes(status))
           return sendJson(res, 400, { error: "invalid_input", message: "สถานะไม่ถูกต้อง" });
+        const empId = str(body.id, 60);
+        const { data: before } = await supabase.from("employers").select("status").eq("id", empId).maybeSingle();
         const { data, error } = await supabase
           .from("employers")
           .update({
@@ -369,20 +371,36 @@ module.exports = async function handler(req, res) {
             reviewed_by: auth.user.id,
             reviewed_at: new Date().toISOString(),
           })
-          .eq("id", str(body.id, 60))
+          .eq("id", empId)
           .select()
           .maybeSingle();
         if (error) throw error;
         if (!data) return sendJson(res, 404, { error: "not_found" });
+        // Approving a new shop also publishes the job(s) it sent with its registration: one approval, the job is live.
+        // Only on the move INTO approved, so re-saving an approved shop never publishes later edits unreviewed.
+        let published = [];
+        if (status === "approved" && before?.status !== "approved") {
+          const now = new Date();
+          const { data: pub, error: pe } = await supabase.from("jobs")
+            .update({ status: "published", review_note: "", published_at: now.toISOString(), expires_at: new Date(now.getTime() + 30 * 864e5).toISOString() })
+            .eq("employer_id", data.id).eq("status", "pending").select("id, title");
+          if (pe) throw pe;
+          published = pub || [];
+        }
         // One short LINE message per decision (free quota is 300/month, so keep it to decisions only).
         if (status === "approved")
-          await sendEventToUser(supabase, "shop_approved", data.owner_id, { shop: data.company_name });
+          await sendEventToUser(supabase, "shop_approved", data.owner_id, {
+            shop: data.company_name,
+            next: published.length
+              ? `งาน “${published[0].title}”${published.length > 1 ? ` และอีก ${published.length - 1} งาน` : ""} ขึ้นหน้าเว็บแล้ว รอรับผู้สมัครได้เลย`
+              : "ลงประกาศหางานได้เลย",
+          });
         else if (status === "suspended")
           await sendEventToUser(supabase, "shop_suspended", data.owner_id, { shop: data.company_name });
         // An employer that is not approved (suspended, or sent back to review) has no live jobs on the site.
         if (status !== "approved")
           await supabase.from("jobs").update({ status: "closed" }).eq("employer_id", data.id).in("status", ["pending", "published"]);
-        return sendJson(res, 200, { employer: data });
+        return sendJson(res, 200, { employer: data, published });
       }
 
       // Rename a shop / change its province. Job cards copy the shop name, so they are updated too.

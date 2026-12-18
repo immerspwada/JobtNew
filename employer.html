@@ -319,9 +319,9 @@
       $("#logout").classList.add("hidden");
       app.innerHTML = `<div class="landing"><h1>ลงประกาศหางานฟรี</h1>
         <p class="muted">ถึงคนหางานใน ปัตตานี ยะลา นราธิวาส ผู้สมัครติดต่อคุณผ่าน LINE</p>
-        <ol class="flow"><li><b>ลงทะเบียนร้าน</b><span>กรอกข้อมูล 3 ขั้นตอนสั้นๆ</span></li>
+        <ol class="flow"><li><b>กรอกข้อมูลร้านและงานแรก</b><span>5 ขั้นตอนสั้นๆ ในครั้งเดียว</span></li>
           <li><b>แอดมินตรวจสอบ</b><span>ภายใน 1 วันทำการ แจ้งผลทาง LINE</span></li>
-          <li><b>ลงประกาศงาน</b><span>ประกาศขึ้นหน้าเว็บ รับผู้สมัครทาง LINE</span></li></ol>
+          <li><b>งานขึ้นหน้าเว็บทันทีที่อนุมัติ</b><span>รับผู้สมัครทาง LINE</span></li></ol>
         ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}
         <button class="btn line" id="login">เริ่มต้นด้วย LINE</button>
         <p class="muted" style="text-align:center;margin-top:10px">ใช้บัญชี LINE เดิม ไม่ต้องสมัครสมาชิกใหม่</p></div>`;
@@ -338,7 +338,11 @@
       $("#logout").classList.remove("hidden");
       wizard({
         submitLabel: "ส่งขออนุมัติ",
-        onReady: () => { regFiles = []; slotPicker($("#reg-slots"), { get: () => regFiles.map((f) => URL.createObjectURL(f)), onAdd: async (f) => { if (!f.type.startsWith("image/")) throw new Error("กรุณาเลือกไฟล์รูปภาพ"); regFiles.push(f); }, onRemove: async (i) => { regFiles.splice(i, 1); } }); },
+        onReady: (form) => {
+          const mn = form.elements.job_salary_min, mx = form.elements.job_salary_max;
+          const chk = () => mx.setCustomValidity(mx.value !== "" && Number(mx.value) < Number(mn.value) ? "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" : "");
+          mn.addEventListener("input", chk); mx.addEventListener("input", chk);
+          regFiles = []; slotPicker($("#reg-slots"), { get: () => regFiles.map((f) => URL.createObjectURL(f)), onAdd: async (f) => { if (!f.type.startsWith("image/")) throw new Error("กรุณาเลือกไฟล์รูปภาพ"); regFiles.push(f); }, onRemove: async (i) => { regFiles.splice(i, 1); } }); },
         onCancel: () => { location.href = "/"; },
         steps: [
           { title: "ร้านของคุณชื่ออะไร", html: `<label>ชื่อร้าน / บริษัท</label><input name="company_name" required minlength="2" maxlength="120" autocomplete="organization">
@@ -346,13 +350,24 @@
           { title: "ให้ผู้สมัครติดต่อใคร", html: `<label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" autocomplete="name">
             <label>เบอร์โทร</label><input name="phone" required inputmode="numeric" maxlength="12" pattern="[0-9 \-]{9,12}" title="เบอร์โทร 9-10 หลัก" autocomplete="tel" placeholder="08x xxx xxxx">
             <label>เกี่ยวกับร้าน <span class="muted">(ไม่บังคับ)</span></label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>` },
+          { title: "งานแรก: รับสมัครตำแหน่งอะไร", hint: "แอดมินอนุมัติร้านแล้ว งานนี้ขึ้นหน้าเว็บทันที", html: `<label>ตำแหน่งงาน</label><input name="job_title" required maxlength="120" placeholder="เช่น พนักงานเสิร์ฟ">
+            <div class="grid2 keep"><div><label>หมวดหมู่</label><select name="job_category">${CATEGORIES.map((c) => `<option>${c}</option>`).join("")}</select></div>
+            <div><label>ประเภทการจ้าง</label><select name="job_employment">${EMPLOYMENT.map((x) => `<option>${x}</option>`).join("")}</select></div></div>
+            <div class="grid2 keep"><div><label>เงินเดือนต่ำสุด (บาท)</label><input name="job_salary_min" type="number" min="0" max="1000000" required inputmode="numeric"></div>
+            <div><label>เงินเดือนสูงสุด (บาท)</label><input name="job_salary_max" type="number" min="0" max="1000000" required inputmode="numeric"></div></div>` },
+          { title: "งานแรก: ทำอะไร ที่ไหน", html: `<label>หน้าที่ เวลาทำงาน สวัสดิการ</label><textarea name="job_description" required maxlength="4000" placeholder="เช่น เสิร์ฟอาหาร ดูแลโต๊ะลูกค้า ทำงาน 8:00-17:00 หยุดวันอาทิตย์ มีอาหารกลางวัน"></textarea>
+            <div class="grid2 keep"><div><label>รูปแบบงาน</label><select name="job_mode">${MODES.map(([val, l]) => `<option value="${val}">${l}</option>`).join("")}</select></div>
+            <div><label>อำเภอ / ตำบล <span class="muted">(ไม่บังคับ)</span></label><input name="job_district" maxlength="80" placeholder="เช่น เมือง"></div></div>
+            <label>คุณสมบัติ <span class="muted">(บรรทัดละข้อ ไม่บังคับ)</span></label><textarea name="job_requirements"></textarea>` },
           { title: "เพิ่มโลโก้หรือรูปร้าน", hint: "ไม่บังคับ แตะช่อง + เพื่อเลือกรูป ใส่โลโก้ก่อน แล้วค่อยเพิ่มรูปร้าน (รวมสูงสุด 3 รูป) เพิ่มทีหลังได้", html: `<div id="reg-slots"></div>
             <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลเป็นความจริง จะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>` },
         ],
         onSubmit: async (form) => {
           const fd = new FormData(form); fd.delete("consent");
+          const all = Object.fromEntries(fd), shop = {}, job = {};
+          for (const [k, val] of Object.entries(all)) (k.startsWith("job_") ? (job[k.slice(4)] = val) : (shop[k] = val));
           const imgs = []; for (const f of regFiles) imgs.push(await compressJpeg(f));
-          await api("register", Object.fromEntries(fd));
+          await api("register", { ...shop, job }); // the shop and its first job are approved together
           for (const image of imgs) { try { await api("employer.image.add", { image }); } catch { /* optional */ } }
           await start();
         },
@@ -361,6 +376,11 @@
 
     async function loadData() {
       // Jobs and applicants are only available once the shop is approved: don't ask (and don't show an error) before that.
+      // A shop waiting for approval sees its first job (it goes live together with the shop); suspended sees nothing.
+      if (me.employer.status === "pending") {
+        try { jobs = (await api("jobs.list")).jobs; } catch { jobs = []; }
+        allApps = []; dataAt = Date.now(); return;
+      }
       if (me.employer.status !== "approved") { jobs = []; allApps = []; dataAt = Date.now(); return; }
       const [jr, ar] = await Promise.allSettled([api("jobs.list"), api("applications.list")]);
       if (jr.status === "fulfilled") jobs = jr.value.jobs; else toast(jr.reason.message);
@@ -418,7 +438,7 @@
       const st = me.employer.status;
       const banner = st === "approved" ? "" : st === "suspended"
         ? `<div class="note bad"><b>บัญชีถูกระงับ</b><br>ติดต่อผู้ดูแลระบบเพื่อสอบถามเหตุผล${me.employer.review_note ? `<br>เหตุผล: ${esc(me.employer.review_note)}` : ""}</div>`
-        : `<div class="note"><b>แอดมินกำลังตรวจสอบร้านของคุณ</b><br>แจ้งผลทาง LINE ภายใน 1 วันทำการ · ลงประกาศงานได้หลังอนุมัติ${me.employer.review_note ? `<br>${esc(me.employer.review_note)}` : ""}<br><button type="button" class="linkbtn" id="recheck">ตรวจสอบสถานะอีกครั้ง</button></div>`;
+        : `<div class="note"><b>แอดมินกำลังตรวจสอบร้าน${jobs.length ? "และงานแรก" : ""}ของคุณ</b><br>แจ้งผลทาง LINE ภายใน 1 วันทำการ · ${jobs.length ? "อนุมัติแล้วงานขึ้นหน้าเว็บทันที แก้ไขงานได้ระหว่างรอ" : "ใส่งานแรกไว้เลย จะได้ขึ้นหน้าเว็บพร้อมกันตอนอนุมัติ"}${me.employer.review_note ? `<br>${esc(me.employer.review_note)}` : ""}<br><button type="button" class="linkbtn" id="recheck">ตรวจสอบสถานะอีกครั้ง</button></div>`;
       panel.innerHTML = `${banner}
         <h2 class="hsec">ต้องดำเนินการ</h2>
         ${todo.length ? `<div class="todo">${todo.map((x, i) => `<button type="button" data-todo="${i}"><span>${esc(x.t)}</span><i>›</i></button>`).join("")}</div>` : `<p class="muted okline">✓ ไม่มีงานค้าง ทุกอย่างเรียบร้อย</p>`}
@@ -426,7 +446,7 @@
         <div class="statline"><div><b>${count("published")}</b><span>เผยแพร่อยู่</span></div><div><b>${count("pending")}</b><span>รอแอดมินตรวจ</span></div><div><b>${apps.length}</b><span>ผู้สมัครทั้งหมด</span></div><div><b>${newApps.length}</b><span>รอตอบ</span></div></div>
         <h2 class="hsec">ประกาศของฉัน</h2>
         ${jobs.length ? jobs.map((j) => { const [l, c] = BADGE(j); return `<button type="button" class="jline" data-jv="${esc(j.id)}"><span><b>${esc(j.title)}</b><small>ผู้สมัคร ${j.applicants} คน</small></span><span class="badge ${c}">${l}</span></button>`; }).join("") : `<p class="muted">ยังไม่มีประกาศ</p>`}
-        ${st === "approved" ? `<button class="btn primary wide" id="new-job">+ ลงประกาศงานใหม่</button>` : ""}
+        ${st === "approved" || (st === "pending" && !jobs.some((j) => ["pending", "published"].includes(j.status))) ? `<button class="btn primary wide" id="new-job">+ ลงประกาศงาน${st === "pending" ? "แรก" : "ใหม่"}</button>` : ""}
         ${apps.length ? `<h2 class="hsec">ผู้สมัครล่าสุด</h2>${apps.slice(0, 3).map((a) => `<div class="jline plain"><span><b>${esc(a.applicant_name || "-")}</b><small>${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</small></span><span class="badge ${a.status === "submitted" ? "warn" : ""}">${esc(STATUS[a.status] || STATUS.submitted)}</span></div>`).join("")}<button class="linkbtn" id="all-apps">ดูผู้สมัครทั้งหมด</button>` : ""}`;
       panel.onclick = (e) => {
         const t = e.target.closest("[data-todo]"); if (t) return todo[+t.dataset.todo].go();
@@ -470,7 +490,9 @@
     }
 
     function showJobForm(job) {
-      if (me.employer.status !== "approved") return toast(me.employer.status === "suspended" ? "บัญชีถูกระงับ ลงประกาศไม่ได้" : "รอแอดมินอนุมัติร้านก่อนจึงจะลงประกาศได้");
+      const st = me.employer.status;
+      const firstAllowed = st === "pending" && (job?.id ? job.status === "pending" : !jobs.some((j) => ["pending", "published"].includes(j.status)));
+      if (st !== "approved" && !firstAllowed) return toast(st === "suspended" ? "บัญชีถูกระงับ ลงประกาศไม่ได้" : "ระหว่างรออนุมัติร้าน ลงได้ 1 งาน แก้ไขงานนั้นได้");
       const v = (k) => esc(job?.[k] ?? "");
       const loc = String(job?.location || "");
       const prov = PROVINCES.find((p) => loc.includes(p)) || me.employer.province;

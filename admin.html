@@ -139,6 +139,10 @@
     @media (min-width:900px) { .bc-send { bottom:0; } }
     .bc-send .btn { flex:1; min-height:48px; }
     .bc-hist { margin-top:24px; }
+    .rv-sub { margin:16px 0 8px; font-size:15px; }
+    .rv-job { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
+    .rv-job p { margin:8px 0 0; font-size:14px; line-height:1.55; }
+    .rv-job ul { margin:6px 0 0; padding-left:18px; font-size:14px; }
     .rv-note { margin-top:12px; background:#fff7ed; border-radius:12px; padding:10px 12px; font-size:13.5px; }
     .todo { display:grid; gap:8px; margin-bottom:22px; }
     .todo-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; font:inherit; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px; cursor:pointer; color:var(--ink); }
@@ -660,7 +664,15 @@
       if (!$("#review-dialog").open) $("#review-dialog").showModal();
       $("#rv-body").scrollTop = 0;
     }
-    const setEmp = async (e, status, note = "") => { await api("employers.review", { id: e.id, status, note }); toast(status === "approved" ? "อนุมัติแล้ว" : "ไม่อนุมัติ/ระงับแล้ว"); await refresh(); };
+    const setEmp = async (e, status, note = "") => {
+      const r = await api("employers.review", { id: e.id, status, note });
+      toast(status === "approved" ? (r.published?.length ? `อนุมัติร้านแล้ว · งาน ${r.published.length} งานขึ้นหน้าเว็บ` : "อนุมัติแล้ว") : "ไม่อนุมัติ/ระงับแล้ว");
+      await refresh();
+    };
+    // A new shop's first job is reviewed on the shop sheet and goes live with the shop's approval.
+    const firstJobsHtml = (list) => list.length ? `<h4 class="rv-sub">งานที่จะขึ้นเว็บพร้อมอนุมัติ</h4>${list.map((j) => `<div class="rv-job"><b>${esc(j.title)}</b>
+      <div class="muted-s">${esc(j.category)} · ${esc(j.location)} · ${esc(j.salary)}</div>
+      <p class="pre">${esc(j.description)}</p>${(j.requirements || []).length ? `<ul>${j.requirements.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}</div>`).join("")}` : "";
 
     function openEmployerReview(e) {
       const imgs = e.images || [];
@@ -680,6 +692,7 @@
           ["เกี่ยวกับร้าน", e.description ? `<span class="pre">${esc(e.description)}</span>` : "ไม่ได้กรอก"],
           e.review_note ? ["หมายเหตุที่ส่งให้นายจ้าง", esc(e.review_note)] : null,
         ])}
+        ${e.status !== "approved" ? firstJobsHtml(myJobs.filter((j) => j.status === "pending")) : ""}
         <ul class="checks">${check(phoneOk, "เบอร์โทรรูปแบบถูกต้อง")}${check(!!e.line_name, "เชื่อมต่อ LINE (รับแจ้งผลได้)")}${check(!!e.description, "มีคำอธิบายร้าน")}${check(imgs.length > 0, "มีโลโก้/รูปร้าน")}</ul>`;
       const actions = [];
       if (e.status !== "suspended") actions.push({ label: e.status === "pending" ? "ไม่อนุมัติ" : "ระงับ", cls: "danger", fn: async () => {
@@ -688,7 +701,8 @@
         if (note === null) return false;
         await setEmp(e, "suspended", note);
       } });
-      if (e.status !== "approved") actions.push({ label: "อนุมัติ", cls: "primary", fn: () => setEmp(e, "approved") });
+      const waiting = myJobs.filter((j) => j.status === "pending").length;
+      if (e.status !== "approved") actions.push({ label: waiting ? "อนุมัติร้าน + เผยแพร่งาน" : "อนุมัติ", cls: "primary", fn: () => setEmp(e, "approved") });
       const minor = [{ label: "แก้ชื่อ/จังหวัด", cls: "", fn: async () => {
         const name = await ask("ชื่อร้าน", "ชื่อนี้จะแสดงบนประกาศงานทุกงานของร้าน", { value: e.company_name });
         if (name === null) return false;
@@ -729,6 +743,7 @@
           ["LINE", esc(emp.line_name || "ไม่ได้เชื่อมต่อ")],
         ]) : '<div class="muted-s">งานที่แอดมินสร้างเอง</div>'}
         ${j.review_note ? `<div class="rv-note">หมายเหตุครั้งก่อน: ${esc(j.review_note)}</div>` : ""}
+        ${emp && emp.status === "pending" ? `<div class="rv-note">ร้านนี้ยังรออนุมัติ: กดอนุมัติแล้วได้ทั้งร้านและงานนี้ในครั้งเดียว</div>` : ""}
         ${jobState(j) === "hidden" ? `<div class="rv-note">ไม่แสดงบนเว็บเพราะ: ${esc(j.visibility.note)}</div>` : ""}`;
       const st = jobState(j), actions = [];
       if (st === "pending") actions.push(
@@ -737,7 +752,9 @@
           if (note === null) return false;
           await api("jobs.review", { id: j.id, decision: "reject", note }); toast("ส่งกลับให้นายจ้างแก้ไขแล้ว"); await refresh();
         } },
-        { label: "เผยแพร่", cls: "primary", fn: async () => { await api("jobs.review", { id: j.id, decision: "approve", note: "" }); toast("เผยแพร่งานแล้ว (อายุ 30 วัน)"); await refresh(); } });
+        emp && emp.status === "pending"
+          ? { label: "อนุมัติร้าน + เผยแพร่งาน", cls: "primary", fn: () => setEmp(emp, "approved") }
+          : { label: "เผยแพร่", cls: "primary", fn: async () => { await api("jobs.review", { id: j.id, decision: "approve", note: "" }); toast("เผยแพร่งานแล้ว (อายุ 30 วัน)"); await refresh(); } });
       if (st === "live" || st === "hidden") actions.push({ label: "ปิดรับสมัคร", cls: "danger", fn: async () => {
         if (!confirm("ปิดงานนี้? งานจะหายจากหน้าเว็บ (ผู้ที่สมัครไว้ยังเห็นในใบสมัครของตัวเอง)")) return false;
         await api("jobs.review", { id: j.id, decision: "close" }); toast("ปิดงานแล้ว"); await refresh();
