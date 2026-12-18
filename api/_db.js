@@ -70,7 +70,7 @@ async function getConfigValue(key) {
       .from("app_config")
       .select("value")
       .eq("key", key)
-      .single()
+      .maybeSingle() // a key that was never saved is normal (theme_color): no 406 in the logs
       .abortSignal(controller.signal);
 
     if (error || !data) return null;
