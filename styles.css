@@ -1557,3 +1557,14 @@ body[data-view="profile"] .topbar { display: none; }
 .empty-actions { margin-top:16px; display:flex; justify-content:center; }
 .empty-actions .primary { min-height:44px; padding:0 24px; }
 .sheet:focus, [role="dialog"]:focus { outline:none; }
+
+/* Home with no jobs at all: two next steps (job seeker / employer) */
+.nojobs { padding:24px 0 8px; text-align:center; }
+.nojobs h2 { margin:0 0 6px; font-size:20px; }
+.nojobs > p { margin:0 0 20px; color:var(--muted); line-height:1.6; }
+.nojobs-card { display:flex; flex-direction:column; gap:8px; text-align:left; padding:16px; margin-bottom:12px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.nojobs-card b { font-size:16px; }
+.nojobs-card span { color:var(--muted); font-size:14px; line-height:1.6; }
+.nojobs-card .line-btn, .nojobs-card .secondary-link { display:flex; align-items:center; justify-content:center; min-height:48px; margin-top:4px; border-radius:12px; font-weight:600; text-decoration:none; }
+.nojobs-card .line-btn { background:#06C755; color:#fff; }
+.nojobs-card .secondary-link { border:1px solid var(--line); color:var(--ink); background:#fff; }

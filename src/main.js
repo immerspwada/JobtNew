@@ -352,7 +352,7 @@ function renderHome() {
         : state._jobLoadError
           ? renderEmpty("ไม่สามารถเชื่อมต่อฐานข้อมูลได้", state._jobLoadError, "alert")
           : state.jobs.length === 0
-            ? renderEmpty("ยังไม่มีตำแหน่งงาน", "ติดตามเพื่อรับงานใหม่เร็วๆ นี้", "list")
+            ? renderNoJobsYet()
             : renderEmpty(
                 "ไม่พบงานที่ตรงกับการค้นหา",
                 state.location !== ALL_PROVINCES ? `ยังไม่มีงานที่ตรงเงื่อนไขใน${state.location}` : "ลองปรับตัวกรองหรือคำค้นหา",
@@ -361,6 +361,27 @@ function renderHome() {
                  <button class="secondary" data-clear-filters="1">ล้างตัวกรอง</button>`
               )}
     </div>`;
+}
+
+// Public link of the LINE Official Account (the same one the server uses for notifications).
+const LINE_OA_ADD_URL = "https://line.me/R/ti/p/@065dwirp";
+
+/** No job on the site at all (e.g. launch day): give both kinds of visitor a next step, never a dead end. */
+function renderNoJobsYet() {
+  return `<div class="nojobs">
+    <h2>ยังไม่มีงานเปิดรับตอนนี้</h2>
+    <p>งานใหม่ในปัตตานี ยะลา นราธิวาส กำลังทยอยเข้ามา</p>
+    <div class="nojobs-card">
+      <b>หางานอยู่?</b>
+      <span>เพิ่มเพื่อน LINE ไว้ เราแจ้งงานใหม่ให้ทาง LINE</span>
+      <a class="line-btn" href="${LINE_OA_ADD_URL}" target="_blank" rel="noopener" data-track="add_line_nojobs">เพิ่มเพื่อน LINE รับแจ้งงานใหม่</a>
+    </div>
+    <div class="nojobs-card">
+      <b>เป็นเจ้าของร้าน / บริษัท?</b>
+      <span>ลงประกาศหาคนทำงาน กรอกข้อมูลร้านและงานในครั้งเดียว ผู้สมัครติดต่อคุณทางโทรศัพท์และ LINE</span>
+      <a class="secondary-link" href="/employer">ลงประกาศหาคนทำงาน</a>
+    </div>
+  </div>`;
 }
 
 /** Open jobs that the current area / category / filters / search hide — never let a job vanish silently. */
