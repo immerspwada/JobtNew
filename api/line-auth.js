@@ -62,6 +62,7 @@ module.exports = async function handler(req, res) {
 
   let lineProfile = null;
   let verifyError = null;
+  const failures = [];
   for (const [kind, token] of [["idToken", idToken], ["accessToken", accessToken]]) {
     if (!token || lineProfile) continue;
     try {
@@ -69,8 +70,12 @@ module.exports = async function handler(req, res) {
       verifyError = null;
     } catch (err) {
       verifyError = err;
-      console.error(`[line-auth] ${kind} verification failed:`, err.message);
+      failures.push(`${kind}: ${err.message}`);
     }
+  }
+  // An expired idToken followed by a good accessToken is a normal sign-in: only a real failure is an error.
+  if (failures.length) {
+    (lineProfile ? console.warn : console.error)(`[line-auth] ${lineProfile ? "signed in after" : "verification failed"} — ${failures.join("; ")}`);
   }
 
   if (!lineProfile) {

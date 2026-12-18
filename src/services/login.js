@@ -281,7 +281,10 @@ export async function loginWithLine() {
 
   try {
     // Extract LINE ID Token
-    const idToken = window.liff.getIDToken();
+    // An idToken is only valid for a while after the page opened: an expired one is left out
+    // and the server signs in with the access token instead.
+    const exp = window.liff.getDecodedIDToken?.()?.exp;
+    const idToken = exp && exp * 1000 < Date.now() + 30_000 ? null : window.liff.getIDToken();
     const accessToken = window.liff.getAccessToken();
     if (!idToken && !accessToken) {
       throw new Error("ไม่พบ LINE token — ตรวจสอบ LIFF scope (profile, openid)");
