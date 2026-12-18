@@ -15,6 +15,9 @@ const esc = (v) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
   );
 
+/** Sample jobs seeded before real employers arrive. */
+export const isDemoJob = (job) => String(job?.id || "").startsWith("demo-");
+
 const iconSave = () =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`;
 
@@ -34,7 +37,11 @@ export function renderJobDetailSheet(job, saved, applied) {
   const posted = postedLabel(job);
   const dates = [posted && `ลงประกาศ ${posted}`, closingLabel(job)].filter(Boolean);
 
-  const applyBtn = applied
+  // Sample jobs (id "demo-…") only show what a posting looks like: nobody can apply to them.
+  const demo = isDemoJob(job);
+  const applyBtn = demo
+    ? `<button class="primary" disabled style="opacity:.6;cursor:default">งานตัวอย่าง</button>`
+    : applied
     ? `<button class="primary" disabled style="opacity:.6;cursor:default">สมัครงานนี้แล้ว</button>`
     : `<button class="primary" data-apply="${esc(job.id)}">สมัครด่วน</button>`;
 
@@ -49,6 +56,7 @@ export function renderJobDetailSheet(job, saved, applied) {
       </div>
     </div>
     ${Array.isArray(job.photos) && job.photos.length ? `<div class="shop-photos">${job.photos.map((u) => `<img src="${esc(u)}" alt="รูปร้าน" loading="lazy">`).join("")}</div>` : ""}
+    ${demo ? `<p class="demo-note">นี่คืองานตัวอย่าง ให้เห็นว่าประกาศจริงหน้าตาเป็นอย่างไร ยังสมัครไม่ได้ งานจริงจากร้านในพื้นที่จะขึ้นแทนเร็ว ๆ นี้</p>` : ""}
     <div class="detail-pay">${esc(job.salary)}</div>
     ${facts.length ? `<div class="detail-facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div>` : ""}
     <div class="description">

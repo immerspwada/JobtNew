@@ -1555,6 +1555,7 @@ body[data-view="profile"] .topbar { display: none; }
 .detail-facts { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
 .detail-facts span { padding:4px 10px; border:1px solid var(--line); border-radius:999px; font-size:13px; color:var(--ink); background:var(--card); }
 .detail-dates { margin-top:16px; color:var(--muted); font-size:13px; }
+.demo-note { margin:12px 0 0; padding:10px 12px; border-radius:var(--r-md, 12px); background:var(--orange-soft); color:var(--ink); font-size:13px; line-height:1.55; }
 .empty-actions { margin-top:16px; display:flex; justify-content:center; }
 .empty-actions .primary { min-height:44px; padding:0 24px; }
 .sheet:focus, [role="dialog"]:focus { outline:none; }

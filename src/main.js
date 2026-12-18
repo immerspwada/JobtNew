@@ -10,7 +10,7 @@ import { StorageManager } from "./managers/StorageManager.js";
 import { debounce } from "./utils/helpers.js";
 import { renderFilterSheet } from "./components/FilterSheet.js";
 import { renderCard } from "./components/JobCard.js";
-import { renderJobDetailSheet } from "./components/JobDetailSheet.js";
+import { renderJobDetailSheet, isDemoJob } from "./components/JobDetailSheet.js";
 import { initSwipeToClose } from "./components/BottomSheet.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
@@ -974,6 +974,7 @@ window.addEventListener("focus", refreshJobsIfStale);
 async function startApply(job) {
   if (!job) return;
   if (!isOpenJob(job)) { showToast("ประกาศนี้ปิดรับสมัครแล้ว"); return; }
+  if (isDemoJob(job)) { showToast("นี่คืองานตัวอย่าง ยังสมัครไม่ได้"); return; }
   if ((await jobStillOpen(job.id)) === false) { dropClosedJob(job.id); return; }
   track("apply_start", { jobId: job.id });
   // Don't mistake "login still loading" for "not logged in".
