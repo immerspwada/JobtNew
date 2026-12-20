@@ -992,6 +992,7 @@
       view.innerHTML = `<div class="head2"><div><h2>งาน</h2><p>แตะงานเพื่อดูรายละเอียด เผยแพร่ ปิด แก้ไข หรือลบ</p></div><button class="btn primary" id="job-add">+ เพิ่มงาน</button></div>` +
         chipbar("jobs", Object.entries(F).map(([k, [l, fn]]) => [k, l, all.filter(fn).length]).filter(([k, , n]) => k === "all" || k === jobFilter || n), jobFilter) +
         searchBox("job-search", "ค้นหาตำแหน่ง ร้าน หรือพื้นที่", jobQuery) + `<div id="job-list" class="list"></div>`;
+      const { postedText } = await import("/m/src/lib/jobInfo.js");
       const paintJobs = () => {
         const qs = jobQuery.trim().toLowerCase();
         const jobs = all.filter(F[jobFilter][1]).filter((j) => !qs || [j.title, j.company, j.location, j.category].some((x) => String(x || "").toLowerCase().includes(qs)));
@@ -999,7 +1000,7 @@
           const st = jobState(j);
           const extra = st === "live" && j.expires_at ? ` · หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}` : "";
           return `<button class="qrow ${soon(j) ? "late" : ""}" data-rv-job="${esc(j.id)}">
-            <span class="qt"><b>${esc(j.title)}</b><small>${waitingClaim(j) ? `<span class="wait">รอร้านรับ${j.applicants ? ` มีผู้สมัคร ${j.applicants} คน` : ""}</span> · ` : ""}${esc(j.company)} · ${esc(j.location)} · ${esc(j.salary)}<span class="wait">${esc(extra)}</span></small></span>
+            <span class="qt"><b>${esc(j.title)}</b><small>${waitingClaim(j) ? `<span class="wait">รอร้านรับ${j.applicants ? ` มีผู้สมัคร ${j.applicants} คน` : ""}</span> · ` : ""}${esc(j.company)} · ${esc(j.location)} · ${esc(j.salary)} · ${esc(postedText(j))}<span class="wait">${esc(extra)}</span></small></span>
             <span class="side">${badge(JOB_ST[st] || [st])}</span></button>`;
         }).join("") : `<div class="empty">${qs || jobFilter !== "all" ? "ไม่พบงานที่ตรงเงื่อนไข" : "ยังไม่มีงาน กด “เพิ่มงาน” เพื่อเริ่มต้น"}</div>`;
       };

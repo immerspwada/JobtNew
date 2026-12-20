@@ -7,7 +7,7 @@
  * @module components/JobDetailSheet
  */
 
-import { MODE_TH, tagLabel, postedLabel, closingLabel, jobIcon, plainTitle } from "../lib/jobInfo.js";
+import { MODE_TH, tagLabel, postedText, closingLabel, jobIcon, plainTitle } from "../lib/jobInfo.js";
 
 const esc = (v) =>
   String(v).replace(
@@ -34,8 +34,7 @@ export function renderJobDetailSheet(job, saved, applied) {
   const requirementsList = requirements.map((r) => `<li>${esc(r)}</li>`).join("");
   // Facts people ask first: type of hire and field (the work mode is already next to the place). When it went up and until when: is it still worth applying?
   const facts = [...(job.tags || []).filter((t) => !MODE_TH[t] && t !== tagLabel(job.mode)).slice(0, 3), job.category].filter(Boolean);
-  const posted = postedLabel(job);
-  const dates = [posted && `ลงประกาศ ${posted}`, closingLabel(job)].filter(Boolean);
+  const dates = [postedText(job), closingLabel(job)].filter(Boolean);
 
   // Sample jobs (id "demo-…") only show what a posting looks like: nobody can apply to them.
   const demo = isDemoJob(job);

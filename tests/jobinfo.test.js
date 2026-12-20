@@ -30,3 +30,11 @@ test("closing label only when there is an end date", () => {
   assert.match(closingLabel({ expires_at: "2027-01-17T00:00:00Z" }), /^รับสมัครถึง /);
   assert.equal(closingLabel({ expires_at: null }), "");
 });
+
+test("one wording for the date everywhere", async () => {
+  const { postedText } = await import("../src/lib/jobInfo.js");
+  const now = new Date("2026-12-20T12:00:00").getTime();
+  assert.equal(postedText({ created_at: "2026-12-19T12:00:00" }, now), "ลงประกาศ เมื่อวาน");
+  assert.equal(postedText({ status: "pending", created_at: "2026-12-20T08:00:00" }, now), "ส่งมา วันนี้");
+  assert.equal(postedText({}, now), "");
+});

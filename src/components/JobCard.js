@@ -13,7 +13,7 @@ const esc = (v) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
   );
 
-import { tagLabel, isNewJob, jobIcon, plainTitle } from "../lib/jobInfo.js";
+import { tagLabel, isNewJob, jobIcon, plainTitle, postedText } from "../lib/jobInfo.js";
 
 const iconSave = () =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`;
@@ -27,7 +27,7 @@ const iconSave = () =>
  * @returns {string} HTML string safe to assign to element.innerHTML
  */
 export function renderCard(job, saved, applied) {
-  // Card stays short: a "ใหม่" badge for jobs posted today/yesterday; the exact date is in the detail sheet.
+  // Card stays short: when it went up sits beside the pay, plus a "ใหม่" badge for today/yesterday.
   const demo = String(job.id || "").startsWith("demo-");
   const meta = [
     ...(demo ? ['<span class="demo-badge">ตัวอย่าง</span>'] : []),
@@ -52,7 +52,7 @@ export function renderCard(job, saved, applied) {
           ${iconSave()}
         </button>
       </div>
-      <div class="salary"><strong>${esc(job.salary)}</strong></div>
+      <div class="salary"><strong>${esc(job.salary)}</strong><span class="posted">${esc(postedText(job))}</span></div>
       <div class="tags">${meta}</div>
     </article>`;
 }

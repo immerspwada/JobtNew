@@ -230,6 +230,7 @@
     import { initPullToRefresh } from "./m/src/lib/pull.js";
     import { slideIn } from "./m/src/lib/motion.js";
     import { parseChatJob, shopFields } from "./m/src/lib/chatjob.js";
+    import { postedText } from "./m/src/lib/jobInfo.js";
     document.addEventListener("touchstart", () => {}, { passive: true }); // lets iPhones show the pressed style
 
     const $ = (s) => document.querySelector(s);
@@ -571,7 +572,7 @@
         <h2 class="hsec">สถานะ</h2>
         <div class="statline"><div><b>${count("published")}</b><span>เผยแพร่อยู่</span></div><div><b>${count("pending")}</b><span>รอแอดมินตรวจ</span></div><div><b>${apps.length}</b><span>ผู้สมัครทั้งหมด</span></div><div><b>${newApps.length}</b><span>รอตอบ</span></div></div>
         <h2 class="hsec">ประกาศของฉัน</h2>
-        ${jobs.length ? jobs.map((j) => { const [l, c] = BADGE(j); return `<button type="button" class="jline" data-jv="${esc(j.id)}"><span><b>${esc(j.title)}</b><small>ผู้สมัคร ${j.applicants} คน</small></span><span class="badge ${c}">${l}</span></button>`; }).join("") : `<p class="muted">ยังไม่มีประกาศ</p>`}
+        ${jobs.length ? jobs.map((j) => { const [l, c] = BADGE(j); return `<button type="button" class="jline" data-jv="${esc(j.id)}"><span><b>${esc(j.title)}</b><small>ผู้สมัคร ${j.applicants} คน · ${esc(postedText(j))}</small></span><span class="badge ${c}">${l}</span></button>`; }).join("") : `<p class="muted">ยังไม่มีประกาศ</p>`}
         ${st === "approved" || (st === "pending" && !jobs.some((j) => ["pending", "published"].includes(j.status))) ? `<button class="btn primary wide" id="new-job">+ ลงประกาศงาน${st === "pending" ? "แรก" : "ใหม่"}</button>` : ""}
         ${apps.length ? `<h2 class="hsec">ผู้สมัครล่าสุด</h2>${apps.slice(0, 3).map((a) => `<div class="jline plain"><span><b>${esc(a.applicant_name || "-")}</b><small>${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</small></span><span class="badge ${a.status === "submitted" ? "warn" : ""}">${esc(STATUS[a.status] || STATUS.submitted)}</span></div>`).join("")}<button class="linkbtn" id="all-apps">ดูผู้สมัครทั้งหมด</button>` : ""}`;
       panel.onclick = (e) => {
@@ -590,7 +591,7 @@
           const [label, cls] = isHidden(j) ? ["ไม่แสดงบนเว็บ", "bad"] : JOB_BADGE[j.status] || [j.status, ""];
           const expired = j.status === "published" && j.expires_at && new Date(j.expires_at) < new Date();
           return `<div class="job ${expired ? "expired" : j.status}"><div class="row"><div><h3>${esc(j.title)} <span class="badge ${expired ? "off" : cls}">${expired ? "หมดอายุ" : label}</span></h3>
-            <div class="meta"><span>${esc(j.location)}</span><span>${esc(j.salary)}</span><span>ผู้สมัคร ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
+            <div class="meta"><span>${esc(postedText(j))}</span><span>${esc(j.location)}</span><span>${esc(j.salary)}</span><span>ผู้สมัคร ${j.applicants} คน</span>${j.expires_at && j.status === "published" ? `<span>หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</span>` : ""}</div></div></div>
             ${j.review_note ? `<div class="note">เหตุผลจากแอดมิน: ${esc(j.review_note)}</div>` : ""}
             ${isHidden(j) ? `<div class="note bad">ยังไม่มีใครเห็นงานนี้: ${esc(j.visibility.note)}</div>` : ""}
             <div class="actions"><button class="btn sm" data-view="${esc(j.id)}">ดูผู้สมัคร</button>${j.status === "closed" ? `<button class="btn sm" data-repost="${esc(j.id)}">ลงประกาศซ้ำ</button>` : `${isLive(j) ? `<a class="btn sm" href="/?job=${encodeURIComponent(j.id)}" target="_blank" rel="noopener">ดูบนเว็บ</a><button class="btn sm" data-poster="${esc(j.id)}">โปสเตอร์แชร์</button>` : ""}<button class="btn sm" data-edit="${esc(j.id)}">${expired ? "ต่ออายุ" : "แก้ไข"}</button><button class="btn sm danger" data-close="${esc(j.id)}">ปิดรับสมัคร</button>`}</div></div>`;

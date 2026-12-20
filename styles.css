@@ -1676,3 +1676,9 @@ html, body { overscroll-behavior-y: contain; } /* our own pull to refresh (lib/p
 @keyframes pop-in { from { transform: translateY(24px); opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) { .backdrop:not(.closing) { animation: fade-in 220ms ease; } }
+
+/* When a job went up: quiet, beside the pay */
+.job-card .salary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.job-card .salary .posted { margin-left: auto; }
+.job-card .salary .posted, .pf-job-t .posted { font-size: 12px; font-weight: 400; font-style: normal; color: var(--muted); }
+.pf-job-t .posted { margin-left: 6px; }

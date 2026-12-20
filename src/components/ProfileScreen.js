@@ -1,3 +1,4 @@
+import { postedText } from "../lib/jobInfo.js";
 import { ICONS } from "./icons.js";
 /**
  * ProfileScreen Component
@@ -40,7 +41,7 @@ export function renderMatchRow(job) {
   const logo = job.logo_url ? `<img src="${esc(job.logo_url)}" alt="" loading="lazy">` : esc(job.logo || "");
   return `<article class="pf-job" data-detail="${esc(job.id)}" tabindex="0">
     <div class="company-logo">${logo}</div>
-    <div class="pf-job-t"><strong>${esc(job.title)}</strong><small>${esc(job.company)} · ${esc(job.location)}</small><span>${esc(job.salary)}</span></div>
+    <div class="pf-job-t"><strong>${esc(job.title)}</strong><small>${esc(job.company)} · ${esc(job.location)}</small><span>${esc(job.salary)} <em class="posted">${esc(postedText(job))}</em></span></div>
     ${ICON.chev}
   </article>`;
 }

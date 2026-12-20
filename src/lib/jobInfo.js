@@ -25,6 +25,12 @@ export function postedLabel(job, now = Date.now()) {
   return new Date(at).toLocaleDateString("th-TH", { day: "numeric", month: "short" });
 }
 
+/** The one wording for that date, on every screen that lists jobs (not yet published → when it was sent in). */
+export function postedText(job, now = Date.now()) {
+  const when = postedLabel(job, now);
+  return when ? `${job.status === "pending" || job.status === "draft" ? "ส่งมา" : "ลงประกาศ"} ${when}` : "";
+}
+
 /** Posted today or yesterday (same calendar days as postedLabel, so "ใหม่" never sits next to "3 วันก่อน"). */
 export function isNewJob(job, now = Date.now()) {
   const at = job?.published_at || job?.created_at;
