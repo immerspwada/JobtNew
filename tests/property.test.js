@@ -1,4 +1,4 @@
-import { modeLabel, tagLabel } from '../src/lib/jobInfo.js';
+import { tagLabel } from '../src/lib/jobInfo.js';
 /**
  * Property-Based Tests for JobThai Go
  *
@@ -71,7 +71,7 @@ test('Property 4: job detail sheet displays all required fields for every job', 
     assert.ok(html.includes(job.company), `Missing company for ${job.id}`);
     assert.ok(html.includes(job.salary),  `Missing salary for ${job.id}`);
     assert.ok(html.includes(job.location),`Missing location for ${job.id}`);
-    assert.ok(html.includes(modeLabel(job.mode)), `Missing work mode (in Thai) for ${job.id}`);
+    assert.ok(html.includes(tagLabel(job.mode)), `Missing work mode (in Thai) for ${job.id}`);
     assert.ok(html.length > 200,          `Detail sheet too short for ${job.id}`);
   }
 });

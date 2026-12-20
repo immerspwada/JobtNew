@@ -7,7 +7,7 @@
  * @module components/JobDetailSheet
  */
 
-import { MODE_TH, modeLabel, postedLabel, closingLabel } from "../lib/jobInfo.js";
+import { MODE_TH, tagLabel, postedLabel, closingLabel } from "../lib/jobInfo.js";
 
 const esc = (v) =>
   String(v).replace(
@@ -32,8 +32,8 @@ const iconSave = () =>
 export function renderJobDetailSheet(job, saved, applied) {
   const requirements = Array.isArray(job.requirements) ? job.requirements.filter(Boolean) : [];
   const requirementsList = requirements.map((r) => `<li>${esc(r)}</li>`).join("");
-  // Facts people ask first: type of hire and field. When it went up and until when: is it still worth applying?
-  const facts = [...(job.tags || []).filter((t) => !MODE_TH[t]).slice(0, 3), job.category].filter(Boolean);
+  // Facts people ask first: type of hire and field (the work mode is already next to the place). When it went up and until when: is it still worth applying?
+  const facts = [...(job.tags || []).filter((t) => !MODE_TH[t] && t !== tagLabel(job.mode)).slice(0, 3), job.category].filter(Boolean);
   const posted = postedLabel(job);
   const dates = [posted && `ลงประกาศ ${posted}`, closingLabel(job)].filter(Boolean);
 
@@ -47,12 +47,13 @@ export function renderJobDetailSheet(job, saved, applied) {
 
   return `
     <div class="handle" role="presentation"></div>
+    <div class="jd">
     <div class="detail-top">
       <div class="company-logo">${job.logo_url ? `<img src="${esc(job.logo_url)}" alt="">` : esc(job.logo)}</div>
       <div>
         <h2>${esc(job.title)}</h2>
         <p>${esc(job.company)}${job.employer_id ? ' <span class="verified">✓ นายจ้างยืนยันแล้ว</span>' : ""}</p>
-        <p class="detail-meta">${esc(job.location)} · ${esc(modeLabel(job.mode))}</p>
+        <p class="detail-meta">${esc(job.location)} · ${esc(tagLabel(job.mode || ""))}</p>
       </div>
     </div>
     ${Array.isArray(job.photos) && job.photos.length ? `<div class="shop-photos">${job.photos.map((u) => `<img src="${esc(u)}" alt="รูปร้าน" loading="lazy">`).join("")}</div>` : ""}
@@ -73,9 +74,10 @@ export function renderJobDetailSheet(job, saved, applied) {
         ${iconSave()}
       </button>
       <button class="save-large share-btn" data-share="${esc(job.id)}" aria-label="แชร์งานนี้">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.6-3.4a3 3 0 0 0 0-3.6l6.6-3.4A3 3 0 1 0 15 6l-6.6 3.4a3 3 0 1 0 0 5.2L15 18a3 3 0 1 0 3-2z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
       </button>
       <button class="save-large line-share-btn" data-line-share="${esc(job.id)}" aria-label="ส่งงานนี้เข้า LINE">LINE</button>
       ${applyBtn}
+    </div>
     </div>`;
 }
