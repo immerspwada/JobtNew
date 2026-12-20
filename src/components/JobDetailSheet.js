@@ -7,7 +7,7 @@
  * @module components/JobDetailSheet
  */
 
-import { MODE_TH, tagLabel, postedLabel, closingLabel } from "../lib/jobInfo.js";
+import { MODE_TH, tagLabel, postedLabel, closingLabel, jobIcon, plainTitle } from "../lib/jobInfo.js";
 
 const esc = (v) =>
   String(v).replace(
@@ -49,9 +49,9 @@ export function renderJobDetailSheet(job, saved, applied) {
     <div class="handle" role="presentation"></div>
     <div class="jd">
     <div class="detail-top">
-      <div class="company-logo">${job.logo_url ? `<img src="${esc(job.logo_url)}" alt="">` : esc(job.logo)}</div>
+      <div class="company-logo">${job.logo_url ? `<img src="${esc(job.logo_url)}" alt="">` : jobIcon(job.category)}</div>
       <div>
-        <h2>${esc(job.title)}</h2>
+        <h2>${esc(demo ? plainTitle(job.title) : job.title)}</h2>
         <p>${esc(job.company)}${job.employer_id ? ' <span class="verified">✓ นายจ้างยืนยันแล้ว</span>' : ""}</p>
         <p class="detail-meta">${esc(job.location)} · ${esc(tagLabel(job.mode || ""))}</p>
       </div>

@@ -125,7 +125,7 @@ test('job card renders all required fields', () => {
   assert.ok(html.includes(job.company));
   assert.ok(html.includes(job.location));
   assert.ok(html.includes(job.salary));
-  assert.ok(html.includes(job.logo));
+  assert.ok(html.includes('job-icon'), 'no shop logo: a picture of the kind of work');
   assert.ok(html.includes('data-detail'));
   assert.ok(html.includes('data-save'));
   // The card itself opens the detail sheet; the single apply button lives there, not on every card.

@@ -36,3 +36,18 @@ export function closingLabel(job) {
   if (!job?.expires_at) return "";
   return `รับสมัครถึง ${new Date(job.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}`;
 }
+
+// A picture of the kind of work, for shops without a logo: easier to scan than two letters.
+const ICONS = {
+  "ขาย/บริการ": '<path d="M4 9h16v11H4zM3 9l2-5h14l2 5M9 20v-6h6v6"/>',
+  "ช่าง/โรงงาน": '<path d="M14.5 6.5a4 4 0 0 0-5.3 5L4 16.7 7.3 20l5.2-5.2a4 4 0 0 0 5-5.3l-2.8 2.8-3-3z"/>',
+  "เทคโนโลยี": '<path d="M5 5h14v10H5zM3 19h18"/>',
+  "ออกแบบ": '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+  "การตลาด": '<path d="M4 10v4h3l8 4V6l-8 4zM18.5 9.5a4 4 0 0 1 0 5"/>',
+  "การเงิน": '<path d="M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',
+};
+const BRIEFCASE = '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>';
+export const jobIcon = (category) => `<svg class="job-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[category] || BRIEFCASE}</svg>`;
+
+/** Sample postings carry "[ตัวอย่าง]" in the title; screens show that as a badge instead. */
+export const plainTitle = (title) => String(title || "").replace(/^\[ตัวอย่าง\]\s*/, "");

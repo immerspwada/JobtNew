@@ -391,7 +391,7 @@ function renderHome() {
         <label class="search-box">
           <span class="search-icon">${iconSearch()}</span>
           <input id="search" type="search" value="${esc(state.search)}"
-            placeholder="ค้นหางาน บริษัท" aria-label="ค้นหางาน">
+            placeholder="ค้นหา" aria-label="ค้นหางาน">
         </label>
         <button id="filters" class="filter-button" aria-label="กรองงาน">
           <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
