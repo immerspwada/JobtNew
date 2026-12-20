@@ -14,6 +14,7 @@ import { renderJobDetailSheet, isDemoJob } from "./components/JobDetailSheet.js"
 import { initSwipeToClose, animateOut } from "./components/BottomSheet.js";
 import { confirmSheet } from "./lib/confirm.js";
 import { initPullToRefresh } from "./lib/pull.js";
+import { slideIn } from "./lib/motion.js";
 import { reloadWhenSafe } from "./lib/update.js";
 import { createBack } from "./lib/back.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
@@ -208,15 +209,18 @@ function hideLayers() {
 // ─── Tabs: each remembers how far it was scrolled ─────────────────────────────
 
 const scrollOf = {};
+const TABS = ["home", "saved", "applications", "profile"]; // as laid out in the bottom bar
 let chipsX = 0; // the category row's own sideways scroll
 const keepChips = () => { const c = content.querySelector(".chips"); if (c) chipsX = c.scrollLeft; };
 
 function showView(view, { top = false } = {}) {
   scrollOf[state.view] = window.scrollY;
   keepChips();
+  const dir = TABS.indexOf(view) > TABS.indexOf(state.view) ? 1 : -1;
   state.view = view;
   render();
   window.scrollTo(0, top ? 0 : scrollOf[view] || 0);
+  slideIn(content, dir);
 }
 
 /** Tab tapped. The tab that is already open goes back to its top instead. */

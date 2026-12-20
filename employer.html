@@ -16,12 +16,6 @@
     button:active:not(:disabled), a:active, summary:active { opacity:.7; }
     body { margin:0; font-family:"Noto Sans Thai","Sukhumvit Set",system-ui,sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
     a { color: var(--brand-text); }
-    header { position:sticky; top:0; z-index:10; background:rgba(255,255,255,.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-    .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; color:var(--ink); text-decoration:none; }
-        .brand small { font-weight:500; color:var(--muted); font-size:12px; }
-    .top-links { display:flex; align-items:center; gap:4px; }
-    header a.pill, header button { color:var(--muted); font-size:13px; background:none; border:0; cursor:pointer; font-family:inherit; text-decoration:none; padding:7px 10px; border-radius:99px; }
-    @media (hover: hover) { header a.pill:hover, header button:hover { background:var(--brand-soft); color: var(--brand-text); } }
     main { max-width:720px; margin:0 auto; padding:16px 14px 80px; }
 
     .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:10px; }
@@ -175,7 +169,6 @@
 
     /* ── calm, flat overrides ── */
     body { background:#fff; }
-    header { background:#fff; backdrop-filter:none; }
     main { padding-top:20px; }
     .card { border:0; border-radius:0; padding:0; margin-bottom:20px; background:transparent; }
     .card.center { padding:48px 0; }
@@ -204,8 +197,8 @@
     .gimg, .gadd { width:88px; height:88px; }
     @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
     /* finger-sized targets (44px) without making anything look bigger than it has to */
-    .btn, .btn.sm, .btn.primary.sm, .chips button, header a.pill, header button, .brand, .linkbtn { min-height:44px; }
-    a.btn, header a.pill, .brand { display:inline-flex; align-items:center; justify-content:center; }
+    .btn, .btn.sm, .btn.primary.sm, .chips button, .linkbtn { min-height:44px; }
+    a.btn { display:inline-flex; align-items:center; justify-content:center; }
     .foot a { display:inline-block; padding:12px 2px; }
     .gdel::before { content:""; position:absolute; inset:-8px; }
   </style>
@@ -213,12 +206,9 @@
   { "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" } }
   </script>
   <script>window.__JOBTHAI_CONFIG__ = {};</script>
-</head>
+<link rel="stylesheet" href="/appbar.css"></head>
 <body>
-  <header>
-    <a class="brand" href="/employer"><span>JobThai Go</span><small>นายจ้าง</small></a>
-    <nav class="top-links"><a class="pill" href="/">หน้าหางาน</a><button id="logout" class="hidden">ออกจากระบบ</button></nav>
-  </header>
+  <header class="appbar"><a class="ab-back" href="/" aria-label="กลับไปหน้าหางาน"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1>สำหรับนายจ้าง</h1><button id="logout" class="hidden">ออกจากระบบ</button></header>
   <main id="app"><div class="card center muted">กำลังโหลด…</div></main>
   <footer class="foot"><a href="/support">แจ้งปัญหา / ติดต่อแอดมิน</a> · <a href="/terms">ข้อกำหนดการใช้งาน</a> · <a href="/privacy">นโยบายความเป็นส่วนตัว</a></footer>
   <div id="toast"></div>
@@ -232,6 +222,7 @@
     import { createBack } from "./m/src/lib/back.js";
     import { confirmSheet } from "./m/src/lib/confirm.js";
     import { initPullToRefresh } from "./m/src/lib/pull.js";
+    import { slideIn } from "./m/src/lib/motion.js";
     document.addEventListener("touchstart", () => {}, { passive: true }); // lets iPhones show the pressed style
 
     const $ = (s) => document.querySelector(s);
@@ -258,6 +249,7 @@
 
     // ── Phone back button: closes the form / goes back one step / returns to the previous tab ──
     const back = createBack();
+    const TABS = ["home", "jobs", "apps", "shop"]; // as laid out in the bottom bar
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     const scrollOf = {}; // each tab remembers how far it was scrolled
     const here = () => ({ tab, f: appsFilter, n: appsOnlyNew });
@@ -271,13 +263,16 @@
       if (t !== from.tab) back.push(here(), undefined, from);
       await showDashboard();
       window.scrollTo(0, filter ? 0 : scrollOf[t] || 0);
+      if (t !== from.tab) slideIn($("#panel"), TABS.indexOf(t) > TABS.indexOf(from.tab) ? 1 : -1);
     }
     back.onScreen(async (s) => {
       const to = { tab: "home", ...s };
       if (!me?.employer || (to.tab === tab && (to.f ?? appsFilter) === appsFilter && (to.n ?? appsOnlyNew) === appsOnlyNew)) return;
+      const from = tab;
       apply(to);
       await showDashboard();
       window.scrollTo(0, scrollOf[tab] || 0);
+      slideIn($("#panel"), TABS.indexOf(tab) > TABS.indexOf(from) ? 1 : -1);
     });
 
     let dataAt = 0; // when jobs/applications were last fetched; tab switches reuse them instead of refetching
@@ -314,6 +309,7 @@
         <div class="formbar"><button type="button" class="btn" id="wback">ย้อนกลับ</button><button type="submit" class="btn primary" id="wnext"></button></div></form>`;
       const form = $("#wz"); let i = 0;
       const show = (n) => {
+        const dir = n > i ? 1 : n < i ? -1 : 0;
         i = n;
         form.querySelectorAll(".wstep").forEach((el, k) => el.classList.toggle("on", k === i));
         form.querySelector(".wprog i").style.width = `${((i + 1) / steps.length) * 100}%`;
@@ -321,6 +317,7 @@
         $("#wback").classList.toggle("hidden", i === 0);
         $("#wnext").textContent = i === steps.length - 1 ? submitLabel : "ถัดไป";
         window.scrollTo(0, 0);
+        if (dir) slideIn(form.querySelector(".wstep.on"), dir);
         form.querySelector(".wstep.on input:not([type=file]):not([type=checkbox]), .wstep.on select")?.focus({ preventScroll: true });
       };
       const next = () => { const n = i + 1; back.open(`step-${n}`, () => show(n - 1)); show(n); };

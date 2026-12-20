@@ -1,0 +1,10 @@
+/* One top bar for every page that is not a tab of the app: back on the left, title, one action on the right. */
+.appbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:4px; min-height:52px; padding:env(safe-area-inset-top) 8px 0; background:#fff; border-bottom:1px solid var(--line,#e5e7eb); }
+.appbar .ab-back { flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:999px; color:var(--ink,#17202a); }
+.appbar .ab-back svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.appbar h1 { flex:1; min-width:0; margin:0; font-size:17px; font-weight:700; line-height:1.5; color:var(--ink,#17202a); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.appbar button { flex:none; min-height:44px; padding:0 10px; border:0; background:none; border-radius:999px; font:inherit; font-size:13px; color:var(--muted,#677477); cursor:pointer; }
+.appbar .hidden { display:none; }
+.appbar .ab-back:active, .appbar button:active { opacity:.6; }
+/* Moving between pages fades like screens in an app (browsers without this just switch). */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }

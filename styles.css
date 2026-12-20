@@ -1602,3 +1602,5 @@ button:active:not(:disabled), a:active, summary:active { opacity: .7; }
 .legal-links a { display: inline-block; padding: 12px 2px; }
 .legal-links { margin: 4px 0; }
 html, body { overscroll-behavior-y: contain; } /* our own pull to refresh (lib/pull.js) */
+/* Moving to another page fades like screens in an app (both pages opt in; others just switch). */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
