@@ -232,16 +232,16 @@ export function parseChatJob(raw) {
       job.salary_max = pay.max * times;
       if (pay.unit === "day") notes.push(`เงินเดือนต่ำสุด/สูงสุดคิดจากค่าแรง x ${WORK_DAYS} วัน`);
     }
-    if (pay.guessed) notes.push(`ร้านไม่ได้บอกหน่วยค่าแรง ระบบเดาว่าต่อ${unit}`);
+    if (pay.guessed) notes.push(`ไม่ได้บอกหน่วยค่าแรง ระบบเดาว่าต่อ${unit}`);
   } else if (agreed) {
     job.salary = "ตามตกลง";
-    notes.push("ร้านบอกว่าค่าแรงตามตกลง ถามช่วงเงินเดือนเพื่อกรอกต่ำสุด/สูงสุด");
+    notes.push("ค่าแรงตามตกลง ต้องใส่ช่วงเงินเดือนต่ำสุด/สูงสุดด้วย");
   }
 
   const place = findPlace(body);
   if (place) {
     job.location = place.name ? `${districtShort(place.name)}, ${place.province}` : place.province;
-    if (!place.name) notes.push("รู้แค่จังหวัด ถามอำเภอเพิ่ม");
+    if (!place.name) notes.push("รู้แค่จังหวัด เพิ่มอำเภอด้วย");
   }
 
   const people = Number(work.match(/(?<![\d.,])(\d{1,2})\s*(?:คน|อัตรา|ตำแหน่ง)/)?.[1]) || 0;
@@ -271,4 +271,27 @@ export function parseChatJob(raw) {
   const missing = Object.keys(NEED).filter((k) => !job[k]).map((k) => NEED[k]);
   if (!time) missing.push("เวลาทำงาน");
   return { job, missing, notes };
+}
+
+const EMPLOYMENT = ["ประจำ", "พาร์ทไทม์", "สัญญาจ้าง"];
+/** The same reading, cut to the fields of the shop's own posting form. */
+export function shopFields(job) {
+  const out = {};
+  for (const k of ["title", "category", "salary_min", "salary_max", "requirements"]) if (job[k] !== undefined) out[k] = job[k];
+  if (job.location) {
+    const parts = job.location.split(", ");
+    out.province = parts.pop();
+    if (parts[0]) out.district = parts[0];
+  }
+  const tags = (job.tags || "").split("\n").filter(Boolean);
+  const employment = tags.find((t) => EMPLOYMENT.includes(t));
+  if (employment) out.employment = employment;
+  const perks = tags.filter((t) => t !== employment);
+  if (perks.length) out.tags = perks.join("\n");
+  if (job.description) {
+    // A shop's posting always shows monthly pay, so a daily or hourly wage is also said in words.
+    const [first, ...rest] = job.description.split("\n");
+    out.description = [first, /(?:วัน|ชั่วโมง)$/.test(job.salary || "") && `ค่าแรง: ${job.salary}`, ...rest].filter(Boolean).join("\n");
+  }
+  return out;
 }

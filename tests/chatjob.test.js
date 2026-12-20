@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseChatJob } from "../src/lib/chatjob.js";
+import { parseChatJob, shopFields } from "../src/lib/chatjob.js";
 
 const read = (t) => parseChatJob(t).job;
 const has = (text, want) => { const job = read(text); for (const [k, v] of Object.entries(want)) assert.equal(job[k], v, `${k} in: ${text}`); };
@@ -56,4 +56,13 @@ test("perks count only when offered; small talk fills nothing", () => {
   assert.equal(read("มีที่พัก ไม่มีข้าว ประกันสังคม").tags, "มีที่พัก\nประกันสังคม");
   assert.deepEqual(read("ขอบคุณครับ เดี๋ยวส่งให้นะ"), {});
   assert.deepEqual(read(""), {});
+});
+
+test("the shop's own form: split place, perks apart from type of hire, daily wage kept in words", () => {
+  const f = shopFields(read("รับเด็กเสิร์ฟ 2 คน วันละ 300 พาร์ทไทม์ มีที่พัก 8.00-17.00 โกลก โทร 0812345678"));
+  assert.deepEqual(f, {
+    title: "พนักงานเสิร์ฟ", category: "ขาย/บริการ", salary_min: 7800, salary_max: 7800, province: "นราธิวาส", district: "สุไหงโก-ลก",
+    employment: "พาร์ทไทม์", tags: "มีที่พัก", description: "รับพนักงานเสิร์ฟ 2 คน\nค่าแรง: 300 บาท/วัน\nเวลาทำงาน: 8.00-17.00\nสวัสดิการ: มีที่พัก",
+  });
+  assert.deepEqual(shopFields(read("ยะลา เดือนละ 9000")), { salary_min: 9000, salary_max: 9000, province: "ยะลา" });
 });

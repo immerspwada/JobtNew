@@ -190,6 +190,12 @@
     .btn.primary.sm { background:var(--brand); color:var(--on-brand); padding:8px 16px; border-radius:99px; }
     .note { background:#fff7ed; }
     .note.bad { background:#fef2f2; }
+    .quick { display:grid; gap:8px; padding:12px; border:1px solid var(--line); border-radius:12px; }
+    .quick label { margin:0; }
+    .quick textarea { min-height:84px; }
+    #qk-result { font-size:13px; line-height:1.6; }
+    #qk-result:empty { display:none; }
+    #qk-result ul { margin:4px 0 0; padding-left:18px; color:var(--muted); }
     a.btn { text-decoration:none; display:inline-block; }
     #panel > .note:first-child { margin:0 0 6px; }
     .contact { background:#f6f8f9; }
@@ -223,6 +229,7 @@
     import { confirmSheet } from "./m/src/lib/confirm.js";
     import { initPullToRefresh } from "./m/src/lib/pull.js";
     import { slideIn } from "./m/src/lib/motion.js";
+    import { parseChatJob, shopFields } from "./m/src/lib/chatjob.js";
     document.addEventListener("touchstart", () => {}, { passive: true }); // lets iPhones show the pressed style
 
     const $ = (s) => document.querySelector(s);
@@ -355,6 +362,36 @@
       draw();
     }
 
+    // ── One sentence → the form. The shop still goes through every step and sends it. ──
+    const quickBox = (example) => `<div class="quick"><label for="qk-text">พิมพ์สั้นๆ แล้วให้ระบบกรอกให้ <span class="muted">(ไม่บังคับ)</span></label>
+      <textarea id="qk-text" rows="3" maxlength="2000" placeholder="${esc(example)}"></textarea>
+      <button type="button" class="btn" id="qk-fill">กรอกให้</button><div id="qk-result" role="status"></div></div>`;
+    /** `toForm(job)`: what was read → { field name: value }. `skip`: things this form does not ask for. */
+    function wireQuick(form, toForm, skip = []) {
+      const btn = form.querySelector("#qk-fill"); if (!btn) return;
+      const start = Object.fromEntries([...form.elements].filter((el) => el.name).map((el) => [el.name, el.value]));
+      let filled = {};
+      btn.onclick = () => {
+        const text = form.querySelector("#qk-text"), out = form.querySelector("#qk-result");
+        if (!text.value.trim()) return text.focus();
+        const read = parseChatJob(text.value);
+        const put = (name, val) => { const el = form.elements[name]; el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); return el.value; };
+        for (const [k, val] of Object.entries(filled)) if (form.elements[k].value === val) put(k, start[k]); // from the previous sentence
+        filled = {};
+        let kept = 0;
+        for (const [k, val] of Object.entries(toForm(read.job))) {
+          if (form.elements[k].value !== start[k]) { kept++; continue; } // typed by hand: leave it
+          filled[k] = put(k, val);
+        }
+        const n = Object.keys(filled).length;
+        const missing = read.missing.filter((m) => !skip.includes(m));
+        const notes = [...read.notes.filter((x) => !skip.length || !/เบอร์/.test(x)), ...(kept ? [`ไม่ได้ทับ ${kept} ช่องที่คุณกรอกไว้แล้ว`] : [])];
+        out.innerHTML = n
+          ? `<b>กรอกให้ ${n} ช่องแล้ว กดถัดไปเพื่อตรวจ</b>${missing.length ? `<div>ยังขาด: ${esc(missing.join(", "))}</div>` : ""}${notes.length ? `<ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`
+          : "<b>ยังอ่านไม่ออก ลองบอกตำแหน่ง ค่าแรง และอำเภอ หรือกรอกเองได้เลย</b>";
+      };
+    }
+
     // ── Screens ──
     function showLogin(msg = "") {
       $("#logout").classList.add("hidden");
@@ -417,13 +454,19 @@
           const mn = form.elements.job_salary_min, mx = form.elements.job_salary_max;
           const chk = () => mx.setCustomValidity(mx.value !== "" && Number(mx.value) < Number(mn.value) ? "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" : "");
           mn.addEventListener("input", chk); mx.addEventListener("input", chk);
+          wireQuick(form, (job) => {
+            const { province, ...rest } = shopFields(job);
+            const shop = { company_name: job.company, phone: job.contact_phone, contact_name: job.contact_name, province };
+            return Object.fromEntries([...Object.entries(shop).filter(([, val]) => val), ...Object.entries(rest).map(([k, val]) => [`job_${k}`, val])]);
+          });
           regFiles = []; slotPicker($("#reg-slots"), { get: () => regFiles.map((f) => URL.createObjectURL(f)), onAdd: async (f) => { if (!f.type.startsWith("image/")) throw new Error("กรุณาเลือกไฟล์รูปภาพ"); regFiles.push(f); }, onRemove: async (i) => { regFiles.splice(i, 1); } }); },
         onCancel: () => back.after(() => { location.href = "/"; }),
         steps: [
-          { title: "ร้านของคุณชื่ออะไร", html: `<label>ชื่อร้าน / บริษัท</label><input name="company_name" required minlength="2" maxlength="120" autocomplete="organization">
+          { title: "ร้านของคุณชื่ออะไร", html: `${quickBox("เช่น ร้านข้าวมันไก่ป้าดา สุไหงโก-ลก รับเด็กเสิร์ฟ 2 คน วันละ 300 ทำงาน 8.00-17.00 โทร 08x xxx xxxx")}
+            <label>ชื่อร้าน / บริษัท</label><input name="company_name" required minlength="2" maxlength="120" autocomplete="organization">
             <label>จังหวัด</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>` },
           { title: "ให้ผู้สมัครติดต่อใคร", html: `<label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" autocomplete="name">
-            <label>เบอร์โทร</label><input name="phone" required inputmode="numeric" maxlength="12" pattern="[0-9 \-]{9,12}" title="เบอร์โทร 9-10 หลัก" autocomplete="tel" placeholder="08x xxx xxxx">
+            <label>เบอร์โทร</label><input name="phone" required inputmode="numeric" maxlength="12" pattern="[0-9 \\-]{9,12}" title="เบอร์โทร 9-10 หลัก" autocomplete="tel" placeholder="08x xxx xxxx">
             <label>เกี่ยวกับร้าน <span class="muted">(ไม่บังคับ)</span></label><textarea name="description" maxlength="1000" placeholder="ทำธุรกิจอะไร อยู่ตรงไหน"></textarea>` },
           { title: "งานแรก: รับสมัครตำแหน่งอะไร", hint: "แอดมินอนุมัติร้านแล้ว งานนี้ขึ้นหน้าเว็บทันที", html: `<label>ตำแหน่งงาน</label><input name="job_title" required maxlength="120" placeholder="เช่น พนักงานเสิร์ฟ">
             <div class="grid2 keep"><div><label>หมวดหมู่</label><select name="job_category">${CATEGORIES.map((c) => `<option>${c}</option>`).join("")}</select></div>
@@ -433,7 +476,7 @@
           { title: "งานแรก: ทำอะไร ที่ไหน", html: `<label>หน้าที่ เวลาทำงาน สวัสดิการ</label><textarea name="job_description" required maxlength="4000" placeholder="เช่น เสิร์ฟอาหาร ดูแลโต๊ะลูกค้า ทำงาน 8:00-17:00 หยุดวันอาทิตย์ มีอาหารกลางวัน"></textarea>
             <div class="grid2 keep"><div><label>รูปแบบงาน</label><select name="job_mode">${MODES.map(([val, l]) => `<option value="${val}">${l}</option>`).join("")}</select></div>
             <div><label>อำเภอ / ตำบล <span class="muted">(ไม่บังคับ)</span></label><input name="job_district" maxlength="80" placeholder="เช่น เมือง"></div></div>
-            <label>คุณสมบัติ <span class="muted">(บรรทัดละข้อ ไม่บังคับ)</span></label><textarea name="job_requirements"></textarea>` },
+            <label>คุณสมบัติ <span class="muted">(บรรทัดละข้อ ไม่บังคับ)</span></label><textarea name="job_requirements"></textarea><input type="hidden" name="job_tags" value="">` },
           { title: "เพิ่มโลโก้หรือรูปร้าน", hint: "ไม่บังคับ แตะช่อง + เพื่อเลือกรูป ใส่โลโก้ก่อน แล้วค่อยเพิ่มรูปร้าน (รวมสูงสุด 3 รูป) เพิ่มทีหลังได้", html: `<div id="reg-slots"></div>
             <label class="check"><input type="checkbox" name="consent" required><span>ฉันยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a> และยืนยันว่าข้อมูลเป็นความจริง จะลงประกาศเฉพาะงานที่มีอยู่จริงและถูกกฎหมาย</span></label>` },
         ],
@@ -592,6 +635,7 @@
           const mn = form.elements.salary_min, mx = form.elements.salary_max;
           const chk = () => mx.setCustomValidity(mx.value !== "" && Number(mx.value) < Number(mn.value) ? "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" : "");
           mn.addEventListener("input", chk); mx.addEventListener("input", chk); chk();
+          wireQuick(form, shopFields, ["ชื่อร้าน", "เบอร์ร้าน"]);
           const pick = form.querySelector("#copyfrom"); if (!pick) return;
           pick.onchange = () => {
             const j = jobs.find((x) => x.id === pick.value); if (!j) return;
@@ -604,7 +648,7 @@
           };
         },
         steps: [
-          { title: "รับสมัครตำแหน่งอะไร", html: `${!job?.id && !job?.title && jobs.length ? `<label>คัดลอกจากประกาศเดิม <span class="muted">(ไม่บังคับ)</span></label><select id="copyfrom"><option value="">เริ่มใหม่</option>${jobs.map((j) => `<option value="${esc(j.id)}">${esc(j.title)}</option>`).join("")}</select>` : ""}<label>ตำแหน่งงาน</label><input name="title" required maxlength="120" value="${v("title")}" placeholder="เช่น พนักงานเสิร์ฟ">
+          { title: "รับสมัครตำแหน่งอะไร", html: `${!job?.id && !job?.title ? quickBox("เช่น รับเด็กเสิร์ฟ 2 คน วันละ 300 ทำงาน 8.00-17.00 หยุดวันอาทิตย์ ที่สุไหงโก-ลก") : ""}${!job?.id && !job?.title && jobs.length ? `<label>คัดลอกจากประกาศเดิม <span class="muted">(ไม่บังคับ)</span></label><select id="copyfrom"><option value="">เริ่มใหม่</option>${jobs.map((j) => `<option value="${esc(j.id)}">${esc(j.title)}</option>`).join("")}</select>` : ""}<label>ตำแหน่งงาน</label><input name="title" required maxlength="120" value="${v("title")}" placeholder="เช่น พนักงานเสิร์ฟ">
             <label>หมวดหมู่</label><select name="category">${CATEGORIES.map((c) => `<option ${job?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select>
             <label>ประเภทการจ้าง</label><select name="employment">${EMPLOYMENT.map((x) => `<option ${emp === x ? "selected" : ""}>${x}</option>`).join("")}</select>` },
           { title: "ทำงานที่ไหน ค่าตอบแทนเท่าไร", html: `<label>รูปแบบงาน</label><select name="mode">${MODES.map(([val, l]) => `<option value="${val}" ${job?.mode === val ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -657,7 +701,7 @@
         <div id="gallery" class="gallery"></div>
         <form id="shop">
           <label>ชื่อผู้ติดต่อ</label><input name="contact_name" maxlength="120" value="${esc(em.contact_name)}" autocomplete="name">
-          <label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" pattern="[0-9 \-]{9,12}" title="เบอร์โทร 9-10 หลัก" value="${esc(em.phone)}" autocomplete="tel">
+          <label>เบอร์โทร *</label><input name="phone" required inputmode="numeric" maxlength="12" pattern="[0-9 \\-]{9,12}" title="เบอร์โทร 9-10 หลัก" value="${esc(em.phone)}" autocomplete="tel">
           <label>เกี่ยวกับร้าน/บริษัท</label><textarea name="description" maxlength="1000">${esc(em.description)}</textarea>
           <div class="formbar"><button class="btn primary" type="submit">บันทึก</button></div>
         </form></div>`;
