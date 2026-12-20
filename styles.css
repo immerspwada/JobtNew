@@ -1397,7 +1397,10 @@ button,[role=button],a,.chip{touch-action:manipulation}
 .shop-photos img { height: 120px; border-radius: 12px; object-fit: cover; flex: none; max-width: 70%; }
 
 /* Home: the area selector lives inside the search row, so the separate top bar (and its empty space) is gone */
-body[data-view="home"] .topbar { display: none; }
+/* no screen needs the old top bar: home has the area selector in its search row, the others have their own title */
+body[data-view] .topbar { display: none; }
+body[data-view]:not([data-view="home"]) .content { padding-top: env(safe-area-inset-top); }
+.content { display: flow-root; } /* a title's margin stays inside: no strip of page background above the app */
 .search-row { align-items: center; }
 .location.inline { height: 54px; flex: none; max-width: 40%; padding: 0 12px; gap: 6px; border: 1px solid var(--line); border-radius: 16px; background: #fafbfc; display: flex; align-items: center; cursor: pointer; font: inherit; }
 .location.inline strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
@@ -1431,7 +1434,6 @@ body[data-view="home"] .hero { padding-top: calc(14px + env(safe-area-inset-top)
 .loc-chev { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--brand-text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 
 /* ─── Profile: one card language, grouped rows, one primary action ─────────── */
-body[data-view="profile"] .topbar { display: none; }
 .pf-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; margin-bottom: 12px; }
 .pf-head { display: flex; align-items: center; gap: 14px; }
 .pf-avatar { width: 56px; height: 56px; border-radius: 50%; flex: none; object-fit: cover; border: 1px solid var(--line); }
@@ -1597,3 +1599,5 @@ button:active:not(:disabled), a:active, summary:active { opacity: .7; }
 .sheet.closing { animation: none; pointer-events: none; }
 .backdrop.closing { pointer-events: none; }
 .search-box input, .sheet input, .sheet select, .sheet textarea { font-size: 16px; } /* below 16px iPhones zoom the page */
+.legal-links a { display: inline-block; padding: 12px 2px; }
+.legal-links { margin: 4px 0; }

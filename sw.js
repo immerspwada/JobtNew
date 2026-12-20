@@ -8,8 +8,8 @@
  *  - CSS/JS: network-first (always fresh), cache only as offline fallback
  */
 
-const STATIC_CACHE = "jobthai-static-v35";
-const DATA_CACHE   = "jobthai-data-v35";
+const STATIC_CACHE = "jobthai-static-v36";
+const DATA_CACHE   = "jobthai-data-v36";
 
 const PRECACHE_ASSETS = ["./icon.svg", "./manifest.webmanifest"];
 

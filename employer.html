@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <script src="/theme.js"></script>
   <script src="/dev-bar.js" defer></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="robots" content="noindex">
   <title>สำหรับนายจ้าง | JobThai Go</title>
   <style>
@@ -202,6 +202,11 @@
     #panel .card:has(.applicant) { border-top:1px solid var(--line); padding:16px 0; margin:0; }
     .gimg, .gadd { width:88px; height:88px; }
     @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+    /* finger-sized targets (44px) without making anything look bigger than it has to */
+    .btn, .btn.sm, .btn.primary.sm, .chips button, header a.pill, header button, .brand, .linkbtn { min-height:44px; }
+    a.btn, header a.pill, .brand { display:inline-flex; align-items:center; justify-content:center; }
+    .foot a { display:inline-block; padding:12px 2px; }
+    .gdel::before { content:""; position:absolute; inset:-8px; }
   </style>
   <script type="importmap">
   { "imports": { "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" } }
