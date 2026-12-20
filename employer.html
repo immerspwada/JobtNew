@@ -231,6 +231,10 @@
     const STATUS = { submitted: "กำลังพิจารณา", reviewed: "ผ่านการคัดเลือก", interview: "นัดสัมภาษณ์", accepted: "ได้รับการตอบรับ", rejected: "ไม่ผ่านการคัดเลือก" };
     const JOB_BADGE = { pending: ["รออนุมัติ", "warn"], published: ["เผยแพร่อยู่", ""], draft: ["ต้องแก้ไข", "warn"], closed: ["ปิดแล้ว", "off"] };
 
+    // A link from the admin: "take over the job we posted for your shop". Kept in the URL so it survives the LINE login.
+    const claimToken = () => new URLSearchParams(location.search).get("claim") || "";
+    const dropClaim = () => history.replaceState(null, "", "/employer");
+
     let regFiles = [], supabase, me = null, jobs = [], allApps = [], tab = "home";
     const isNew = (a) => a.status === "submitted" || !STATUS[a.status];
     // A published job past its expiry date is no longer on the site, so it never counts as "live".
@@ -317,11 +321,11 @@
     // ── Screens ──
     function showLogin(msg = "") {
       $("#logout").classList.add("hidden");
-      app.innerHTML = `<div class="landing"><h1>ลงประกาศหาคนทำงาน</h1>
-        <p class="muted">ถึงคนหางานใน ปัตตานี ยะลา นราธิวาส ผู้สมัครติดต่อคุณผ่าน LINE</p>
+      app.innerHTML = `<div class="landing"><h1>${claimToken() ? "รับประกาศงานของร้านคุณ" : "ลงประกาศหาคนทำงาน"}</h1>
+        ${claimToken() ? `<p class="muted">แอดมินลงประกาศให้ร้านคุณแล้ว เข้าสู่ระบบเพื่อดูผู้สมัครและรับแจ้งเตือนทาง LINE</p>` : `<p class="muted">ถึงคนหางานใน ปัตตานี ยะลา นราธิวาส ผู้สมัครติดต่อคุณผ่าน LINE</p>
         <ol class="flow"><li><b>กรอกข้อมูลร้านและงานแรก</b><span>5 ขั้นตอนสั้นๆ ในครั้งเดียว</span></li>
           <li><b>แอดมินตรวจสอบ</b><span>ภายใน 1 วันทำการ แจ้งผลทาง LINE</span></li>
-          <li><b>งานขึ้นหน้าเว็บทันทีที่อนุมัติ</b><span>รับผู้สมัครทาง LINE</span></li></ol>
+          <li><b>งานขึ้นหน้าเว็บทันทีที่อนุมัติ</b><span>รับผู้สมัครทาง LINE</span></li></ol>`}
         ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}
         <button class="btn line" id="login">เริ่มต้นด้วย LINE</button>
         <p class="muted" style="text-align:center;margin-top:10px">ใช้บัญชี LINE เดิม ไม่ต้องสมัครสมาชิกใหม่</p></div>`;
@@ -331,6 +335,40 @@
         const r = await loginWithLine();
         if (r) return start();
         e.target.disabled = false; e.target.textContent = "เริ่มต้นด้วย LINE";
+      };
+    }
+
+    async function showClaim() {
+      $("#logout").classList.remove("hidden");
+      const token = claimToken();
+      const stop = (message) => {
+        app.innerHTML = `<div class="card center"><h2>รับประกาศไม่ได้</h2><p class="muted">${esc(message)}</p>
+          <a class="btn" href="/support">ติดต่อแอดมิน</a> <button class="btn" id="cl-skip">ไปหน้านายจ้าง</button></div>`;
+        $("#cl-skip").onclick = () => { dropClaim(); start(); };
+      };
+      let r;
+      try { r = await api("claim.info", { token }); } catch (err) {
+        if (err.status === 400) return stop(err.message);
+        throw err;
+      }
+      if (r.mine) { dropClaim(); return start(); }
+      app.innerHTML = `<form class="card" id="cl-form"><h2>รับประกาศงานนี้ไปดูแล</h2>
+        <p><b>${esc(r.job.title)}</b><br><span class="muted">${esc(r.job.company)} · ${esc(r.job.location)} · ${esc(r.job.salary)}</span></p>
+        <p class="muted">รับแล้วคุณจะเห็นผู้สมัคร โทรหาได้ และปิดรับสมัครเองได้</p>
+        <label for="cl-last4">เลขท้าย 4 หลักของเบอร์ร้าน</label>
+        <input id="cl-last4" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="เบอร์ที่ให้แอดมินไว้" title="ตัวเลข 4 หลัก">
+        <label class="check"><input type="checkbox" required><span>ฉันเป็นเจ้าของหรือผู้ดูแลร้านนี้ และยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></span></label>
+        <button class="btn primary" style="width:100%;margin-top:16px">รับประกาศนี้</button></form>`;
+      $("#cl-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "กำลังรับประกาศ…";
+        try {
+          await api("claim", { token, last4: $("#cl-last4").value });
+          dropClaim(); tab = "jobs"; await start(); toast("รับประกาศแล้ว ผู้สมัครจะแสดงที่เมนูผู้สมัคร");
+        } catch (err) {
+          if (err.status === 400 && !["wrong_phone", "invalid_input"].includes(err.code)) return stop(err.message);
+          toast(err.message); btn.disabled = false; btn.textContent = "รับประกาศนี้";
+        }
       };
     }
 
@@ -648,6 +686,7 @@
         return showLogin();
       }
       try {
+        if (claimToken()) return await showClaim();
         me = await api("me");
         if (!me.employer) return showRegister();
         $("#logout").classList.remove("hidden");

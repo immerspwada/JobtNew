@@ -4,7 +4,7 @@
  * Auth: Bearer <Supabase access token> of a real (non-anonymous) user.
  * All data access uses the service-role client, so every query here is scoped to the caller.
  *
- * Actions: me, register, employer.update, employer.image.add/remove/logo (logo + shop photos, max 3), jobs.list, jobs.save, jobs.close,
+ * Actions: me, claim.info, claim (take over a job the admin posted for this shop), register, employer.update, employer.image.add/remove/logo (logo + shop photos, max 3), jobs.list, jobs.save, jobs.close,
  *          applications.list, applications.setStatus
  *
  * Rules: an employer must be approved by an admin before posting; every new or edited job goes to
@@ -15,6 +15,7 @@ const { getSupabase, sendJson } = require("./_db");
 const { APPLICATION_STATUSES, changeApplicationStatus, isLineFriend, LINE_OA_ADD_URL } = require("./_line");
 const { withVisibility } = require("./_visibility");
 const { signedUrls, decodeJpeg } = require("./_identity");
+const claims = require("./_claims");
 const crypto = require("node:crypto");
 
 const MEDIA_BUCKET = "employer-media";
@@ -119,6 +120,9 @@ module.exports = async function handler(req, res) {
       if (profile) delete profile.line_id;
       return sendJson(res, 200, { profile: profile || {}, employer: employer || null, lineFriend, lineAddUrl: LINE_OA_ADD_URL });
     }
+
+    if (body.action === "claim.info") { const r = await claims.info(supabase, uid, body.token); return sendJson(res, r.status, r.body); }
+    if (body.action === "claim") { const r = await claims.claim(supabase, uid, body.token, body.last4); return sendJson(res, r.status, r.body); }
 
     if (body.action === "register") {
       if (employer) return sendJson(res, 409, { error: "already_registered", message: "คุณลงทะเบียนนายจ้างแล้ว" });

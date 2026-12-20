@@ -4,7 +4,7 @@
  * Auth: Authorization: Bearer <Supabase access token>; the user must have
  * profiles.is_admin = true. All data access uses the service-role client.
  *
- * Actions: stats, jobs.list, jobs.save, jobs.delete,
+ * Actions: stats, jobs.list, jobs.save, jobs.delete, jobs.claimLink,
  *          applications.list, applications.setStatus,
  *          users.list, users.setAdmin,
  *          employers.list, employers.review, jobs.review,
@@ -19,6 +19,7 @@ const tickets = require("./_tickets");
 const { APPLICATION_STATUSES, STATUS_LABEL, SITE_URL, lineToken, pushLine, lineQuota, changeApplicationStatus, isLineFriend } = require("./_line");
 const notify = require("./_notify");
 const broadcast = require("./_broadcast");
+const claims = require("./_claims");
 const { withVisibility } = require("./_visibility");
 
 const ADMIN_GRANT_PHRASE = "ตั้งแอดมิน";
@@ -185,12 +186,14 @@ module.exports = async function handler(req, res) {
           .order("created_at", { ascending: false });
         if (error) throw error;
         // Same visibility rule as the public list: the admin sees whether each job is really on the site, and why not.
-        return sendJson(res, 200, { jobs: await withVisibility(supabase, data) });
+        return sendJson(res, 200, { jobs: await claims.withClaims(supabase, await withVisibility(supabase, data)) });
       }
 
       case "jobs.save": {
         const { job, error: invalid } = parseJob(body.job || {});
         if (invalid) return sendJson(res, 400, { error: "invalid_input", message: invalid });
+        const { contact, error: badContact } = claims.parseContact(body.job, job.location);
+        if (badContact) return sendJson(res, 400, { error: "invalid_input", message: badContact });
 
         const id = str(body.job?.id, 60);
         const query = id
@@ -203,7 +206,15 @@ module.exports = async function handler(req, res) {
             });
         const { data, error } = await query.select().single();
         if (error) throw error;
+        if (contact && !data.owner_id) await claims.saveContact(supabase, auth.user.id, data.id, contact);
         return sendJson(res, 200, { job: data });
+      }
+
+      // A one-time link for the shop to take over a job the admin posted for it.
+      case "jobs.claimLink": {
+        const link = await claims.createLink(supabase, str(body.id, 60));
+        if (!link) return sendJson(res, 400, { error: "no_contact", message: "ใส่เบอร์ร้านในงานนี้ก่อน หรือร้านรับไปแล้ว" });
+        return sendJson(res, 200, link);
       }
 
       case "jobs.delete": {

@@ -213,7 +213,7 @@
     .alert span { flex:1; } .alert svg { flex:none; width:16px; height:16px; stroke:var(--muted); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
     button.stat { text-align:left; font:inherit; cursor:pointer; color:var(--ink); } button.stat:active { background:var(--brand-softer); }
     /* queue + list rows (whole row is the tap target) */
-    .list { display:grid; gap:8px; }
+    .list { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
     .qrow { display:flex; align-items:center; gap:12px; width:100%; text-align:left; font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; cursor:pointer; min-height:60px; }
     .qrow:active { background:var(--brand-softer); } .qrow:focus-visible { outline:2px solid var(--brand); }
     .qrow.late { border-color:#f2b8b5; }
@@ -251,7 +251,7 @@
       #more-btn { display:none; } .side-extra { display:contents; }
       .side-sep { display:block; height:1px; background:var(--line); margin:8px 6px; }
       main { margin-left:220px; max-width:980px; padding:24px 32px 48px; }
-      .list { grid-template-columns:1fr; }
+      .list { grid-template-columns:minmax(0,1fr); }
     }
     /* mobile */
     @media (max-width:560px) {
@@ -374,13 +374,21 @@
         <label>เงินเดือนสูงสุด (บาท)<input name="salary_max" type="number" min="0" required></label>
       </div>
       <div class="grid2">
-        <label>สถานที่<input name="location" required placeholder="เช่น กรุงเทพฯ"></label>
-        <label>รูปแบบงาน<input name="mode" required placeholder="เช่น Onsite / Remote / Hybrid"></label>
+        <label>สถานที่<input name="location" required placeholder="เช่น เมือง, ปัตตานี"></label>
+        <label>รูปแบบงาน<select name="mode" required><option value="On-site">ทำที่สถานที่ทำงาน</option><option value="Hybrid">ผสม (ที่ทำงาน + ที่บ้าน)</option><option value="Remote">ทำงานทางไกล / ที่บ้าน</option></select></label>
       </div>
-      <label>หมวดหมู่<input name="category" required placeholder="เช่น เทคโนโลยี"></label>
+      <label>หมวดหมู่<select name="category" required><option>ขาย/บริการ</option><option>ช่าง/โรงงาน</option><option>เทคโนโลยี</option><option>ออกแบบ</option><option>การตลาด</option><option>การเงิน</option><option>อื่น ๆ</option></select></label>
       <label>แท็ก <span class="hint">(บรรทัดละ 1 แท็ก)</span><textarea name="tags" rows="3"></textarea></label>
       <label>รายละเอียดงาน<textarea name="description" rows="4" required></textarea></label>
       <label>คุณสมบัติ <span class="hint">(บรรทัดละ 1 ข้อ)</span><textarea name="requirements" rows="4"></textarea></label>
+      <fieldset id="job-shop" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin:0">
+        <legend class="hint">ลงแทนร้าน (ไม่บังคับ ผู้สมัครไม่เห็นข้อมูลส่วนนี้)</legend>
+        <div class="grid2">
+          <label>เบอร์ร้าน<input name="contact_phone" type="tel" inputmode="numeric" maxlength="14" placeholder="08x xxx xxxx"></label>
+          <label>ชื่อผู้ติดต่อ<input name="contact_name" maxlength="120"></label>
+        </div>
+        <p class="hint" style="margin:8px 0 0">ใส่เบอร์แล้วสร้างลิงก์ให้ร้านรับงานนี้ไปดูแลเองได้</p>
+      </fieldset>
       <div class="actions" style="display:flex;gap:8px;justify-content:flex-end">
         <button type="button" class="btn" id="job-cancel">ยกเลิก</button>
         <button type="submit" class="btn primary" id="job-save">บันทึก</button>
@@ -823,6 +831,24 @@
       showReview(body, actions, minor);
     }
 
+    // Jobs posted for a shop: has the shop taken it over yet?
+    const waitingClaim = (j) => Boolean(j.claim && !j.claim.claimed_at && !j.owner_id);
+    const claimLabel = (j) => j.claim.claimed_at ? "ร้านรับไปดูแลแล้ว" : !j.claim.link_expires_at ? "ยังไม่ได้สร้างลิงก์"
+      : j.claim.fails >= 5 ? "ลิงก์ถูกล็อก (ใส่เบอร์ผิด 5 ครั้ง)" : new Date(j.claim.link_expires_at) < new Date() ? "ลิงก์หมดอายุ" : `ส่งลิงก์แล้ว รอร้านรับ (ถึง ${fmtDate(j.claim.link_expires_at)})`;
+    function showClaimLink(j, link) {
+      const text = `สวัสดีครับ แอดมิน JobThai Go ลงประกาศ “${j.title}” ให้ ${j.company} แล้ว\n\nกดลิงก์นี้เพื่อดูผู้สมัครและดูแลประกาศเองทาง LINE (ใช้ได้ครั้งเดียว ภายใน ${link.days} วัน)\n${link.url}\n\nระบบจะถามเลขท้าย 4 หลักของเบอร์ร้านที่ให้ไว้ อย่าส่งลิงก์นี้ต่อให้คนอื่น`;
+      showReview(`<h3>ลิงก์ให้ร้านรับประกาศ</h3><div class="rv-sub">ส่งให้ ${esc(j.claim.contact_name || j.company)} · ${esc(j.claim.phone)}</div>
+        <textarea id="claim-text" readonly rows="10" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:12px;border:1px solid var(--line);border-radius:12px"></textarea>
+        <div class="rv-note">ใครมีลิงก์นี้และรู้เลขท้ายเบอร์ร้าน จะเห็นชื่อและเบอร์ผู้สมัคร ส่งให้เจ้าของร้านโดยตรงเท่านั้น ลิงก์แสดงครั้งเดียว ถ้าหายให้สร้างใหม่</div>`, [
+        { label: "ส่งทาง LINE", cls: "", fn: () => { window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, "_blank", "noopener"); return false; } },
+        { label: "คัดลอกข้อความ", cls: "primary", fn: async () => {
+          try { await navigator.clipboard.writeText(text); toast("คัดลอกแล้ว"); } catch { $("#claim-text").select(); toast("คัดลอกไม่ได้ กดค้างที่ข้อความเพื่อคัดลอก"); }
+          return false;
+        } },
+      ]);
+      $("#claim-text").value = text;
+    }
+
     function openJobReview(j) {
       const emp = empCache.find((x) => x.id === j.employer_id);
       const reqs = Array.isArray(j.requirements) ? j.requirements : [];
@@ -848,7 +874,13 @@
           ["ผู้ติดต่อ", esc(emp.contact_name || "-")],
           ["เบอร์โทร", `<a href="tel:${esc(emp.phone)}">${esc(emp.phone)}</a>`],
           ["LINE", esc(emp.line_name || "ไม่ได้เชื่อมต่อ")],
-        ]) : '<div class="muted-s">งานที่แอดมินสร้างเอง</div>'}
+        ]) : j.claim ? dl([
+          ["ร้าน", esc(j.company)],
+          ["สถานะ", esc(claimLabel(j))],
+          ["ผู้ติดต่อ", esc(j.claim.contact_name || "-")],
+          ["เบอร์โทร", `<a href="tel:${esc(j.claim.phone)}">${esc(j.claim.phone)}</a>`],
+          ["ผู้สมัคร", `${j.applicants || 0} คน`],
+        ]) : '<div class="muted-s">งานที่แอดมินสร้างเอง ใส่เบอร์ร้านที่ “แก้ไขข้อมูลงาน” เพื่อส่งให้ร้านดูแลเอง</div>'}
         ${j.review_note ? `<div class="rv-note">หมายเหตุครั้งก่อน: ${esc(j.review_note)}</div>` : ""}
         ${emp && emp.status === "pending" ? `<div class="rv-note">ร้านนี้ยังรออนุมัติ: กดอนุมัติแล้วได้ทั้งร้านและงานนี้ในครั้งเดียว</div>` : ""}
         ${jobState(j) === "hidden" ? `<div class="rv-note">ไม่แสดงบนเว็บเพราะ: ${esc(j.visibility.note)}</div>` : ""}`;
@@ -865,6 +897,12 @@
       if (st === "live" || st === "hidden") actions.push({ label: "ปิดรับสมัคร", cls: "danger", fn: async () => {
         if (!confirm("ปิดงานนี้? งานจะหายจากหน้าเว็บ (ผู้ที่สมัครไว้ยังเห็นในใบสมัครของตัวเอง)")) return false;
         await api("jobs.review", { id: j.id, decision: "close" }); toast("ปิดงานแล้ว"); await refresh();
+      } });
+      if (waitingClaim(j) && !["closed", "expired"].includes(st)) actions.push({ label: "สร้างลิงก์ให้ร้าน", cls: st === "pending" ? "" : "primary", fn: async () => {
+        if (j.claim.link_expires_at && !confirm("สร้างลิงก์ใหม่? ลิงก์เดิมที่เคยส่งจะใช้ไม่ได้")) return false;
+        const link = await api("jobs.claimLink", { id: j.id });
+        j.claim.link_expires_at = link.expires_at; j.claim.fails = 0;
+        showClaimLink(j, link); return false;
       } });
       showReview(body, actions, [
         ...(st === "live" ? [{ label: "โปสเตอร์แชร์", cls: "", fn: async () => {
@@ -938,7 +976,7 @@
           const st = jobState(j);
           const extra = st === "live" && j.expires_at ? ` · หมดอายุ ${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}` : "";
           return `<button class="qrow ${soon(j) ? "late" : ""}" data-rv-job="${esc(j.id)}">
-            <span class="qt"><b>${esc(j.title)}</b><small>${esc(j.company)} · ${esc(j.location)} · ${esc(j.salary)}<span class="wait">${esc(extra)}</span></small></span>
+            <span class="qt"><b>${esc(j.title)}</b><small>${waitingClaim(j) ? `<span class="wait">รอร้านรับ${j.applicants ? ` มีผู้สมัคร ${j.applicants} คน` : ""}</span> · ` : ""}${esc(j.company)} · ${esc(j.location)} · ${esc(j.salary)}<span class="wait">${esc(extra)}</span></small></span>
             <span class="side">${badge(JOB_ST[st] || [st])}</span></button>`;
         }).join("") : `<div class="empty">${qs || jobFilter !== "all" ? "ไม่พบงานที่ตรงเงื่อนไข" : "ยังไม่มีงาน กด “เพิ่มงาน” เพื่อเริ่มต้น"}</div>`;
       };
@@ -954,10 +992,16 @@
       form.reset();
       $("#job-dialog-title").textContent = job ? "แก้ไขงาน" : "เพิ่มงาน";
       form.elements.id.value = job?.id || "";
+      $("#job-shop").hidden = $("#job-shop").disabled = Boolean(job?.owner_id); // the shop has its own account
       if (job) {
         for (const k of ["title","company","salary","logo","salary_min","salary_max","location","mode","category","description"]) {
-          form.elements[k].value = job[k] ?? "";
+          const el = form.elements[k], v = job[k] ?? "";
+          // Older jobs may hold a value that is not in the list: keep it instead of silently changing it.
+          if (el.tagName === "SELECT" && v && ![...el.options].some((o) => o.value === v)) el.add(new Option(v, v));
+          el.value = v;
         }
+        form.elements.contact_phone.value = job.claim?.phone || "";
+        form.elements.contact_name.value = job.claim?.contact_name || "";
         form.elements.tags.value = (job.tags || []).join("\n");
         form.elements.requirements.value = (job.requirements || []).join("\n");
       }
@@ -970,10 +1014,13 @@
       btn.disabled = true;
       try {
         const job = Object.fromEntries(new FormData(form));
-        await api("jobs.save", { job });
+        const saved = (await api("jobs.save", { job })).job;
         dialog.close();
         toast("บันทึกงานแล้ว");
         await refresh();
+        // Posted for a shop: the next step is sending it the link, so open the job where that button is.
+        const fresh = !job.id && job.contact_phone && jobsCache.find((x) => x.id === saved.id);
+        if (fresh) openJobReview(fresh);
       } catch (err) {
         toast(err.message);
       } finally {
