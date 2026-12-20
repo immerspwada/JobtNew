@@ -274,6 +274,10 @@
       dialog:not(.sheet) { width:100vw; max-width:100vw; max-height:92dvh; margin:auto 0 0; border-radius:20px 20px 0 0; }
       dialog:not(.sheet)::backdrop { background:rgba(10,20,30,.45); }
     }
+    html { -webkit-tap-highlight-color:transparent; }
+    button, label, summary, nav { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    button:active:not(:disabled), a:active, summary:active { opacity:.7; }
+    @media (pointer:coarse) { select, input, textarea, .msg-form input[type=text], .msg-form textarea, .msg-form select { font-size:16px; } }
   </style>
 </head>
 <body>

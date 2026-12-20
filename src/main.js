@@ -11,7 +11,8 @@ import { debounce } from "./utils/helpers.js";
 import { renderFilterSheet } from "./components/FilterSheet.js";
 import { renderCard } from "./components/JobCard.js";
 import { renderJobDetailSheet, isDemoJob } from "./components/JobDetailSheet.js";
-import { initSwipeToClose } from "./components/BottomSheet.js";
+import { initSwipeToClose, animateOut } from "./components/BottomSheet.js";
+import { confirmSheet } from "./lib/confirm.js";
 import { createBack } from "./lib/back.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
@@ -173,6 +174,7 @@ function openLayer(layer) {
   const under = layer !== jobSheet && back.has("job-sheet") ? jobSheet : null;
   back.open(layer.id, () => {
     if (!under) { hideLayers(); return; }
+    animateOut(layer);
     layer.classList.add("hidden");
     under.classList.remove("hidden");
   });
@@ -194,9 +196,10 @@ function closeLayers() {
 }
 
 function hideLayers() {
+  const added = ["location-sheet", "profile-edit-sheet"].map((id) => document.getElementById(id));
+  [backdrop, jobSheet, filterSheet, applySheet, ...added].forEach(animateOut);
   [backdrop, jobSheet, filterSheet, applySheet].forEach((l) => l.classList.add("hidden"));
-  document.getElementById("location-sheet")?.remove();
-  document.getElementById("profile-edit-sheet")?.remove();
+  added.forEach((l) => l?.remove());
   document.body.style.overflow = "";
 }
 
@@ -816,6 +819,7 @@ function showLocationPicker() {
       ).join("")}
     </div>`;
   document.body.appendChild(locSheet);
+  initSwipeToClose(locSheet, closeLayers);
   openLayer(locSheet);
 
   locSheet.addEventListener("click", (e) => {
@@ -866,6 +870,7 @@ function showProfileEdit(focusId = "edit-name") {
     </div>
     <button class="primary" id="save-profile">บันทึกข้อมูล</button>`;
   document.body.appendChild(editSheet);
+  initSwipeToClose(editSheet, closeLayers);
   openLayer(editSheet);
   setTimeout(() => editSheet.querySelector(`#${focusId}`)?.focus(), 200);
 
@@ -1337,6 +1342,7 @@ document.addEventListener("keydown", (e) => {
 // ─── Swipe init on fixed sheets ───────────────────────────────────────────────
 
 [jobSheet, filterSheet, applySheet].forEach((s) => initSwipeToClose(s, closeLayers));
+document.addEventListener("touchstart", () => {}, { passive: true }); // lets iPhones show the pressed style
 
 // ─── Global Error Handlers ────────────────────────────────────────────────────
 
@@ -1527,7 +1533,7 @@ function openVerifySheet(afterJob = null) {
 }
 
 async function deleteVerification() {
-  if (!confirm("ลบรูปและข้อมูลยืนยันตัวตนของคุณ? หลังลบจะสมัครงานไม่ได้จนกว่าจะส่งใหม่")) return;
+  if (!(await confirmSheet({ title: "ลบรูปและข้อมูลยืนยันตัวตน?", message: "หลังลบจะสมัครงานไม่ได้จนกว่าจะส่งใหม่", ok: "ลบข้อมูล" }, back))) return;
   try {
     await profileApi("verification.delete");
     await loadVerification();

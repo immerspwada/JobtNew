@@ -388,22 +388,22 @@ button {
   font-weight: 650;
 }
 
-.nav-item:hover {
+@media (hover: hover) { .nav-item:hover {
   color: var(--brand-text);
-}
+} }
 
-.save:hover {
+@media (hover: hover) { .save:hover {
   color: var(--brand-text);
-}
+} }
 
-.apply-mini:hover {
+@media (hover: hover) { .apply-mini:hover {
   background: var(--brand-soft);
-}
+} }
 
-.primary:hover {
+@media (hover: hover) { .primary:hover {
   background: var(--brand-deep);
   transition: background-color 120ms ease;
-}
+} }
 
 .backdrop {
   background: rgba(12, 25, 20, 0.48);
@@ -901,17 +901,17 @@ button {
   .app { box-shadow: var(--shadow); }
 }
 
-.job-card:hover { border-color: var(--brand-line); }
-.application:hover { border-color: var(--brand-line); }
-.profile-card:hover { border-color: var(--brand-line); }
-.filter-button:hover { background: var(--brand-soft); }
-.search-box:hover {
+@media (hover: hover) { .job-card:hover { border-color: var(--brand-line); } }
+@media (hover: hover) { .application:hover { border-color: var(--brand-line); } }
+@media (hover: hover) { .profile-card:hover { border-color: var(--brand-line); } }
+@media (hover: hover) { .filter-button:hover { background: var(--brand-soft); } }
+@media (hover: hover) { .search-box:hover {
   background: #eff4f6;
-}
-.primary:hover { background: var(--brand-deep); }
-.apply-nav .secondary:hover { background: var(--brand-soft); }
-.chip:hover { background: var(--brand-softer); }
-.icon-button:hover { background: #e0e7e4; }
+} }
+@media (hover: hover) { .primary:hover { background: var(--brand-deep); } }
+@media (hover: hover) { .apply-nav .secondary:hover { background: var(--brand-soft); } }
+@media (hover: hover) { .chip:hover { background: var(--brand-softer); } }
+@media (hover: hover) { .icon-button:hover { background: #e0e7e4; } }
 .toast.show {
   transform: translate(-50%, 0);
   transition: opacity 180ms ease, transform 180ms ease;
@@ -1107,7 +1107,7 @@ select {
   font-family: inherit;
 }
 
-.line-login-btn:hover:not(:disabled) { opacity: 0.9; }
+@media (hover: hover) { .line-login-btn:hover:not(:disabled) { opacity: 0.9; } }
 .line-login-btn:active:not(:disabled) { transform: scale(0.98); }
 .line-login-btn:disabled { opacity: 0.65; cursor: not-allowed; }
 .line-login-btn.loading { background: #05a847; }
@@ -1185,7 +1185,7 @@ select {
   font-family: inherit;
   transition: background 0.15s;
 }
-.menu-btn-danger:hover { background: #fff0f0; }
+@media (hover: hover) { .menu-btn-danger:hover { background: #fff0f0; } }
 
 /* ─── Login Error Feedback (Req 9.1, 9.2, 9.3, 9.5) ──────────────────────── */
 
@@ -1224,9 +1224,9 @@ select {
   transition: background 0.15s ease;
 }
 
-.login-retry-btn:hover:not(:disabled) {
+@media (hover: hover) { .login-retry-btn:hover:not(:disabled) {
   background: #f5f5f5;
-}
+} }
 
 .login-retry-btn:disabled {
   opacity: 0.5;
@@ -1249,7 +1249,7 @@ select {
 
 /* LINE brand green for the login button inside the apply sheet */
 .apply-nav .primary.line-green { background: #06C755; }
-.apply-nav .primary.line-green:hover { background: #05b34c; }
+@media (hover: hover) { .apply-nav .primary.line-green:hover { background: #05b34c; } }
 
 /* The generic ".menu-card div" row style must not turn the login text block into a two-column row */
 .line-login-prompt > div:not(.line-login-icon) {
@@ -1324,12 +1324,12 @@ button,[role=button],a,.chip{touch-action:manipulation}
   background:var(--brand-softer);border:2px dashed var(--brand-line);border-radius:16px;
   color:#475866;font-size:13px;cursor:pointer;
 }
-#apply-sheet input[type=file]:hover{background:#e8f6ee;border-color:#06C755}
+@media (hover: hover) { #apply-sheet input[type=file]:hover{background:#e8f6ee;border-color:#06C755} }
 #apply-sheet input[type=file]::file-selector-button{
   margin-right:12px;padding:11px 18px;border:0;border-radius:999px;
   background:var(--brand);color: var(--on-brand);font:inherit;font-size:14px;font-weight:600;cursor:pointer;
 }
-#apply-sheet input[type=file]::file-selector-button:hover{background:var(--brand-deep)}
+@media (hover: hover) { #apply-sheet input[type=file]::file-selector-button:hover{background:var(--brand-deep)} }
 
 /* Minimal top bar */
 .topbar { padding: calc(10px + env(safe-area-inset-top)) 20px 0; }
@@ -1586,3 +1586,14 @@ body[data-view="home"] .hero { position: sticky; top: 0; z-index: 6; background:
 .apply-consent { margin: 4px 0 12px; }
 .report-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--muted); text-decoration: underline; }
 .apply-consent input { width: 20px; height: 20px; flex: none; }
+
+/* Taps feel like an app: no blue flash, no accidental text selection, a press that shows. */
+html { -webkit-tap-highlight-color: transparent; }
+button, label, summary, nav, .chip, .job-card, .application, .handle, .sheet-title { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button:active:not(:disabled), a:active, summary:active { opacity: .7; }
+.sheet { overscroll-behavior: contain; }
+.handle { position: relative; }
+.handle::before { content: ""; position: absolute; inset: -12px -40px -16px; }
+.sheet.closing { animation: none; pointer-events: none; }
+.backdrop.closing { pointer-events: none; }
+.search-box input, .sheet input, .sheet select, .sheet textarea { font-size: 16px; } /* below 16px iPhones zoom the page */
