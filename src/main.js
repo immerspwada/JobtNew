@@ -13,6 +13,8 @@ import { renderCard } from "./components/JobCard.js";
 import { renderJobDetailSheet, isDemoJob } from "./components/JobDetailSheet.js";
 import { initSwipeToClose, animateOut } from "./components/BottomSheet.js";
 import { confirmSheet } from "./lib/confirm.js";
+import { initPullToRefresh } from "./lib/pull.js";
+import { reloadWhenSafe } from "./lib/update.js";
 import { createBack } from "./lib/back.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
@@ -1021,6 +1023,28 @@ async function refreshJobsIfStale() {
 document.addEventListener("visibilitychange", refreshJobsIfStale);
 window.addEventListener("focus", refreshJobsIfStale);
 
+/** Pulled down at the top: fetch everything this screen shows again. */
+async function pullRefresh() {
+  if (!navigator.onLine) { showToast("ไม่มีอินเทอร์เน็ต"); return; }
+  try {
+    const [jobs, saved, applications] = await Promise.all([
+      jobService.listJobs(),
+      savedService.listSaved().catch(() => state.saved),
+      applicationService.listApplications().catch(() => state.applications),
+    ]);
+    if (Array.isArray(jobs)) { state.jobs = jobs; saveJobsCache(); jobsRefreshedAt = Date.now(); }
+    state.saved = saved;
+    state.applications = applications;
+    loadVerification();
+    render();
+  } catch {
+    showToast("โหลดใหม่ไม่สำเร็จ ลองอีกครั้ง");
+  }
+}
+initPullToRefresh({ canPull: () => document.body.style.overflow !== "hidden" && !state.loading, onRefresh: pullRefresh });
+window.addEventListener("offline", () => showWarningToast("ไม่มีอินเทอร์เน็ต ข้อมูลที่เห็นอาจไม่ล่าสุด"));
+window.addEventListener("online", () => showToast("กลับมาออนไลน์แล้ว"));
+
 async function startApply(job) {
   if (!job) return;
   if (!isOpenJob(job)) { showToast("ประกาศนี้ปิดรับสมัครแล้ว"); return; }
@@ -1756,11 +1780,11 @@ bootstrap().catch((err) => {
 
 if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
   const hadController = Boolean(navigator.serviceWorker.controller);
-  let reloaded = false;
+  let updating = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadController && !reloaded) {
-      reloaded = true;
-      window.location.reload();
+    if (hadController && !updating) {
+      updating = true;
+      reloadWhenSafe(() => window.location.reload()); // never under the user's fingers
     }
   });
   window.addEventListener("load", () =>

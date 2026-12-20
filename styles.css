@@ -1601,3 +1601,4 @@ button:active:not(:disabled), a:active, summary:active { opacity: .7; }
 .search-box input, .sheet input, .sheet select, .sheet textarea { font-size: 16px; } /* below 16px iPhones zoom the page */
 .legal-links a { display: inline-block; padding: 12px 2px; }
 .legal-links { margin: 4px 0; }
+html, body { overscroll-behavior-y: contain; } /* our own pull to refresh (lib/pull.js) */

@@ -2,16 +2,16 @@
  * JobThai Go — Service Worker v12
  *
  * Strategy:
- *  - Navigation (HTML): bypass SW completely — let browser fetch fresh
+ *  - Navigation (HTML): network; offline.html when there is no network
  *  - /api/jobs: network-first (a just-published job must appear on the next load), cached copy only offline
  *  - Other /api/*: bypass SW — always fresh
  *  - CSS/JS: network-first (always fresh), cache only as offline fallback
  */
 
-const STATIC_CACHE = "jobthai-static-v36";
-const DATA_CACHE   = "jobthai-data-v36";
+const STATIC_CACHE = "jobthai-static-v37";
+const DATA_CACHE   = "jobthai-data-v37";
 
-const PRECACHE_ASSETS = ["./icon.svg", "./manifest.webmanifest"];
+const PRECACHE_ASSETS = ["./icon.svg", "./manifest.webmanifest", "./offline.html"];
 
 // ─── Install ──────────────────────────────────────────────────────────────────
 self.addEventListener("install", (event) => {
@@ -51,8 +51,11 @@ self.addEventListener("fetch", (event) => {
 
   const path = url.pathname;
 
-  // 1. Navigation — ALWAYS bypass SW, let browser/Vercel CDN handle
-  if (request.mode === "navigate") return;
+  // 1. Navigation — always from the network; with no network at all, our own page instead of the browser's error
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(offlinePage));
+    return;
+  }
 
   // 2. /api/jobs — network first. (Stale-while-revalidate here showed the previous list on every load,
   //    so a job published a minute ago stayed invisible until a second reload.) The page paints its own
@@ -74,6 +77,12 @@ self.addEventListener("fetch", (event) => {
   // 6. Static assets — cache-first
   event.respondWith(cacheFirstStrategy(request));
 });
+
+async function offlinePage() {
+  const cached = await (await caches.open(STATIC_CACHE)).match("./offline.html");
+  // A fresh Response: a copy that came through a redirect may not answer a navigation.
+  return cached ? new Response(await cached.text(), { headers: { "Content-Type": "text/html; charset=utf-8" } }) : Response.error();
+}
 
 // ─── Network-first strategy (fresh code, cache only when offline) ─────────────
 async function cacheFirstStrategy(request) {
