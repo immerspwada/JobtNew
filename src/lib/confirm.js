@@ -5,8 +5,8 @@
 const CSS = `
   .cf{border:0;padding:20px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:430px;margin:auto auto 0;border-radius:20px 20px 0 0;background:var(--card,#fff);color:var(--ink,#17202a);font-family:inherit}
   .cf::backdrop{background:rgba(0,0,0,.45)}
-  .cf[open]{animation:cf-up 180ms ease-out}
-  @keyframes cf-up{from{transform:translateY(40px);opacity:0}}
+  .cf[open]{animation:cf-up 280ms cubic-bezier(.2,.8,.2,1)}
+  @keyframes cf-up{from{transform:translateY(100%)}}
   .cf h2{margin:0 0 6px;font-size:18px}
   .cf p{margin:0 0 16px;font-size:14px;line-height:1.6;color:var(--muted,#5f7280)}
   .cf button{display:block;width:100%;min-height:48px;margin-top:8px;border-radius:12px;border:1px solid var(--line,#e5e7eb);background:#fff;color:inherit;font:inherit;font-size:16px;font-weight:600;cursor:pointer}

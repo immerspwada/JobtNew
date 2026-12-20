@@ -23,10 +23,10 @@ export function initSwipeToClose(sheet, onClose) {
     if (state !== "drag") { state = "off"; return; }
     state = "off";
     const delta = lastY - startY;
-    sheet.style.transition = "transform 160ms ease-out";
+    sheet.style.transition = "transform 220ms cubic-bezier(.2,.8,.2,1)";
     if (!cancelled && shouldClose(delta, speed)) onClose(); // the closing animation starts from here
     else sheet.style.transform = "";
-    setTimeout(() => { sheet.style.transition = ""; sheet.style.transform = ""; }, 170);
+    setTimeout(() => { sheet.style.transition = ""; sheet.style.transform = ""; }, 230);
   };
 
   sheet.addEventListener("touchstart", (e) => {
@@ -81,6 +81,6 @@ export function animateOut(el) {
     ? [{ transform: el.style.transform || "translateY(0)" }, { transform: "translateY(100%)" }]
     : [{ opacity: 1 }, { opacity: 0 }];
   const done = () => ghost.remove();
-  ghost.animate(frames, { duration: 200, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }).onfinish = done;
+  ghost.animate(frames, { duration: 220, easing: "cubic-bezier(.4,0,.8,.6)", fill: "forwards" }).onfinish = done;
   setTimeout(done, 400); // a background tab may never finish the animation
 }

@@ -62,8 +62,8 @@
       #ext-browser-warn .open-btn{margin-top:8px;padding:16px 32px;background:#fff;color: var(--brand-text);border:0;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;width:100%;max-width:320px}
       #ext-browser-warn .open-btn:active{opacity:.85}
       .backdrop{background:rgba(12,25,20,.48);position:fixed;inset:0;z-index:19}
-      .sheet{position:fixed;z-index:20;background:var(--card);bottom:0;left:max(0px,calc(50% - 215px));right:max(0px,calc(50% - 215px));max-height:92dvh;border-radius:28px 28px 0 0;overflow:auto;padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:rise 180ms ease-out}
-      @keyframes rise{from{transform:translateY(30px);opacity:0}}
+      .sheet{position:fixed;z-index:20;background:var(--card);bottom:0;left:max(0px,calc(50% - 215px));right:max(0px,calc(50% - 215px));max-height:92dvh;border-radius:28px 28px 0 0;overflow:auto;padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:rise 280ms cubic-bezier(.2,.8,.2,1)}
+      @keyframes rise{from{transform:translateY(100%)}}
     </style>
 
     <!-- Full stylesheet loaded async (non-blocking) -->

@@ -423,13 +423,13 @@ button {
   border-radius: 20px 20px 0 0;
   overflow: auto;
   padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
-  animation: rise 180ms ease-out;
+  animation: rise 280ms cubic-bezier(.2,.8,.2,1);
 }
 
 .sheet.compact { max-height: 70dvh; }
 
 @keyframes rise {
-  from { transform: translateY(30px); opacity: 0; }
+  from { transform: translateY(100%); }
 }
 
 .hidden { display: none !important; }
@@ -1657,3 +1657,22 @@ html, body { overscroll-behavior-y: contain; } /* our own pull to refresh (lib/p
 .job-card:active { background: var(--brand-softer); border-color: var(--brand-line); }
 .section-heading h2 { font-weight: 700; }
 .location.inline { max-width: 46%; }
+
+/* ── Motion: one quick curve; things answer the finger, arrive from where they belong ── */
+@media (prefers-reduced-motion: no-preference) {
+  button, a.btn, .job-card, .application, .menu-card a {
+    transition: transform 140ms cubic-bezier(.2,.8,.2,1), opacity 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+  button:active:not(:disabled), a.btn:active { transform: scale(.96); }
+  .job-card:active, .application:active { transform: scale(.985); }
+  .handle:active { transform: none; }
+  .nav-item:active:not(:disabled) { transform: none; }
+  .nav-item svg { transition: transform 220ms cubic-bezier(.3,1.6,.5,1); }
+  .nav-item.active svg { transform: translateY(-1px) scale(1.08); }
+  .nav-item:active svg { transform: scale(.88); }
+  dialog[open] { animation: pop-in 220ms cubic-bezier(.2,.8,.2,1); }
+  dialog[open]::backdrop { animation: fade-in 220ms ease; }
+}
+@keyframes pop-in { from { transform: translateY(24px); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { .backdrop:not(.closing) { animation: fade-in 220ms ease; } }

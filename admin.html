@@ -283,6 +283,14 @@
     button, label, summary, nav { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
     button:active:not(:disabled), a:active, summary:active { opacity:.7; }
     @media (pointer:coarse) { select, input, textarea, .msg-form input[type=text], .msg-form textarea, .msg-form select { font-size:16px; } }
+    @media (prefers-reduced-motion: no-preference) {
+      button, .btn { transition:transform .14s cubic-bezier(.2,.8,.2,1), opacity .14s, background-color .14s; }
+      button:active:not(:disabled) { transform:scale(.97); }
+      dialog[open] { animation:pop-in .22s cubic-bezier(.2,.8,.2,1); }
+      dialog[open]::backdrop { animation:fade-in .22s ease; }
+    }
+    @keyframes pop-in { from { transform:translateY(24px); opacity:0; } }
+    @keyframes fade-in { from { opacity:0; } }
   </style>
 </head>
 <body>

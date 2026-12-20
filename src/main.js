@@ -14,7 +14,7 @@ import { renderJobDetailSheet, isDemoJob } from "./components/JobDetailSheet.js"
 import { initSwipeToClose, animateOut } from "./components/BottomSheet.js";
 import { confirmSheet } from "./lib/confirm.js";
 import { initPullToRefresh } from "./lib/pull.js";
-import { slideIn } from "./lib/motion.js";
+import { slideIn, stepIn, pop } from "./lib/motion.js";
 import { reloadWhenSafe } from "./lib/update.js";
 import { createBack } from "./lib/back.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
@@ -1168,6 +1168,7 @@ document.addEventListener("click", async (e) => {
       showToast(result.changedToSaved ? "บันทึกงานเรียบร้อย" : "นำออกจากงานที่บันทึกแล้ว");
       render();
       if (!jobSheet.classList.contains("hidden")) showDetail(getJob(target.dataset.save));
+      if (result.changedToSaved) document.querySelectorAll(`[data-save="${CSS.escape(target.dataset.save)}"] svg`).forEach(pop);
       track("save_toggle", { jobId: target.dataset.save, saved: result.changedToSaved });
       return;
     }
@@ -1214,6 +1215,7 @@ document.addEventListener("click", async (e) => {
     if (target.dataset.category) {
       state.category = target.dataset.category;
       render();
+      stepIn(content.querySelectorAll(".job-list > *"));
       track("search_filter", { category: state.category });
       return;
     }
@@ -1231,7 +1233,7 @@ document.addEventListener("click", async (e) => {
     }
 
     // Apply filters
-    if (target.id === "apply-filters") { closeLayers(); render(); return; }
+    if (target.id === "apply-filters") { closeLayers(); render(); stepIn(content.querySelectorAll(".job-list > *")); return; }
 
     // Clear filters
     if (target.id === "clear-filters") {

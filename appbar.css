@@ -8,3 +8,21 @@
 .appbar .ab-back:active, .appbar button:active { opacity:.6; }
 /* Moving between pages fades like screens in an app (browsers without this just switch). */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+
+/* ── Motion: one quick curve; things answer the finger, arrive from where they belong ── */
+@media (prefers-reduced-motion: no-preference) {
+  button, a.btn, .job-card, .application, .menu-card a {
+    transition: transform 140ms cubic-bezier(.2,.8,.2,1), opacity 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+  button:active:not(:disabled), a.btn:active { transform: scale(.96); }
+  .job-card:active, .application:active { transform: scale(.985); }
+  .handle:active { transform: none; }
+  .nav-item:active:not(:disabled) { transform: none; }
+  .nav-item svg { transition: transform 220ms cubic-bezier(.3,1.6,.5,1); }
+  .nav-item.active svg { transform: translateY(-1px) scale(1.08); }
+  .nav-item:active svg { transform: scale(.88); }
+  dialog[open] { animation: pop-in 220ms cubic-bezier(.2,.8,.2,1); }
+  dialog[open]::backdrop { animation: fade-in 220ms ease; }
+}
+@keyframes pop-in { from { transform: translateY(24px); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
