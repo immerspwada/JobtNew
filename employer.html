@@ -220,6 +220,7 @@
     import { getSupabaseClient } from "./m/src/services/supabase.js";
     import { loginWithLine, logout } from "./m/src/services/login.js";
     import { fetchTimeout } from "./m/src/lib/http.js";
+    import { createBack } from "./m/src/lib/back.js";
 
     const $ = (s) => document.querySelector(s);
     const app = $("#app");
@@ -242,6 +243,31 @@
     // The server's visibility (same rule as the public list) is the truth for "is it on the site".
     const isHidden = (j) => j.status === "published" && !isExpired(j) && j.visibility && !j.visibility.visible;
     const isLive = (j) => j.status === "published" && !isExpired(j) && !isHidden(j);
+
+    // ── Phone back button: closes the form / goes back one step / returns to the previous tab ──
+    const back = createBack();
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    const scrollOf = {}; // each tab remembers how far it was scrolled
+    const here = () => ({ tab, f: appsFilter, n: appsOnlyNew });
+    const apply = (s) => { scrollOf[tab] = window.scrollY; tab = s.tab || "home"; appsFilter = s.f ?? appsFilter; appsOnlyNew = s.n ?? appsOnlyNew; };
+    async function goTab(t, filter) {
+      if (t === tab && !filter && $("#panel")) {
+        return window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
+      const from = here();
+      apply({ tab: t, ...filter });
+      if (t !== from.tab) back.push(here(), undefined, from);
+      await showDashboard();
+      window.scrollTo(0, filter ? 0 : scrollOf[t] || 0);
+    }
+    back.onScreen(async (s) => {
+      const to = { tab: "home", ...s };
+      if (!me?.employer || (to.tab === tab && (to.f ?? appsFilter) === appsFilter && (to.n ?? appsOnlyNew) === appsOnlyNew)) return;
+      apply(to);
+      await showDashboard();
+      window.scrollTo(0, scrollOf[tab] || 0);
+    });
+
     let dataAt = 0; // when jobs/applications were last fetched; tab switches reuse them instead of refetching
 
     function toast(msg) {
@@ -267,7 +293,8 @@
     }
 
     // ── Step-by-step wizard: one short question group per screen ──
-    function wizard({ steps, submitLabel, onSubmit, onCancel, onReady, top = "" }) {
+    function wizard({ steps, submitLabel, onSubmit, onCancel, onReady, top = "", closable = false }) {
+      if (closable) back.open("wizard", onCancel);
       app.innerHTML = `${top}<form id="wz" novalidate>
         <div class="wprog"><i></i></div>
         <div class="wmeta"><span id="wn"></span><button type="button" class="linkbtn" id="wcancel">ยกเลิก</button></div>
@@ -284,14 +311,15 @@
         window.scrollTo(0, 0);
         form.querySelector(".wstep.on input:not([type=file]):not([type=checkbox]), .wstep.on select")?.focus({ preventScroll: true });
       };
-      $("#wback").onclick = () => show(i - 1);
-      $("#wcancel").onclick = onCancel;
+      const next = () => { const n = i + 1; back.open(`step-${n}`, () => show(n - 1)); show(n); };
+      $("#wback").onclick = () => history.back(); // same as the phone's back button
+      $("#wcancel").onclick = () => { back.closeAll(); onCancel(); };
       form.onsubmit = async (e) => {
         e.preventDefault();
         for (const el of form.querySelectorAll(".wstep.on input, .wstep.on select, .wstep.on textarea")) {
           if (!el.checkValidity()) return el.reportValidity();
         }
-        if (i < steps.length - 1) return show(i + 1);
+        if (i < steps.length - 1) return next();
         const btn = $("#wnext"); btn.disabled = true;
         try { await onSubmit(form); } catch (err) { toast(err.message); btn.disabled = false; }
       };
@@ -381,7 +409,7 @@
           const chk = () => mx.setCustomValidity(mx.value !== "" && Number(mx.value) < Number(mn.value) ? "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" : "");
           mn.addEventListener("input", chk); mx.addEventListener("input", chk);
           regFiles = []; slotPicker($("#reg-slots"), { get: () => regFiles.map((f) => URL.createObjectURL(f)), onAdd: async (f) => { if (!f.type.startsWith("image/")) throw new Error("กรุณาเลือกไฟล์รูปภาพ"); regFiles.push(f); }, onRemove: async (i) => { regFiles.splice(i, 1); } }); },
-        onCancel: () => { location.href = "/"; },
+        onCancel: () => back.after(() => { location.href = "/"; }),
         steps: [
           { title: "ร้านของคุณชื่ออะไร", html: `<label>ชื่อร้าน / บริษัท</label><input name="company_name" required minlength="2" maxlength="120" autocomplete="organization">
             <label>จังหวัด</label><select name="province">${PROVINCES.map((p) => `<option>${p}</option>`).join("")}</select>` },
@@ -407,6 +435,7 @@
           const imgs = []; for (const f of regFiles) imgs.push(await compressJpeg(f));
           await api("register", { ...shop, job }); // the shop and its first job are approved together
           for (const image of imgs) { try { await api("employer.image.add", { image }); } catch { /* optional */ } }
+          back.closeAll();
           await start();
         },
       });
@@ -448,10 +477,10 @@
         ${me.lineFriend === false && me.lineAddUrl ? `<a class="notify-bar" href="${esc(me.lineAddUrl)}" target="_blank" rel="noopener"><b>รับแจ้งเตือนผู้สมัครใหม่ทาง LINE</b><span>เพิ่มเพื่อน LINE ของเรา</span></a>` : ""}
         <div id="panel"></div>`;
       if (newCount) app.querySelector('.bnav [data-t="apps"]').insertAdjacentHTML("beforeend", `<b class="dot">${newCount > 9 ? "9+" : newCount}</b>`);
-      $("#logo-btn").onclick = () => { tab = "shop"; showDashboard(); };
+      $("#logo-btn").onclick = () => goTab("shop");
       app.querySelectorAll(".bnav button").forEach((b) => {
         b.classList.toggle("active", b.dataset.t === tab);
-        b.onclick = () => { tab = b.dataset.t; showDashboard(); };
+        b.onclick = () => goTab(b.dataset.t);
       });
       await ({ home: renderHome, jobs: renderJobs, apps: renderApps, shop: renderShop }[tab] || renderHome)();
     }
@@ -467,7 +496,7 @@
       const sentBack = jobs.filter((j) => j.status === "draft");
       const newApps = apps.filter(isNew);
       const todo = [
-        newApps.length ? { t: `ผู้สมัครใหม่ ${newApps.length} คนรอการตอบกลับ`, go: () => { appsFilter = ""; appsOnlyNew = true; tab = "apps"; showDashboard(); } } : null,
+        newApps.length ? { t: `ผู้สมัครใหม่ ${newApps.length} คนรอการตอบกลับ`, go: () => goTab("apps", { f: "", n: true }) } : null,
         ...sentBack.map((j) => ({ t: `“${j.title}” ถูกส่งกลับให้แก้ไข${j.review_note ? `: ${j.review_note}` : ""}`, go: () => showJobForm(j) })),
         ...soon.map((j) => ({ t: `“${j.title}” ใกล้หมดอายุ (${new Date(j.expires_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })})`, go: () => showJobForm(j) })),
         ...jobs.filter(expired).map((j) => ({ t: `“${j.title}” หมดอายุแล้ว กดเพื่อต่ออายุ`, go: () => showJobForm(j) })),
@@ -495,10 +524,10 @@
         ${apps.length ? `<h2 class="hsec">ผู้สมัครล่าสุด</h2>${apps.slice(0, 3).map((a) => `<div class="jline plain"><span><b>${esc(a.applicant_name || "-")}</b><small>${esc(a.job_title)} · ${new Date(a.created_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}</small></span><span class="badge ${a.status === "submitted" ? "warn" : ""}">${esc(STATUS[a.status] || STATUS.submitted)}</span></div>`).join("")}<button class="linkbtn" id="all-apps">ดูผู้สมัครทั้งหมด</button>` : ""}`;
       panel.onclick = (e) => {
         const t = e.target.closest("[data-todo]"); if (t) return todo[+t.dataset.todo].go();
-        const v = e.target.closest("[data-jv]"); if (v) { appsFilter = v.dataset.jv; appsOnlyNew = false; tab = "apps"; return showDashboard(); }
+        const v = e.target.closest("[data-jv]"); if (v) return goTab("apps", { f: v.dataset.jv, n: false });
         if (e.target.closest("#recheck")) return start();
         if (e.target.closest("#new-job")) return showJobForm();
-        if (e.target.closest("#all-apps")) { appsFilter = ""; appsOnlyNew = false; tab = "apps"; showDashboard(); }
+        if (e.target.closest("#all-apps")) goTab("apps", { f: "", n: false });
       };
     }
 
@@ -521,13 +550,13 @@
         const ps = e.target.closest("[data-poster]");
         if (ps) {
           const job = jobs.find((j) => j.id === ps.dataset.poster);
-          try { (await import("./m/src/lib/poster.js")).openPosterSheet(job, { logo: (me.employer.images || [])[0] || "" }); }
+          try { (await import("./m/src/lib/poster.js")).openPosterSheet(job, { logo: (me.employer.images || [])[0] || "", onOpen: (close) => back.open("poster", close), onClose: () => back.closeAll() }); }
           catch { toast("เปิดโปสเตอร์ไม่สำเร็จ ลองใหม่อีกครั้ง"); }
           return;
         }
         if (ed) return showJobForm(jobs.find((j) => j.id === ed.dataset.edit));
         if (rp) return showJobForm({ ...jobs.find((j) => j.id === rp.dataset.repost), id: "", status: "new" });
-        if (vw) { tab = "apps"; appsOnlyNew = false; appsFilter = vw.dataset.view; return showDashboard(); }
+        if (vw) return goTab("apps", { f: vw.dataset.view, n: false });
         if (cl && confirm("ปิดรับสมัครงานนี้? งานจะหายจากหน้าเว็บ")) {
           try { await api("jobs.close", { id: cl.dataset.close }); toast("ปิดรับสมัครแล้ว"); showDashboard({ refresh: true }); } catch (err) { toast(err.message); }
         }
@@ -544,10 +573,12 @@
       const district = loc.replace(prov, "").replace(/[,\s]+$/, "").trim();
       const emp = (job?.tags || []).find((t) => EMPLOYMENT.includes(t)) || "";
       const edited = job?.id && job.status === "published";
+      const y = window.scrollY; // cancelling returns to the same place in the list
       wizard({
         top: edited ? `<div class="note" style="margin-bottom:14px">เมื่อแก้ไข ประกาศจะกลับไปรอแอดมินอนุมัติอีกครั้ง</div>` : "",
         submitLabel: job?.id ? "บันทึกและส่งตรวจ" : "ส่งตรวจสอบ",
-        onCancel: showDashboard,
+        closable: true,
+        onCancel: async () => { await showDashboard(); window.scrollTo(0, y); },
         onReady: (form) => {
           const mn = form.elements.salary_min, mx = form.elements.salary_max;
           const chk = () => mx.setCustomValidity(mx.value !== "" && Number(mx.value) < Number(mn.value) ? "เงินเดือนสูงสุดต้องไม่น้อยกว่าต่ำสุด" : "");
@@ -588,9 +619,12 @@
       app.innerHTML = `<div class="landing"><h1>ส่งประกาศแล้ว</h1>
         <p class="muted">แอดมินจะตรวจสอบ แล้วประกาศจะขึ้นหน้าเว็บ ดูสถานะได้ที่หน้า "ภาพรวม"</p>
         <button class="btn primary" id="back">ดูสถานะประกาศ</button> <button class="btn" id="more">ลงประกาศอีกงาน</button></div>`;
+      back.closeAll();
+      back.open("done", () => showDashboard());
+      window.scrollTo(0, 0);
       dataAt = 0; // the new/edited job must show up on the next dashboard view
-      $("#back").onclick = () => { tab = "home"; showDashboard(); };
-      $("#more").onclick = () => showJobForm();
+      $("#back").onclick = () => { back.closeAll(); goTab("home"); };
+      $("#more").onclick = () => { back.closeAll(); showJobForm(); };
     }
 
     async function compressJpeg(file) {
@@ -691,7 +725,8 @@
         if (!me.employer) return showRegister();
         $("#logout").classList.remove("hidden");
         dataAt = 0;
-        showDashboard();
+        if (history.state?.tab) apply(history.state); // reloaded: stay on the same tab
+        await showDashboard();
       } catch (err) {
         if (err.status === 401 || err.status === 403) return showLogin("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
         app.innerHTML = `<div class="card center">โหลดไม่สำเร็จ: ${esc(err.message)}<br><br><button class="btn" onclick="location.reload()">ลองใหม่</button></div>`;

@@ -12,6 +12,7 @@ import { renderFilterSheet } from "./components/FilterSheet.js";
 import { renderCard } from "./components/JobCard.js";
 import { renderJobDetailSheet, isDemoJob } from "./components/JobDetailSheet.js";
 import { initSwipeToClose } from "./components/BottomSheet.js";
+import { createBack } from "./lib/back.js";
 import { renderSavedJobsScreen } from "./components/SavedJobsScreen.js";
 import { renderApplicationsScreen } from "./components/ApplicationsScreen.js";
 import { renderProfileScreen, renderMatchRow } from "./components/ProfileScreen.js";
@@ -165,8 +166,16 @@ function showWarningToast(msg) {
   }, 4000); // 4 seconds to satisfy ≥3s requirement
 }
 
-/** Open a bottom sheet */
+const back = createBack();
+
+/** Open a bottom sheet. The phone's back button closes it; from the apply form it returns to the job. */
 function openLayer(layer) {
+  const under = layer !== jobSheet && back.has("job-sheet") ? jobSheet : null;
+  back.open(layer.id, () => {
+    if (!under) { hideLayers(); return; }
+    layer.classList.add("hidden");
+    under.classList.remove("hidden");
+  });
   backdrop.classList.remove("hidden");
   layer.classList.remove("hidden");
   document.body.style.overflow = "hidden";
@@ -180,13 +189,55 @@ function openLayer(layer) {
 
 /** Close all bottom sheets */
 function closeLayers() {
+  hideLayers();
+  back.closeAll();
+}
+
+function hideLayers() {
   [backdrop, jobSheet, filterSheet, applySheet].forEach((l) => l.classList.add("hidden"));
+  document.getElementById("location-sheet")?.remove();
+  document.getElementById("profile-edit-sheet")?.remove();
   document.body.style.overflow = "";
 }
 
-function closeTransientSheets() {
-  document.getElementById("location-sheet")?.remove();
-  document.getElementById("profile-edit-sheet")?.remove();
+// ─── Tabs: each remembers how far it was scrolled ─────────────────────────────
+
+const scrollOf = {};
+let chipsX = 0; // the category row's own sideways scroll
+const keepChips = () => { const c = content.querySelector(".chips"); if (c) chipsX = c.scrollLeft; };
+
+function showView(view, { top = false } = {}) {
+  scrollOf[state.view] = window.scrollY;
+  keepChips();
+  state.view = view;
+  render();
+  window.scrollTo(0, top ? 0 : scrollOf[view] || 0);
+}
+
+/** Tab tapped. The tab that is already open goes back to its top instead. */
+function goToView(view, opts) {
+  if (view === state.view) {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+    return;
+  }
+  syncUrl(view);
+  showView(view, opts);
+}
+
+// We restore the position ourselves (the browser's own guess runs before the list is drawn), also after a reload.
+const SCROLL_KEY = "jobthai-scroll";
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.addEventListener("pagehide", () => {
+  try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ view: state.view, y: window.scrollY })); } catch { /* private mode */ }
+});
+function restoreScroll() {
+  const how = performance.getEntriesByType?.("navigation")[0]?.type;
+  if (how !== "reload" && how !== "back_forward") return;
+  try {
+    const last = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || "null");
+    if (last?.view === state.view) window.scrollTo(0, last.y);
+  } catch { /* nothing saved */ }
 }
 
 /** Get job from state by id */
@@ -322,6 +373,7 @@ function renderHome() {
   const found = filteredJobs();
   // No search typed: put the jobs that fit the user's profile (position / area) first.
   const list = state.search.trim() ? found : rankJobs(found, state.profile);
+  keepChips();
   content.innerHTML = `
     <section class="hero">
       <h1 class="sr-only">ค้นหางานที่ใช่ เริ่มอนาคตใหม่วันนี้</h1>
@@ -362,6 +414,7 @@ function renderHome() {
                  <button class="secondary" data-clear-filters="1">ล้างตัวกรอง</button>`
               )}
     </div>`;
+  content.querySelector(".chips").scrollLeft = chipsX;
 }
 
 // Public link of the LINE Official Account (the same one the server uses for notifications).
@@ -763,9 +816,7 @@ function showLocationPicker() {
       ).join("")}
     </div>`;
   document.body.appendChild(locSheet);
-  backdrop.classList.remove("hidden");
-  locSheet.classList.remove("hidden");
-  document.body.style.overflow = "hidden";
+  openLayer(locSheet);
 
   locSheet.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-loc]");
@@ -773,9 +824,7 @@ function showLocationPicker() {
     state.location = btn.dataset.loc;
     try { localStorage.setItem(STORAGE_LOCATION_KEY, JSON.stringify({ value: state.location })); } catch { /* private mode */ }
     updateLocationLabel();
-    backdrop.classList.add("hidden");
-    document.body.style.overflow = "";
-    locSheet.remove();
+    closeLayers();
     render();
     track("location_change", { location: state.location });
   });
@@ -817,9 +866,7 @@ function showProfileEdit(focusId = "edit-name") {
     </div>
     <button class="primary" id="save-profile">บันทึกข้อมูล</button>`;
   document.body.appendChild(editSheet);
-  backdrop.classList.remove("hidden");
-  editSheet.classList.remove("hidden");
-  document.body.style.overflow = "hidden";
+  openLayer(editSheet);
   setTimeout(() => editSheet.querySelector(`#${focusId}`)?.focus(), 200);
 
   // Postal code → province + district, filled in automatically.
@@ -874,9 +921,7 @@ function showProfileEdit(focusId = "edit-name") {
       return;
     }
     persistProfile(updates);
-    backdrop.classList.add("hidden");
-    document.body.style.overflow = "";
-    editSheet.remove();
+    closeLayers();
     render();
     showToast("บันทึกโปรไฟล์เรียบร้อย");
     track("profile_save");
@@ -1062,17 +1107,13 @@ document.addEventListener("click", async (e) => {
 
     // Shortcut tiles (e.g. profile stats) jump to another tab
     if (target.dataset.goto) {
-      state.view = target.dataset.goto;
-      syncUrl(state.view);
-      render();
+      goToView(target.dataset.goto);
       return;
     }
 
     // Navigation
     if (target.matches(".nav-item")) {
-      state.view = target.dataset.view;
-      syncUrl(state.view);
-      render();
+      goToView(target.dataset.view);
       return;
     }
 
@@ -1249,9 +1290,8 @@ document.addEventListener("click", async (e) => {
       }
       state.applications = await applicationService.listApplications().catch(() => state.applications);
       closeLayers();
-      state.view = "applications";
-      syncUrl(state.view);
-      render();
+      if (state.view === "applications") render();
+      goToView("applications", { top: true });
       showToast(result.alreadyApplied ? "คุณเคยสมัครตำแหน่งนี้แล้ว" : "ส่งใบสมัครแล้ว นายจ้างจะติดต่อกลับทางโทรศัพท์หรือ LINE");
       track("apply_submit", { jobId: state.selectedJob.id, alreadyApplied: result.alreadyApplied, quick: true });
       return;
@@ -1284,14 +1324,12 @@ content.addEventListener("input", (e) => {
 // ─── Backdrop / Close ─────────────────────────────────────────────────────────
 
 backdrop.addEventListener("click", () => {
-  closeTransientSheets();
   closeLayers();
 });
 
 // Keyboard: Escape closes sheets
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    closeTransientSheets();
     closeLayers();
   }
 });
@@ -1576,6 +1614,7 @@ async function bootstrap() {
       state.jobs = cached.jobs;
       state.loading = false;
       render();
+      restoreScroll();
     }
   } catch { /* ignore a corrupt cache */ }
   const jobsRequest = jobService.listJobs().then((jobs) => ({ jobs }), (err) => ({ err }));
@@ -1744,15 +1783,15 @@ function syncUrl(view, replace = false) {
     if (replace) {
       history.replaceState({ view }, "", path);
     } else {
-      history.pushState({ view }, "", path);
+      back.push({ view }, path);
     }
   }
 }
 
 // Handle browser back / forward buttons
-window.addEventListener("popstate", (e) => {
-  state.view = (e.state && e.state.view) || viewFromUrl();
-  render();
+back.onScreen((s) => {
+  const view = s?.view || viewFromUrl();
+  if (view !== state.view) showView(view); // closing a sheet lands on the same view: nothing to redraw
 });
 
 // ─── Public Navigation API ────────────────────────────────────────────────────
@@ -1768,7 +1807,5 @@ export function navigateTo(view) {
     console.warn(`navigateTo: unknown view "${view}"`);
     return;
   }
-  state.view = view;
-  syncUrl(view);
-  render();
+  goToView(view);
 }

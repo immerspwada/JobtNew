@@ -265,7 +265,7 @@ export function posterFileName(job) {
  * share/save the image (one primary button), copy the post text, copy the link.
  * Self-contained (injects its own CSS from the theme variables) so any page can use it.
  */
-export async function openPosterSheet(job, { logo = "", link = jobLink(job), onEvent = () => {} } = {}) {
+export async function openPosterSheet(job, { logo = "", link = jobLink(job), onEvent = () => {}, onOpen = () => {}, onClose = () => {} } = {}) {
   if (!document.getElementById("poster-css")) {
     const st = document.createElement("style");
     st.id = "poster-css";
@@ -303,7 +303,8 @@ export async function openPosterSheet(job, { logo = "", link = jobLink(job), onE
   const prevOverflow = document.body.style.overflow;
   document.body.style.overflow = "hidden";
   let url = "";
-  const close = () => { back.remove(); document.body.style.overflow = prevOverflow; if (url) URL.revokeObjectURL(url); document.removeEventListener("keydown", onKey); };
+  const close = () => { back.remove(); document.body.style.overflow = prevOverflow; if (url) URL.revokeObjectURL(url); document.removeEventListener("keydown", onKey); onClose(); };
+  onOpen(close); // lets the page close it with the back button
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
   back.addEventListener("click", (e) => { if (e.target === back || e.target.closest(".ps-x")) close(); });
