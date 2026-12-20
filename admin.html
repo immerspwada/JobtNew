@@ -660,6 +660,7 @@
         !q ? ["bad", "ส่งข้อความ LINE ไม่ได้ (ยังไม่ได้ตั้งค่า หรือ token ใช้ไม่ได้) — ผู้ใช้จะไม่ได้รับแจ้งเตือน", "settings"] : null,
         q?.error === "bad_token" ? ["bad", "LINE token ใช้ไม่ได้ — ผู้ใช้จะไม่ได้รับแจ้งเตือน", "settings"] : null,
         pct !== null && pct >= 80 ? [pct >= 95 ? "bad" : "", `ข้อความ LINE ใช้ไป ${q.used}/${q.limit} (${pct}%) เดือนนี้`, "settings"] : null,
+        stats.adminsWithLine === 0 ? ["", "ยังไม่มีแอดมินที่ผูก LINE — จะไม่มีใครได้รับแจ้งใบสมัครของงานที่ไม่มีร้านรับ (ตั้งบัญชี LINE ของคุณเป็นแอดมินในหน้าผู้ใช้)", "users"] : null,
         stats.appsStale ? ["", `ใบสมัคร ${stats.appsStale} ใบ นายจ้างยังไม่ตอบเกิน 3 วัน`, "applications", "stale"] : null,
         stats.expiringSoon ? ["", `งาน ${stats.expiringSoon} งานจะหมดอายุใน 3 วัน`, "jobs", "soon"] : null,
       ].filter(Boolean);

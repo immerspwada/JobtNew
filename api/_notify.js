@@ -47,6 +47,15 @@ const EVENTS = {
     def: { enabled: true, title: "มีผู้สมัครใหม่ {count} คน", body: "{list}\n\nติดต่อผู้สมัครเร็ว โอกาสได้คนสูงขึ้น", button: "ดูผู้สมัคร" },
     link: () => `${SITE_URL}/employer`,
   },
+  admin_applicants: {
+    label: "ใบสมัครที่ไม่มีร้านรับแจ้ง (ถึงแอดมิน)",
+    who: "แอดมินที่ผูก LINE สรุปวันละครั้ง",
+    tone: "warn",
+    vars: { count: "จำนวนใบสมัคร", list: "รายการงานและจำนวน" },
+    sample: { count: "2", list: "• พนักงานเสิร์ฟ — 2 คน" },
+    def: { enabled: true, title: "ใบสมัครรอคุณส่งต่อ {count} ใบ", body: "{list}\n\nงานเหล่านี้ยังไม่มีร้านที่รับแจ้งทาง LINE กรุณาติดต่อร้านให้", button: "ดูใบสมัคร" },
+    link: () => `${SITE_URL}/admin#applications`,
+  },
   shop_approved: {
     label: "อนุมัติร้านแล้ว",
     who: "นายจ้าง เมื่อแอดมินอนุมัติร้าน",

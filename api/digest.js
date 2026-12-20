@@ -2,6 +2,8 @@
  * /api/digest — daily LINE summary of new applicants for employers (Vercel Cron, once a day).
  *
  * One message per employer per run, only when they have applicants they haven't been told about.
+ * Applicants no employer can be told about (job posted by admin and not claimed, or the owner has no
+ * LINE / can't be reached) go to the admins who have LINE, so no application sits unseen.
  * Saves LINE quota (free plan: 300 messages/month): applicant status notifications keep priority,
  * so the digest is skipped when fewer than QUOTA_RESERVE messages remain.
  *
@@ -55,12 +57,12 @@ module.exports = async function handler(req, res) {
     const { data: jobs } = await supabase.from("jobs").select("id, title, owner_id").in("id", jobIds);
     const jobMap = Object.fromEntries((jobs || []).map((j) => [j.id, j]));
 
-    // Group per employer owner; platform jobs (no owner) are marked done without a message.
+    // Group per employer owner; what no owner can be told about is collected for the admins.
     const byOwner = {};
-    const platformIds = [];
+    const orphans = []; // { id, title }
     for (const a of apps) {
       const job = jobMap[a.job_id];
-      if (!job?.owner_id) { platformIds.push(a.id); continue; }
+      if (!job?.owner_id) { orphans.push({ id: a.id, title: job?.title || "งานที่ถูกลบ" }); continue; }
       ((byOwner[job.owner_id] ||= { ids: [], perJob: {} }).ids.push(a.id));
       const o = byOwner[job.owner_id];
       o.perJob[job.title] = (o.perJob[job.title] || 0) + 1;
@@ -73,16 +75,35 @@ module.exports = async function handler(req, res) {
     const lineOf = Object.fromEntries((profiles || []).map((p) => [p.id, p.line_id]));
 
     let sent = 0, applicants = 0, budget = remaining == null ? Infinity : remaining - QUOTA_RESERVE;
-    const doneIds = [...platformIds];
+    const doneIds = [];
+    const toAdmin = ({ ids, perJob }) => {
+      let i = 0;
+      for (const [title, n] of Object.entries(perJob)) for (let k = 0; k < n; k++) orphans.push({ id: ids[i++], title });
+    };
+    const listOf = (perJob) => Object.entries(perJob).map(([t, n]) => `• ${t} — ${n} คน`).join("\n");
     for (const owner of owners) {
       const { ids, perJob } = byOwner[owner];
-      if (!lineOf[owner]) { doneIds.push(...ids); continue; } // nobody to tell
+      if (!lineOf[owner]) { toAdmin(byOwner[owner]); continue; }
       if (budget <= 0) break; // try again tomorrow
-      const lines = Object.entries(perJob).map(([t, n]) => `• ${t} — ${n} คน`).join("\n");
-      const r = await sendEvent(supabase, "new_applicants", lineOf[owner], { count: ids.length, list: lines });
+      const r = await sendEvent(supabase, "new_applicants", lineOf[owner], { count: ids.length, list: listOf(perJob) });
       if (r.sent) { sent++; applicants += ids.length; budget--; doneIds.push(...ids); }
       else if (["quota", "bad_token", "no_token"].includes(r.reason)) break; // nothing will get through today
-      else if (["not_friend", "rejected", "forbidden", "disabled"].includes(r.reason)) doneIds.push(...ids); // e.g. employer never added the OA — don't retry forever
+      else if (["not_friend", "rejected", "forbidden"].includes(r.reason)) toAdmin(byOwner[owner]); // e.g. never added the OA
+      else if (r.reason === "disabled") doneIds.push(...ids); // the admin switched this message off
+    }
+
+    // Left unmarked when no admin could be reached, so they go out once one can.
+    let admins = 0;
+    if (orphans.length) {
+      const { data: people } = await supabase.from("profiles").select("line_id").eq("is_admin", true).not("line_id", "is", null);
+      const perJob = {};
+      for (const o of orphans) perJob[o.title] = (perJob[o.title] || 0) + 1;
+      for (const p of people || []) {
+        if (budget <= 0) break;
+        const r = await sendEvent(supabase, "admin_applicants", p.line_id, { count: orphans.length, list: listOf(perJob) });
+        if (r.sent) { admins++; budget--; }
+      }
+      if (admins) doneIds.push(...orphans.map((o) => o.id));
     }
 
     if (doneIds.length) {
@@ -93,7 +114,7 @@ module.exports = async function handler(req, res) {
       if (upErr) throw upErr;
     }
     await supabase.from("app_config").upsert({ key: "last_digest_at", value: new Date().toISOString() }, { onConflict: "key" });
-    return sendJson(res, 200, { employers: sent, applicants });
+    return sendJson(res, 200, { employers: sent, applicants, admins, forAdmin: orphans.length });
   } catch (err) {
     console.error("[digest]", err.message);
     return sendJson(res, 500, { error: "server_error" });

@@ -117,7 +117,7 @@ module.exports = async function handler(req, res) {
           if (error) throw error;
           return n || 0;
         };
-        const [jobs, applications, users, lineUsers, pending, employersPending, employersApproved, jobsPending, verificationsPending, ticketsOpen] = await Promise.all([
+        const [jobs, applications, users, lineUsers, pending, employersPending, employersApproved, jobsPending, verificationsPending, ticketsOpen, adminsWithLine] = await Promise.all([
           count("jobs", (q) => q.eq("status", "published")),
           count("applications"),
           count("profiles"),
@@ -128,6 +128,7 @@ module.exports = async function handler(req, res) {
           count("jobs", (q) => q.eq("status", "pending")),
           count("profiles", (q) => q.eq("verification_status", "pending")),
           count("tickets", (q) => q.eq("status", "open")),
+          count("profiles", (q) => q.eq("is_admin", true).not("line_id", "is", null)),
         ]);
         // How long the oldest item in each queue has been waiting (ISO time, null when the queue is empty).
         const oldest = async (table, col, filter) => {
@@ -173,6 +174,7 @@ module.exports = async function handler(req, res) {
           jobsPending,
           verificationsPending,
           ticketsOpen,
+          adminsWithLine,
           expiringSoon,
           appsStale,
           lineQuota: await lineQuota(supabase),
