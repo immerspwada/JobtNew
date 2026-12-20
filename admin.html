@@ -63,6 +63,11 @@
     dialog h3 { margin:0; }
     dialog label { font-size:13px; font-weight:600; display:grid; gap:4px; }
     .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .paste { display:grid; gap:8px; border:1px solid var(--line); border-radius:12px; padding:12px; }
+    .paste .btn { min-height:44px; }
+    .paste #paste-result:empty { display:none; }
+    #paste-result { font-size:13px; line-height:1.6; }
+    #paste-result ul { margin:4px 0 0; padding-left:18px; color:var(--muted); }
     .hint { font-weight:400; color:var(--muted); font-size:12px; }
     .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#18232d; color:#fff; padding:10px 18px; border-radius:12px; font-size:14px; opacity:0; pointer-events:none; transition:.2s; max-width:90vw; }
     .toast.show { opacity:1; }
@@ -365,6 +370,11 @@
     <form id="job-form" method="dialog">
       <h3 id="job-dialog-title">เพิ่มงาน</h3>
       <input type="hidden" name="id">
+      <div id="job-paste" class="paste">
+        <label>วางข้อความจากร้าน <span class="hint">(ระบบช่วยกรอกให้ ข้อความไม่ถูกส่งออกไปไหน)</span><textarea id="paste-text" rows="3" maxlength="4000" placeholder="เช่น ร้านข้าวมันไก่ป้าดา สุไหงโก-ลก รับเด็กเสิร์ฟ 2 คน วันละ 300 โทร 08x xxx xxxx"></textarea></label>
+        <button type="button" class="btn" id="paste-fill">กรอกให้</button>
+        <div id="paste-result" role="status"></div>
+      </div>
       <div class="grid2">
         <label>ตำแหน่งงาน<input name="title" required maxlength="120"></label>
         <label>บริษัท<input name="company" required maxlength="120"></label>
@@ -992,8 +1002,13 @@
 
     const dialog = $("#job-dialog");
     const form = $("#job-form");
+    let filled = {}; // what "กรอกให้" put in, by field name
     function openJob(job) {
       form.reset();
+      filled = {};
+      $("#paste-result").textContent = "";
+      $("#job-paste").hidden = Boolean(job);
+      $("#job-paste").style.display = job ? "none" : "";
       $("#job-dialog-title").textContent = job ? "แก้ไขงาน" : "เพิ่มงาน";
       form.elements.id.value = job?.id || "";
       $("#job-shop").hidden = $("#job-shop").disabled = Boolean(job?.owner_id); // the shop has its own account
@@ -1011,6 +1026,30 @@
       }
       dialog.showModal();
     }
+    // A shop's chat message → the form. The admin still checks and saves.
+    $("#paste-fill").onclick = async () => {
+      const text = $("#paste-text").value.trim(), out = $("#paste-result");
+      if (!text) { $("#paste-text").focus(); return; }
+      let read;
+      try { read = (await import("/m/src/lib/chatjob.js")).parseChatJob(text); }
+      catch { out.textContent = "โหลดตัวช่วยไม่สำเร็จ ลองอีกครั้ง"; return; }
+      // What the last message filled in must not stay behind for the next shop; what the admin typed stays.
+      const initial = (el) => (el.tagName === "SELECT" ? el.options[0].value : "");
+      for (const [k, v] of Object.entries(filled)) if (form.elements[k].value === v) form.elements[k].value = initial(form.elements[k]);
+      filled = {};
+      let kept = 0;
+      for (const [k, v] of Object.entries(read.job)) {
+        const el = form.elements[k];
+        if (el.value && el.value !== initial(el)) { kept++; continue; }
+        el.value = v;
+        filled[k] = el.value;
+      }
+      const n = Object.keys(filled).length;
+      const notes = [...read.notes, ...(kept ? [`ไม่ได้ทับ ${kept} ช่องที่คุณกรอกไว้แล้ว`] : [])];
+      out.innerHTML = `<b>${n ? `กรอกให้ ${n} ช่อง ตรวจก่อนบันทึก` : "อ่านข้อความนี้ไม่ออก กรอกเองด้านล่าง"}</b>` +
+        (n && read.missing.length ? `<div>ยังขาด: ${esc(read.missing.join(", "))}</div>` : "") +
+        (notes.length ? `<ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
+    };
     $("#job-cancel").onclick = () => dialog.close();
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
