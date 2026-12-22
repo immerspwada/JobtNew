@@ -1013,7 +1013,10 @@
     const dialog = $("#job-dialog");
     const form = $("#job-form");
     let filled = {}; // what "กรอกให้" put in, by field name
-    function openJob(job) {
+    let queue = [], queueTotal = 0; // other positions from the same message, waiting their turn
+    dialog.addEventListener("cancel", () => { queue = []; }); // Esc / back: the rest of the list is dropped
+    function openJob(job, keepQueue) {
+      if (!keepQueue) queue = [];
       form.reset();
       filled = {};
       $("#paste-result").textContent = "";
@@ -1040,9 +1043,14 @@
     $("#paste-fill").onclick = async () => {
       const text = $("#paste-text").value.trim(), out = $("#paste-result");
       if (!text) { $("#paste-text").focus(); return; }
-      let read;
-      try { read = (await import("/m/src/lib/chatjob.js")).parseChatJob(text); }
+      let reads;
+      try { reads = (await import("/m/src/lib/chatjob.js")).parseChatJobs(text); }
       catch { out.textContent = "โหลดตัวช่วยไม่สำเร็จ ลองอีกครั้ง"; return; }
+      queue = reads.slice(1); queueTotal = reads.length;
+      fillFrom(reads[0]);
+    };
+    function fillFrom(read) {
+      const out = $("#paste-result");
       // What the last message filled in must not stay behind for the next shop; what the admin typed stays.
       const initial = (el) => (el.tagName === "SELECT" ? el.options[0].value : "");
       for (const [k, v] of Object.entries(filled)) if (form.elements[k].value === v) form.elements[k].value = initial(form.elements[k]);
@@ -1056,11 +1064,12 @@
       }
       const n = Object.keys(filled).length;
       const notes = [...read.notes, ...(kept ? [`ไม่ได้ทับ ${kept} ช่องที่คุณกรอกไว้แล้ว`] : [])];
-      out.innerHTML = `<b>${n ? `กรอกให้ ${n} ช่อง ตรวจก่อนบันทึก` : "อ่านข้อความนี้ไม่ออก กรอกเองด้านล่าง"}</b>` +
+      const many = queueTotal > 1 ? `<div>พบ ${queueTotal} ตำแหน่ง · กำลังกรอกงานที่ ${queueTotal - queue.length} · หลังบันทึกจะขึ้นงานถัดไป (${esc(queue.map((q) => q.job.title || "?").join(", ") || "ครบแล้ว")})</div>` : "";
+      out.innerHTML = many + `<b>${n ? `กรอกให้ ${n} ช่อง ตรวจก่อนบันทึก` : "อ่านข้อความนี้ไม่ออก กรอกเองด้านล่าง"}</b>` +
         (n && read.missing.length ? `<div>ยังขาด: ${esc(read.missing.join(", "))}</div>` : "") +
         (notes.length ? `<ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
-    };
-    $("#job-cancel").onclick = () => dialog.close();
+    }
+    $("#job-cancel").onclick = () => { queue = []; dialog.close(); };
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = $("#job-save");
@@ -1068,9 +1077,16 @@
       try {
         const job = Object.fromEntries(new FormData(form));
         const saved = (await api("jobs.save", { job })).job;
+        const next = queue.shift();
         dialog.close();
         toast("บันทึกงานแล้ว");
         await refresh();
+        if (next) {
+          // Another position from the same message: same form again, the shop's details already in it.
+          openJob(undefined, true);
+          fillFrom(next);
+          return;
+        }
         // Posted for a shop: the next step is sending it the link, so open the job where that button is.
         const fresh = !job.id && job.contact_phone && jobsCache.find((x) => x.id === saved.id);
         if (fresh) openJobReview(fresh);

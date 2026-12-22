@@ -273,6 +273,33 @@ export function parseChatJob(raw) {
   return { job, missing, notes };
 }
 
+/**
+ * A message that lists several positions becomes one job per position.
+ * Lines that name a position (or clauses of one line, split at "," "/" "และ") carry that job's own title, pay
+ * and head count; every other line (shop, place, phone, hours, perks) is shared by all of them.
+ * One position, or none, gives the same single result as parseChatJob.
+ */
+export function parseChatJobs(raw) {
+  const text = clean(raw);
+  const lines = text.split("\n");
+  const shared = [], picks = []; // picks: { text }
+  for (const line of lines) {
+    if (findRoles(line).length < 1) { shared.push(line); continue; }
+    const clauses = findRoles(line).length > 1 ? line.split(/\s*(?:,|\/|และ|กับ)\s*/).filter(Boolean) : [line];
+    const pay = clauses.find((c) => findSalary(c.replace(TIME, " ").replace(PHONE, " ")));
+    for (const c of clauses) {
+      if (!findRoles(c).length) continue;
+      picks.push({ text: pay && !findSalary(c.replace(TIME, " ").replace(PHONE, " ")) ? `${c} ${pay}` : c });
+    }
+  }
+  const titles = new Set(picks.map((p) => findRoles(p.text)[0].title));
+  if (picks.length < 2 || titles.size < 2) return [parseChatJob(raw)];
+  const seen = new Set();
+  return picks
+    .filter((p) => { const t = findRoles(p.text)[0].title; return !seen.has(t) && seen.add(t); })
+    .map((p) => parseChatJob(`${p.text}\n${shared.join("\n")}`));
+}
+
 const EMPLOYMENT = ["ประจำ", "พาร์ทไทม์", "สัญญาจ้าง"];
 /** The same reading, cut to the fields of the shop's own posting form. */
 export function shopFields(job) {

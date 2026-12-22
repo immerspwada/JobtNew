@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseChatJob, shopFields } from "../src/lib/chatjob.js";
+import { parseChatJob, parseChatJobs, shopFields } from "../src/lib/chatjob.js";
 
 const read = (t) => parseChatJob(t).job;
 const has = (text, want) => { const job = read(text); for (const [k, v] of Object.entries(want)) assert.equal(job[k], v, `${k} in: ${text}`); };
@@ -65,4 +65,28 @@ test("the shop's own form: split place, perks apart from type of hire, daily wag
     employment: "พาร์ทไทม์", tags: "มีที่พัก", description: "รับพนักงานเสิร์ฟ 2 คน\nค่าแรง: 300 บาท/วัน\nเวลาทำงาน: 8.00-17.00\nสวัสดิการ: มีที่พัก",
   });
   assert.deepEqual(shopFields(read("ยะลา เดือนละ 9000")), { salary_min: 9000, salary_max: 9000, province: "ยะลา" });
+});
+
+test("several positions in one message become one job each, sharing the shop details", () => {
+  const jobs = parseChatJobs("ร้านลัคกี้ ตลาดโกลก รับสมัคร\n- พนักงานขาย 2 คน 9,000-12,000 บาท\n- แคชเชียร์ 1 คน เดือนละ 10,000\nเวลา 08.00-17.00 น. โทร 081-234-5678");
+  assert.equal(jobs.length, 2);
+  assert.deepEqual(jobs.map((j) => j.job.title), ["พนักงานขาย", "แคชเชียร์"]);
+  assert.deepEqual(jobs.map((j) => j.job.salary), ["9,000 - 12,000 บาท/เดือน", "10,000 บาท/เดือน"]);
+  for (const { job } of jobs) {
+    assert.equal(job.company, "ร้านลัคกี้");
+    assert.equal(job.location, "สุไหงโก-ลก, นราธิวาส");
+    assert.equal(job.contact_phone, "0812345678");
+    assert.match(job.description, /08\.00-17\.00/);
+  }
+});
+
+test("positions on one line each keep their own pay", () => {
+  const jobs = parseChatJobs("ร้านข้าวมันไก่ป้าดา สุไหงโก-ลก รับเด็กเสิร์ฟ วันละ 300, แม่ครัว วันละ 450 โทร 0812345678");
+  assert.deepEqual(jobs.map((j) => [j.job.title, j.job.salary]), [["พนักงานเสิร์ฟ", "300 บาท/วัน"], ["พ่อครัว/แม่ครัว", "450 บาท/วัน"]]);
+});
+
+test("one position gives exactly the single-job result", () => {
+  const one = "ร้านข้าวมันไก่ป้าดา หน้าตลาดสุไหงโก-ลก รับเด็กเสิร์ฟ 2 คน วันละ 300 โทร 0812345678";
+  assert.deepEqual(parseChatJobs(one), [parseChatJob(one)]);
+  assert.equal(parseChatJobs("").length, 1);
 });
