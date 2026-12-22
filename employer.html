@@ -429,20 +429,21 @@
       if (r.mine) { dropClaim(); return start(); }
       app.innerHTML = `<form class="card" id="cl-form"><h2>รับประกาศงานนี้ไปดูแล</h2>
         <p><b>${esc(r.job.title)}</b><br><span class="muted">${esc(r.job.company)} · ${esc(r.job.location)} · ${esc(r.job.salary)}</span></p>
+        ${r.more ? `<p class="muted">ร้านนี้มีอีก ${r.more} ประกาศที่แอดมินลงไว้ รับครั้งเดียวได้ทั้ง ${r.more + 1} ประกาศ</p>` : ""}
         <p class="muted">รับแล้วคุณจะเห็นผู้สมัคร โทรหาได้ และปิดรับสมัครเองได้</p>
         <label for="cl-last4">เลขท้าย 4 หลักของเบอร์ร้าน</label>
         <input id="cl-last4" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="เบอร์ที่ให้แอดมินไว้" title="ตัวเลข 4 หลัก">
         <label class="check"><input type="checkbox" required><span>ฉันเป็นเจ้าของหรือผู้ดูแลร้านนี้ และยอมรับ<a href="/terms" target="_blank">ข้อกำหนดการใช้งาน</a>และ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></span></label>
-        <button class="btn primary" style="width:100%;margin-top:16px">รับประกาศนี้</button></form>`;
+        <button class="btn primary" style="width:100%;margin-top:16px">${r.more ? `รับทั้ง ${r.more + 1} ประกาศ` : "รับประกาศนี้"}</button></form>`;
       $("#cl-form").onsubmit = async (e) => {
         e.preventDefault();
         const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "กำลังรับประกาศ…";
         try {
-          await api("claim", { token, last4: $("#cl-last4").value });
-          dropClaim(); tab = "jobs"; await start(); toast("รับประกาศแล้ว ผู้สมัครจะแสดงที่เมนูผู้สมัคร");
+          const got = await api("claim", { token, last4: $("#cl-last4").value });
+          dropClaim(); tab = "jobs"; await start(); toast(got.jobs > 1 ? `รับ ${got.jobs} ประกาศแล้ว ผู้สมัครจะแสดงที่เมนูผู้สมัคร` : "รับประกาศแล้ว ผู้สมัครจะแสดงที่เมนูผู้สมัคร");
         } catch (err) {
           if (err.status === 400 && !["wrong_phone", "invalid_input"].includes(err.code)) return stop(err.message);
-          toast(err.message); btn.disabled = false; btn.textContent = "รับประกาศนี้";
+          toast(err.message); btn.disabled = false; btn.textContent = r.more ? `รับทั้ง ${r.more + 1} ประกาศ` : "รับประกาศนี้";
         }
       };
     }

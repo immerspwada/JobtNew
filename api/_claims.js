@@ -73,13 +73,16 @@ async function info(supabase, uid, token) {
   const fail = (error) => ({ status: 400, body: { error, message: MESSAGES[error] } });
   if (!validToken(token)) return fail("not_found");
   const { data: c, error } = await supabase.from("job_claims")
-    .select("link_expires_at, fails, claimed_at, claimed_by, jobs(title, company, location, salary)").eq("token_hash", hashOf(token)).maybeSingle();
+    .select("job_id, phone, link_expires_at, fails, claimed_at, claimed_by, jobs(title, company, location, salary)").eq("token_hash", hashOf(token)).maybeSingle();
   if (error) throw error;
   if (!c) return fail("not_found");
   if (c.claimed_at) return c.claimed_by === uid ? { status: 200, body: { mine: true } } : fail("claimed");
   if (new Date(c.link_expires_at) < new Date()) return fail("expired");
   if (c.fails >= 5) return fail("locked");
-  return { status: 200, body: { job: c.jobs } };
+  // The same link takes every other job posted for this shop's phone (see claim_job).
+  const { count } = await supabase.from("job_claims").select("job_id", { count: "exact", head: true })
+    .eq("phone", c.phone).is("claimed_at", null).neq("job_id", c.job_id);
+  return { status: 200, body: { job: c.jobs, more: count || 0 } };
 }
 
 async function claim(supabase, uid, token, last4) {

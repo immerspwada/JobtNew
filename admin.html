@@ -859,7 +859,10 @@
     const claimLabel = (j) => j.claim.claimed_at ? "ร้านรับไปดูแลแล้ว" : !j.claim.link_expires_at ? "ยังไม่ได้สร้างลิงก์"
       : j.claim.fails >= 5 ? "ลิงก์ถูกล็อก (ใส่เบอร์ผิด 5 ครั้ง)" : new Date(j.claim.link_expires_at) < new Date() ? "ลิงก์หมดอายุ" : `ส่งลิงก์แล้ว รอร้านรับ (ถึง ${fmtDate(j.claim.link_expires_at)})`;
     function showClaimLink(j, link) {
-      const text = `สวัสดีครับ แอดมิน JobThai Go ลงประกาศ “${j.title}” ให้ ${j.company} แล้ว\n\nกดลิงก์นี้เพื่อดูผู้สมัครและดูแลประกาศเองทาง LINE (ใช้ได้ครั้งเดียว ภายใน ${link.days} วัน)\n${link.url}\n\nระบบจะถามเลขท้าย 4 หลักของเบอร์ร้านที่ให้ไว้ อย่าส่งลิงก์นี้ต่อให้คนอื่น`;
+      // Same phone = same shop: one link takes all of its waiting jobs.
+      const same = jobsCache.filter((x) => waitingClaim(x) && x.claim.phone === j.claim.phone);
+      const what = same.length > 1 ? `${same.length} ตำแหน่ง (${same.map((x) => x.title).join(", ")})` : `“${j.title}”`;
+      const text = `สวัสดีครับ แอดมิน JobThai Go ลงประกาศ ${what} ให้ ${j.company} แล้ว\n\nกดลิงก์นี้เพื่อดูผู้สมัครและดูแลประกาศเองทาง LINE${same.length > 1 ? " (รับได้ทุกตำแหน่งในครั้งเดียว)" : ""} (ใช้ได้ครั้งเดียว ภายใน ${link.days} วัน)\n${link.url}\n\nระบบจะถามเลขท้าย 4 หลักของเบอร์ร้านที่ให้ไว้ อย่าส่งลิงก์นี้ต่อให้คนอื่น`;
       showReview(`<h3>ลิงก์ให้ร้านรับประกาศ</h3><div class="rv-sub">ส่งให้ ${esc(j.claim.contact_name || j.company)} · ${esc(j.claim.phone)}</div>
         <textarea id="claim-text" readonly rows="10" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:12px;border:1px solid var(--line);border-radius:12px"></textarea>
         <div class="rv-note">ใครมีลิงก์นี้และรู้เลขท้ายเบอร์ร้าน จะเห็นชื่อและเบอร์ผู้สมัคร ส่งให้เจ้าของร้านโดยตรงเท่านั้น ลิงก์แสดงครั้งเดียว ถ้าหายให้สร้างใหม่</div>`, [
