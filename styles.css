@@ -1682,3 +1682,20 @@ html, body { overscroll-behavior-y: contain; } /* our own pull to refresh (lib/p
 .job-card .salary .posted { margin-left: auto; }
 .job-card .salary .posted, .pf-job-t .posted { font-size: 12px; font-weight: 400; font-style: normal; color: var(--muted); }
 .pf-job-t .posted { margin-left: 6px; }
+
+/* ── Bottom bar: a soft pill slides to the open tab, its icon hops, the label follows ── */
+.bottom-nav .nav-item { flex: 1; min-width: 0; position: relative; z-index: 1; }
+.bottom-nav::before {
+  content: ""; position: absolute; top: 8px; left: 10px; width: calc((100% - 20px) / 4); height: 32px;
+  background: var(--brand-soft); clip-path: inset(0 calc(50% - 28px) round 16px); pointer-events: none;
+}
+.bottom-nav:has(> .nav-item:nth-child(2).active)::before { transform: translateX(100%); }
+.bottom-nav:has(> .nav-item:nth-child(3).active)::before { transform: translateX(200%); }
+.bottom-nav:has(> .nav-item:nth-child(4).active)::before { transform: translateX(300%); }
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-nav::before { transition: transform 320ms cubic-bezier(.3,1.25,.4,1); }
+  .nav-item span { transition: transform 220ms cubic-bezier(.2,.8,.2,1), color 160ms ease; }
+  .nav-item.active svg { animation: nav-hop 420ms cubic-bezier(.3,1.4,.5,1); }
+}
+.nav-item.active span { transform: translateY(1px); }
+@keyframes nav-hop { 0% { transform: translateY(2px) scale(.8); } 55% { transform: translateY(-4px) scale(1.16); } 100% { transform: translateY(-1px) scale(1.08); } }
